@@ -59,12 +59,12 @@ In [Summit Station](docs/summit.jpg), follow the lit bridge to the two research 
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Look above the stalls for [the city skyline](docs/skyline.jpg), shown here in a staged desktop view. Each arena draws 42 towers with office windows, rooftop beacons and lit rooflines in one batch per view. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
 
-Four Metro maps have new routes. These previews use the touch renderer with the HUD hidden.
+Four Metro maps have new routes. The previews use the touch renderer with the HUD hidden. The silent Crosswalk clip follows a scripted path through the blue bus.
 
 | Map | Route to try |
 | --- | --- |
 | [Afterglow](src/assets/map14.webp) | Cut across the dance floor or flank the booths through the service road. |
-| [Crosswalk](src/assets/map13.webp) | Slip between the buses or use the shelter to reach the east alley. |
+| [Crosswalk](src/assets/map13.webp) | Take the [aisle through Central](docs/crosswalk.mp4) or Harbour. Shoot through the open windows and duck behind the seats to reload. |
 | [Skyline](src/assets/map11.webp) | Watch the elevated railway from the ticket window and crouch behind the counter to reload. |
 | [The Grid](src/assets/map15.webp) | Weave between the server racks to break sightlines through the hall. |
 

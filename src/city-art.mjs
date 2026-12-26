@@ -66,6 +66,8 @@ export function cityArt(c, index) {
       }
     } else if (i === 0 || i === 1) {
       const rail = index === 11
+      c.save()
+      if (index === 13) c.scale(1, 0.5)
       const ramp = c.createLinearGradient(0, 0, 100, 265)
       ramp.addColorStop(0, rail ? '#fff4cc' : '#264151')
       ramp.addColorStop(0.36, rail ? '#aa7544' : '#445264')
@@ -105,10 +107,93 @@ export function cityArt(c, index) {
       for (let j = 0; j < 30; j++) rect(rand() * 510, 0, rand() * 24, 256, '#99d9ed13')
       for (let j = 0; j < 470; j++)
         rect(rand() * 510, rand() * 252, 1 + rand() * 3, 2 + rand() * 6, '#bce9ff36')
+      c.restore()
+      if (index === 13) {
+        // The lower half of each window tile holds a passenger poster.
+        c.save()
+        c.translate(0, 128)
+        c.beginPath()
+        c.rect(0, 0, 512, 128)
+        c.clip()
+        if (i === 0) {
+          rect(0, 0, 512, 128, '#ffb476')
+          c.fillStyle = '#ffe9c0'
+          c.beginPath()
+          c.arc(401, 58, 44, 0, 7)
+          c.fill()
+          for (let k = 0; k < 3; k++) {
+            c.fillStyle = ['#cf6248', '#8c4151', '#342543'][k]
+            c.beginPath()
+            c.moveTo(0, 128)
+            for (let j = 0; j <= 8; j++) c.lineTo(j * 64, 48 + 23 * k + rand() * 33)
+            c.lineTo(512, 128)
+            c.fill()
+          }
+          c.fillStyle = '#342543'
+          c.font = '900 italic 47px Arial'
+          c.textAlign = 'left'
+          c.fillText('SUMMIT', 28, 53)
+          c.font = 'bold 17px Arial'
+          c.fillText('C A B L E   C A R S', 33, 75)
+          c.strokeStyle = '#342543'
+          c.lineWidth = 3
+          c.beginPath()
+          c.moveTo(234, 65)
+          c.lineTo(512, 8)
+          c.stroke()
+          for (const x of [319, 393]) {
+            const y = 65 - (x - 234) * 0.205
+            rect(x, y, 4, 18, '#342543')
+            rect(x - 17, y + 14, 38, 28, '#342543')
+            rect(x - 14, y + 17, 32, 11, '#ffdfad')
+          }
+        } else {
+          rect(0, 0, 512, 128, '#180f30')
+          for (let r = 94; r > 5; r -= 12) {
+            c.strokeStyle = r % 8 === 2 ? '#ff4289' : '#37deff'
+            c.lineWidth = 5
+            c.beginPath()
+            c.arc(72, 62, r, 0, 7)
+            c.stroke()
+          }
+          rect(103, 15, 409, 99, '#180f30')
+          c.translate(43, 0)
+          label('AFTERGLOW', 52, 54, '#ff6997', 357)
+          label('S T E R E O    C L U B', 94, 19, '#8ae6fb')
+        }
+        c.restore()
+      }
     } else {
-      label(i === 2 ? '13   CENTRAL' : 'N7   HARBOUR', 132, 108, '#ffaf46')
+      const bus = index === 13
+      label(i === 2 ? '13   CENTRAL' : 'N7   HARBOUR', bus ? 65 : 132, bus ? 76 : 108, '#ffaf46')
       for (let y = 0; y < 256; y += 7) rect(0, y, 512, 1.7, '#07101dbe')
       for (let x = 0; x < 512; x += 7) rect(x, 0, 1.4, 256, '#07101dbe')
+      if (bus) {
+        // Below each destination board, a separate printed strip for
+        // the inside of the vehicle. The same texture also serves the mirrors.
+        const route = i === 2 ? '#008a98' : '#dc472d'
+        rect(0, 128, 512, 128, '#d9e4d9')
+        rect(0, 128, 512, 29, '#183747')
+        label(i === 2 ? '13   •   CENTRAL LINE' : 'N7   •   HARBOUR LINE', 144, 19, '#f0f4ea')
+        rect(30, 196, 452, 7, route)
+        const names =
+          i === 2
+            ? ['PIER', 'MARKET', 'CROSSWALK', 'BANK', 'CENTRAL']
+            : ['NORTH', 'PARK', 'CROSSWALK', 'QUAY', 'HARBOUR']
+        names.forEach((name, k) => {
+          const x = 46 + k * 105
+          c.beginPath()
+          c.arc(x, 199, k === 2 ? 14 : 9, 0, Math.PI * 2)
+          c.fillStyle = k === 2 ? '#f9bc38' : '#f6f7fc'
+          c.fill()
+          c.strokeStyle = '#203b45'
+          c.lineWidth = 4
+          c.stroke()
+          c.font = '900 14px Arial'
+          c.fillStyle = '#132c35'
+          c.fillText(name, x, k % 2 ? 175 : 231, 90)
+        })
+      }
     }
     c.restore()
     c.translate(0, 256)

@@ -110,7 +110,9 @@ export function signs(arena, mirror, texture, index = 12) {
   if (!expanded) return panels(arena, mirror, atlas, 6, 2)
   const paint = panels(arena, mirror, atlas, 9, 2)
   const sign = (tile, ...args) => paint(tile < 6 ? tile : tile + 3, ...args)
-  sign.wide = (row, ...args) => paint(6, ...args, [0.024, row * 0.5 + 0.014, 2.952, 0.472])
+  sign.wide = (row, ...args) =>
+    paint(6, ...args, [0.024, row * 0.5 + 0.014, 2.952, index === 13 ? 0.222 : 0.472])
+  sign.strip = (row, ...args) => paint(6, ...args, [0.024, row * 0.5 + 0.262, 2.952, 0.226])
   sign.finish = paint.finish
   return sign
 }

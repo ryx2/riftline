@@ -297,7 +297,7 @@ export function floorPlan(ctx, map) {
     if (b.type === 'deck') {
       ctx.fillStyle = '#3d8194'
       ctx.fillRect(b.l, b.t, b.w, b.d)
-      if (b.gx || b.gz) {
+      if ((b.gx || b.gz) && Math.max(b.w, b.d) > 2) {
         ctx.save()
         ctx.translate(b.x, b.z)
         ctx.rotate(Math.atan2(b.gz, b.gx))

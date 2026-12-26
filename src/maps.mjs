@@ -1,3 +1,4 @@
+import { buses, coach } from './bus-plan.mjs'
 import { desertPlan } from './desert-plan.mjs'
 import { forestPlan } from './forest-plan.mjs'
 import { alpinePlan } from './alpine-plan.mjs'
@@ -79,7 +80,7 @@ export const layoutVersions = {
   9: 2,
   10: 2,
   11: 1,
-  13: 1,
+  13: 2,
   14: 1,
   15: 1,
   16: 1,
@@ -318,7 +319,11 @@ export function district(index, z, x = 0) {
     if (Math.abs(z - 6.5) <= 2.1 && Math.abs(x) <= 12.5) return 'Causeway'
     return z > 6.5 ? 'Maintenance' : z < -9 ? 'North depot' : 'Tank farm'
   }
-  if (index === 13 && Math.abs(z) < 3.5 && x > 9 && x < 13.2) return 'Bus shelter'
+  if (index === 13) {
+    if (Math.abs(z) < 3.5 && x > 9 && x < 13.2) return 'Bus shelter'
+    for (const bus of buses)
+      if (Math.abs(x - bus.x) < coach.half && Math.abs(z - bus.z) < coach.cabin) return bus.route
+  }
   if (index === 14 && Math.abs(z) <= 5.25) {
     if (Math.abs(x) > 7.8) return x < 0 ? 'West alley' : 'East alley'
     return Math.abs(x) < 2 ? 'Dance floor' : 'Club booths'
