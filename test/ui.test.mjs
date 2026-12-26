@@ -27,6 +27,9 @@ for (let touch of [false, true])
       Object.defineProperty($(id), 'value', { value: '0', writable: true })
     const ctx = new Proxy(
       {
+        createRadialGradient() {
+          return { addColorStop() {} }
+        },
         createLinearGradient() {
           return { addColorStop() {} }
         },

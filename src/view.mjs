@@ -755,6 +755,22 @@ export function createView(canvas, mobile) {
   hands.add(muzzle)
   const models = Array.from({ length: 7 }, () => ranger(scene)),
     weapons = []
+  // A fixed-size pool keeps dust impacts allocation-free during sustained fire.
+  const puffMap = texture(64, 64, (c) => {
+    const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32)
+    grad.addColorStop(0, 'rgba(255,255,255,.8)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    c.fillStyle = grad
+    c.fillRect(0, 0, 64, 64)
+  })
+  const impacts = Array.from({ length: mobile ? 8 : 18 }, () => {
+    const sprite = new T.Sprite(
+      new T.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false, color: 0xe3d6be }),
+    )
+    sprite.visible = false
+    scene.add(sprite)
+    return sprite
+  })
   const lines = Array.from({ length: 18 }, () => {
     const geom = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()])
     const m = new T.Line(geom, new T.LineBasicMaterial({ color: 0xff9528, transparent: true }))
@@ -790,6 +806,13 @@ export function createView(canvas, mobile) {
     kick = 0
   function shot(p, e, mine) {
     if (mine) kick = 1
+    if (!e.hit && e.y < 8) {
+      const puff = impacts[e.n % impacts.length]
+      puff.visible = true
+      puff.position.set(e.x + (p.x - e.x) * 0.018, e.y + 0.05, e.z + (p.z - e.z) * 0.018)
+      puff.material.opacity = 0.77
+      puff.scale.setScalar(0.17)
+    }
     let l = lines[e.n % lines.length]
     let a = l.geometry.attributes.position
     a.setXYZ(
@@ -850,6 +873,13 @@ export function createView(canvas, mobile) {
       m.userData.life = p.life
     }
     while (j < models.length) models[j++].g.visible = false
+    for (const puff of impacts)
+      if (puff.visible) {
+        puff.material.opacity -= dt * 2.1
+        puff.position.y += dt * 0.63
+        puff.scale.setScalar(0.18 + (0.77 - puff.material.opacity) * 0.96)
+        if (puff.material.opacity <= 0) puff.visible = false
+      }
     for (let l of lines)
       if (l.visible) {
         l.material.opacity -= dt * 10
@@ -857,26 +887,32 @@ export function createView(canvas, mobile) {
       }
     renderer.clear()
     renderer.render(scene, camera)
+    // Keep light direction consistent between the two render passes.
+    key.position.copy(sun.position).applyQuaternion(camera.quaternion.clone().invert())
+    key.color.copy(sun.color)
+    key.intensity = sun.intensity * 0.84
+    hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
+
     weapons[me.gun] ??= weapon(hands, me.gun, pack, texture)
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash } = weapons[me.gun],
       bob = speed * (1 - zoom),
       rl = Math.sin((Math.PI * me.reloading) / reloadTime(g, me))
     w.position.set(
-      (1 - zoom) * Math.min(0.2, 0.27 * camera.aspect) +
+      (1 - zoom) * Math.min(0.188, 0.255 * camera.aspect) +
         Math.cos(phase) * bob * 0.011 +
         sway * 0.3 * (1 - zoom),
-      -0.245 +
-        0.08 * zoom +
+      -0.272 +
+        0.107 * zoom +
         Math.sin(phase * 2) * bob * 0.01 -
         rl * 0.14 -
         0.085 * sprint +
         0.003 * Math.sin(performance.now() * 0.002) * (1 - zoom),
-      -0.375 + 0.17 * zoom + kick * 0.052,
+      -0.408 + 0.203 * zoom + kick * 0.052,
     )
     w.rotation.set(
-      0.059 * (1 - zoom) + kick * 0.052 + rl * 0.39,
-      0.165 * (1 - zoom) + 0.38 * sprint,
+      0.081 * (1 - zoom) + kick * 0.052 + rl * 0.39,
+      0.107 * (1 - zoom) + 0.38 * sprint,
       -0.045 * (1 - zoom) - rl * 0.68 + 0.25 * sprint,
     )
     muzzle.intensity = kick > 0.67 ? 1.4 : 0

@@ -218,6 +218,25 @@ th{color:#b8c6d7}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#04101ed4,#04101ed4),var(--art) center/cover;font-weight:800;letter-spacing:.17em;z-index:3}
 #loading:after{content:"";position:absolute;top:55%;width:120px;height:3px;background:var(--orange);animation:charge .9s ease-in-out infinite alternate}
 @keyframes charge{from{transform:scaleX(.18)}to{transform:scaleX(1)}}
+#hud{--mapW:clamp(106px,13vw,165px);--inset:max(3vw,env(safe-area-inset-left));font-family:Arial,sans-serif;text-shadow:0 1px 3px #000,0 0 10px #000b}
+#compass{position:absolute;width:min(38vw,365px);top:2%;left:50%;transform:translateX(-50%);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+#intel{top:calc(2% + min(3.15vw,31px));background:none;color:#ffdf9b;font-size:10px;letter-spacing:.14em}
+#scorebar,#health,#ammo{background:linear-gradient(0deg,#020b1644,transparent);border:0}
+#radar{width:var(--mapW);left:var(--inset);border:1px solid #fff5;box-shadow:0 3px 25px #0002}
+#scorebar{left:var(--inset);top:calc(4% + var(--mapW)*.79);transform:none;font-size:12px;letter-spacing:.04em;padding:8px 3px;border-bottom:1px solid #ffffff6b}
+#ammo{font-size:14px;right:4%;bottom:5%;padding:6px 0;min-width:118px;border-bottom:2px solid #ffbe75}
+#ammo span{display:block;font-size:10px;letter-spacing:.12em}
+#ammo b{font-size:32px;font-weight:500}
+#health{padding:6px 0;font-size:12px;min-width:154px}
+#health div{height:4px}
+#cross{width:19px;height:19px;opacity:.85}
+#pause{border:none;background:#10192355}
+@media(pointer:coarse),(max-height:560px){
+ #hud{--mapW:89px}#scorebar{font-size:10px;padding:5px 2px}
+ #ammo{min-width:85px;bottom:3%;font-size:11px;padding:2px 0}#ammo b{font-size:19px}#ammo span{font-size:9px}
+ #health{font-size:10px;min-width:112px;bottom:2%}#intel{font-size:9px}
+}
+@media(max-aspect-ratio:1/1){#compass{top:4%;width:60vw}#intel{top:7%}#scorebar{top:calc(12% + var(--mapW)*.79)}}
 </style>
 </head>
 <body>
@@ -245,7 +264,7 @@ th{color:#b8c6d7}
 <footer><span id="hint" class="meta">WASD &nbsp; Move &nbsp; / &nbsp; Mouse &nbsp; Aim &nbsp; / &nbsp; R &nbsp; Reload</span><span class="small" id="rules"></span></footer>
 </main>
 <section id="hud" hidden><div id="loading" hidden></div>
-<div id="intel"></div><div id="damage"></div><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
+<div id="intel"></div><div id="damage"></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
 <button id="pause" aria-label="Match menu">Ⅱ</button>
 <div id="health"><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
 <div id="cross"></div><div id="hit" hidden></div><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
