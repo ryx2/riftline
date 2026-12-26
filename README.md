@@ -75,6 +75,8 @@ The rotating preview and first-person view share 28 compressed models. Each weap
 
 Each weapon class has its own aim speed. The camera follows the raised optic and eases back as the weapon lowers. The support hand swaps magazines or loads shells on the match clock, including Quickdraw and Blitz. Nearby shots are panned relative to your view. Distant shots lose volume and high frequencies.
 
+[Surface impacts on Drydock](docs/impact.jpg) show sparks coming off a metal container. Stone throws chips and alpine ground kicks up powder. Marks follow the visible surface and fade over 22 seconds. On phones, the renderer reuses space for 40 marks and 64 moving fragments or clouds. The host still uses the same collision shapes for every player.
+
 [Watch a staged firing sequence at half speed](docs/recoil.mp4) featuring the Kestrel rifle, Riptide shotgun and Glacier sniper. Each class has a different recoil and recovery time. While aiming, the gun pivots around its reticle. Recoil is visual and the existing shot spread still applies. Smoke and spent cases reuse a fixed pool of objects.
 
 ## Opponents
@@ -109,6 +111,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs), [armaments.mjs](src/armaments.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
 - [light.mjs](src/light.mjs) applies filmic tone mapping and tests weapon lighting against cover. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path.
+- [impacts.mjs](src/impacts.mjs) matches shot endpoints to nearby surface geometry and draws marks and debris in a single batch.
 - [guest-fire.mjs](src/guest-fire.mjs) tracks pending local shots until the host processes the corresponding input.
 - [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [headgear.mjs](src/headgear.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
 - [remote-weapons.mjs](tools/remote-weapons.mjs) rebuilds the reduced armory from the checked-in weapon models. Optional dependencies are listed at the top of that script.

@@ -279,6 +279,7 @@ function lock() {
   } catch {}
 }
 function begin(g, id) {
+  view.clearImpacts()
   activate(g.map)
   game = g
   me = g.players.find((p) => p.id === id)
