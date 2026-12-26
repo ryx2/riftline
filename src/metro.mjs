@@ -38,6 +38,9 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     wood = pack(arena, true, surfaces.wood)
   const metal = pack(arena, true, surfaces.steel)
   const detail = pack(arena, false)
+  // Small round mounts use the same batch as roof vents and lantern caps
+  // on phones, leaving one batch for spray when someone crosses the street.
+  const mounts = mobile ? detail : metal
   const put = orchard(arena, pack, mobile)
   const occluder = new T.MeshBasicMaterial({ color: 0x030608 })
   const black = pack(mirror, false, occluder)
@@ -163,9 +166,9 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     }
     if (ground === 7 || ground === 2 || ground === 3) {
       // Downpipe, clamps and a shallow folded awning break up the shutter plane.
-      part(metal, w * 0.435, h * 0.49, 0.104, 0.091, h * 0.98, 0.091, 0x84827a, pipe)
+      part(mounts, w * 0.435, h * 0.49, 0.104, 0.091, h * 0.98, 0.091, 0x84827a, pipe)
       for (let i = 0; i < 3; i++)
-        part(metal, w * 0.435, 0.38 + i * 0.87, 0.104, 0.125, 0.049, 0.125, ink, pipe)
+        part(mounts, w * 0.435, 0.38 + i * 0.87, 0.104, 0.125, 0.049, 0.125, ink, pipe)
       part(metal, -w * 0.07, h + 0.013, 0.38, w * 0.77, 0.075, 0.77, 0x496265, undefined, 0.21)
       part(metal, -w * 0.07, h - 0.088, 0.75, w * 0.77, 0.09, 0.037, iron)
     }
@@ -343,7 +346,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     // Separate the valance from the counter so the lane remains visible under it.
     for (const side of [-1, 1]) {
       const az = z + side * (d / 2 - 0.09)
-      for (const sx of [-1, 1]) metal(x + sx * (w / 2 - 0.08), 1.3, az, 0.06, 2.6, 0.06, iron, pipe)
+      for (const sx of [-1, 1]) mounts(x + sx * (w / 2 - 0.08), 1.3, az, 0.06, 2.6, 0.06, iron, pipe)
       for (let i = 0; i < 14; i++) {
         const bx = x + ((i - 6.5) * w) / 14
         detail(

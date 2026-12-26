@@ -547,6 +547,8 @@ export function createView(canvas, mobile, onStep) {
     if (!prepare(g.map, me.gun)) return false
     if (!scene.environment && arena.userData.reflection.image)
       scene.environment = hands.environment = arena.userData.reflection
+    const spray = arena.userData.spray
+    if (spray && (replaying !== !!g.replay || round !== g.round)) spray.advance(0, true)
     if (replaying !== !!g.replay) {
       replaying = !!g.replay
       life = pending = undefined
@@ -600,6 +602,19 @@ export function createView(canvas, mobile, onStep) {
       phase = stride.phase
     const footsteps = onStep && !g.over && !g.warmup && me.hp
     if (footsteps && me.slide && !sliding) onStep(maps[g.map].region, me, me, 8, true)
+    if (spray && me.hp && !reset && ((stride.plant && !me.slide) || (me.slide && !sliding))) {
+      const width = phase < Math.PI ? -0.14 : 0.14
+      const reach = me.slide ? 0.71 : 0.31
+      const sn = Math.sin(me.yaw),
+        cs = Math.cos(me.yaw)
+      spray.emit(
+        me.x + sn * reach + cs * width,
+        me.z - cs * reach + sn * width,
+        sn,
+        -cs,
+        me.slide ? 8 : stride.plant,
+      )
+    }
     sliding = !!me.slide
     if (footsteps && stride.plant && !sliding) onStep(maps[g.map].region, me, me, stride.plant)
     const gun = guns[me.gun]
@@ -647,11 +662,13 @@ export function createView(canvas, mobile, onStep) {
       const dz = (pose.z - m.position.z) * blend
       m.position.x += dx
       m.position.z += dz
+      let dragging = false
       if (pose.slide && p.hp && !jump) {
         if (!m.userData.sliding && footsteps) onStep(maps[g.map].region, m.position, me, 8, true)
         m.userData.drag = (m.userData.drag || 0) + Math.hypot(dx, dz)
         if (m.userData.drag > 0.29 && slide > 0.2) {
-          strikes.dust(m.position, pose.yaw)
+          if (spray) dragging = true
+          else strikes.dust(m.position, pose.yaw)
           m.userData.drag = 0
         }
       } else m.userData.drag = 0
@@ -682,6 +699,15 @@ export function createView(canvas, mobile, onStep) {
             sunlight(m.position.x, m.position.z, sun))
           : 1
         feet.add(actor, sun, beam, camera)
+        // Test the displayed pose so a peer behind cover cannot be
+        // located by a reflection leaking through the coarse mirror.
+        if (arena.userData.reflectPlayer && sight(me, pose)) {
+          arena.userData.reflectPlayer(actor, camera)
+          if (dist(me, m.position) < 12) {
+            if (plant && !pose.slide) spray.land(actor, dx, dz, plant)
+            if (dragging) spray.emit(m.position.x, m.position.z, dx, dz, 7)
+          }
+        }
         glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
       } else if (simple) {
         simple.g.position.y = -lowering(pose)

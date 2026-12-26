@@ -338,7 +338,7 @@ export function poseOperator(root, source, index, mobile) {
     pole = new V(),
     rot = new T.Quaternion(),
     euler = new T.Euler()
-  const contact = {
+  const contactRig = {
     shadowSource,
     pelvis: hips,
     head,
@@ -525,13 +525,14 @@ export function poseOperator(root, source, index, mobile) {
       legs[i](target, pole, rot)
     }
     // Foot IK enters its planted phase at each half cycle.
+    contactRig.planted = phase < pi ? 0 : 1
     return p.hp && !reset && speed > 0.7 && phase < pi !== previousFoot ? speed : 0
   }
   return {
     rig,
     skin,
     gear,
-    contact,
+    contact: contactRig,
     react,
     weapon,
     update,
