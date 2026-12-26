@@ -1,3 +1,5 @@
+import { headGeometry, headMaterial, uniformBody, portraits, dye } from './headgear.mjs'
+import { classes, validIndex } from './catalog.mjs'
 import { footwork } from './stride.mjs'
 import { outfit } from './equipment.mjs'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -12,7 +14,7 @@ import { clamp, guns, reloadTime } from './sim.mjs'
 
 const V = T.Vector3
 const pi = Math.PI
-const kitColors = [0xb7996a, 0x59604a, 0x535d65, 0x83674d, 0x818068, 0x62614a, 0x7d8684]
+const faces = new WeakMap()
 const profiles = new Map()
 const weaponMaterial = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.49 })
 
@@ -73,18 +75,21 @@ function longarm(type) {
 // The pattern stays attached to the cloth when elbows and knees flex.
 function uniform(base, index) {
   const m = base.clone()
+  m.userData.friendly = { value: 0 }
   m.userData.neon = { value: 0 }
+  m.userData.dye = { value: new T.Color(dye(index)) }
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.friendly = m.userData.friendly
     shader.uniforms.neon = m.userData.neon
     shader.uniforms.cloth = { value: finishTile() }
-    shader.uniforms.dye = { value: new T.Color(kitColors[index % kitColors.length]) }
+    shader.uniforms.dye = m.userData.dye
     const share = 'varying vec3 vRest;\n'
     shader.vertexShader =
       share +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest=position;')
     shader.fragmentShader =
       share +
-      'uniform sampler2D cloth; uniform vec3 dye; uniform float neon;\n' +
+      'uniform sampler2D cloth; uniform vec3 dye; uniform float friendly; uniform float neon;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -112,7 +117,8 @@ function uniform(base, index) {
       diffuseColor.rgb*=.81+.39*noise;
       diffuseColor.rgb*=mix(.38,1.,smoothstep(0.,.14,h));
       float tape=step(1.283,h)*step(h,1.327)*step(.228,x);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.154,.029)*detail*(.7+.56*noise),tape);
+      vec3 bandColor=mix(vec3(.93,.154,.029),vec3(.03,.66,1.),friendly);
+      diffuseColor.rgb=mix(diffuseColor.rgb,bandColor*detail*(.7+.56*noise),tape);
     `,
       )
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -120,7 +126,7 @@ function uniform(base, index) {
       `
       // Cool skylight on the silhouette and warm bounce from the stalls.
       float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
-      outgoingLight+=neon*(vec3(.096,.265,.365)*rim+diffuseColor.rgb*vec3(.66,.32,.18)+vec3(.42,.068,.01)*tape);
+      outgoingLight+=neon*(vec3(.052,.138,.19)*rim+diffuseColor.rgb*vec3(.44,.24,.145)+bandColor*.45*tape);
       #include <opaque_fragment>
     `,
     )
@@ -226,21 +232,22 @@ export function loadOperators() {
     .loadAsync(assetURL('remote.glb'))
     .then(({ scene }) => remoteWeapons(scene))
     .catch(() => console.warn('Using basic weapon profiles'))
-  return Promise.all([rig, guns]).then(([{ scene }, library]) => {
+  return Promise.all([rig, guns, portraits()]).then(([{ scene }, library, atlas]) => {
+    faces.set(scene, atlas)
     if (library) detail.set(scene, library)
     return scene
   })
 }
 
-// Wraparound smoked lenses, fitted to the balaclava just above the bridge.
-const visor = new T.SphereGeometry(1, 20, 10).scale(0.116, 0.036, 0.066).translate(0, 0.175, -0.084)
-const visorMaterial = new T.MeshStandardMaterial({ color: 0x835834, metalness: 0.71, roughness: 0.23 })
 export function poseOperator(root, source, index, mobile) {
   const rig = clone(source)
   root.add(rig)
   const byName = (name) => rig.getObjectByName(name)
   const skin = byName('Uniform')
   skin.material = uniform(skin.material, index)
+  const shadowSource = skin.geometry
+  const atlas = faces.get(source)
+  if (atlas || typeof Image === 'undefined') skin.geometry = uniformBody(skin.geometry)
   skin.castShadow = !mobile
   skin.receiveShadow = true
   skin.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.38)
@@ -249,8 +256,13 @@ export function poseOperator(root, source, index, mobile) {
   const hips = byName('pelvis'),
     chest = byName('chest'),
     head = byName('head')
-  const goggles = new T.Mesh(visor, visorMaterial)
-  head.add(goggles)
+  const face = new T.Mesh(headGeometry(index), headMaterial(atlas ?? null, skin.material.userData.neon))
+  face.name = 'Class head'
+  face.receiveShadow = true
+  face.castShadow = !mobile
+  face.visible = !!atlas || typeof Image === 'undefined'
+  head.add(face)
+  let kit = index
   const weapon = new T.Mesh(longarm('Rifle').geo, weaponMaterial)
   weapon.castShadow = !mobile
   weapon.receiveShadow = true
@@ -266,6 +278,7 @@ export function poseOperator(root, source, index, mobile) {
     rot = new T.Quaternion(),
     euler = new T.Euler()
   const contact = {
+    shadowSource,
     pelvis: hips,
     head,
     legs: ['L', 'R'].map((side) => ({
@@ -301,6 +314,12 @@ export function poseOperator(root, source, index, mobile) {
     flinch = 1
   }
   function update(game, p, dt, dx, dz, reset) {
+    const next = validIndex(classes, p.kit ?? index)
+    if (kit !== next) {
+      kit = next
+      face.geometry = headGeometry(kit)
+      skin.material.userData.dye.value.setHex(dye(kit))
+    }
     skin.material.userData.neon.value = maps[game.map]?.region === 2 ? 1 : 0
     const k = 1 - Math.exp(-14 * dt)
     if (reset) {

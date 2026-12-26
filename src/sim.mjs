@@ -1,5 +1,5 @@
 import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
-import { guns, modes, perks, validIndex } from './catalog.mjs'
+import { classes, guns, modes, perks, validIndex } from './catalog.mjs'
 import { maps, layout, REDOUBT } from './maps.mjs'
 export { guns }
 export const LIMIT = 15,
@@ -220,13 +220,14 @@ function spawn(g, p) {
     focus: null,
   })
 }
-export function add(g, id, name, gun = 0, bot = false, perk = 0) {
+export function add(g, id, name, gun = 0, bot = false, perk = 0, kit = 0) {
   if (g.players.length >= MAX || g.players.some((p) => p.id === id)) return
   activate(g.map)
   let p = {
     id,
     name,
     gun: g.mode === 1 ? 0 : validIndex(guns, gun),
+    kit: validIndex(classes, kit),
     perk: validIndex(perks, perk),
     bot,
     life: 0,
@@ -249,6 +250,7 @@ export function bots(g, n) {
       Math.floor(Math.random() * guns.length),
       true,
       i % perks.length,
+      (i * 5 + g.map) % classes.length,
     )
 }
 function ai(g, p, dt) {

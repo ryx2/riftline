@@ -84,38 +84,23 @@ function build(bones) {
     add(new T.TubeGeometry(path, points.length * 2, r, 5, false), 0, 0, 0, 1, 1, 1, c)
   }
   attach('head')
-  // Suspended earcups, boom microphone, rail clips, lens rim and helmet mount.
+  // Suspended earcups, boom microphone, and rail clips.
   for (const s of [-1, 1]) {
-    drum(s * 108, 1692, -1, 104, 37, 129, black, 0, 0, half)
-    drum(s * 128, 1692, -1, 89, 14, 111, olive, 0, 0, half)
-    drum(s * 137, 1693, -2, 63, 9, 89, strap, 0, 0, half)
-    for (let j = -1; j <= 1; j++) box(s * 142, 1691 + j * 12, -4, 4, 5, 42, black)
-    box(s * 125, 1771, -18, 20, 29, 139, black, 0.13)
-    for (let j = 0; j < 6; j++) box(s * 135, 1771 + j * 2 - 5, j * 21 - 71, 7, 19, 14, strap, 0.13)
+    drum(s * 93, 1692, -1, 104, 37, 129, black, 0, 0, half)
+    drum(s * 113, 1692, -1, 89, 14, 111, olive, 0, 0, half)
+    drum(s * 122, 1693, -2, 63, 9, 89, strap, 0, 0, half)
+    for (let j = -1; j <= 1; j++) box(s * 127, 1691 + j * 12, -4, 4, 5, 42, black)
+    box(s * 110, 1771, -18, 20, 29, 139, black, 0.13)
+    for (let j = 0; j < 6; j++) box(s * 120, 1771 + j * 2 - 5, j * 21 - 71, 7, 19, 14, strap, 0.13)
     for (const t of [-1, 1]) {
-      box(s * 140, 1736, t * 36, 7, 77, 7, metal, t * 0.23)
-      drum(s * 145, 1706, t * 29, 13, 8, 13, black, 0, 0, half)
+      box(s * 125, 1736, t * 36, 7, 77, 7, metal, t * 0.23)
+      drum(s * 130, 1706, t * 29, 13, 8, 13, black, 0, 0, half)
     }
-    box(s * 98, 1796, -104, 22, 28, 69, strap, 0, -s * 0.46)
-    box(s * 82, 1736, -112, 64, 11, 17, ink, -0.05, -s * 0.66)
-    box(s * 79, 1695, -117, 63, 9, 12, black, 0, -s * 0.58)
-    // Lens fittings and rubber eyecups.
-    drum(s * 53, 1845, -162, 63, 51, 65, black, half)
-    drum(s * 53, 1845, -189, 54, 13, 56, strap, half)
-    drum(s * 53, 1845, -196, 41, 5, 42, 0x172d2e, half)
-    drum(s * 53, 1845, -199, 32, 3, 32, 0x385653, half)
-    box(s * 53 - 7, 1851, -201, 11, 4, 2, 0x9ab8ad, 0, 0, 0.31)
   }
-  box(0, 1835, -137, 33, 72, 41, black)
-  box(0, 1853, -166, 65, 21, 16, metal)
-  box(0, 1813, -167, 20, 28, 18, strap)
-  box(0, 1803, 106, 106, 52, 37, black)
-  box(0, 1803, 127, 83, 32, 9, strap)
-  for (const s of [-1, 1]) box(28 * s, 1803, 133, 12, 39, 8, olive)
   lead(
     [
-      [-138, 1684, -25],
-      [-145, 1662, -69],
+      [-123, 1684, -25],
+      [-130, 1662, -69],
       [-119, 1636, -107],
       [-42, 1627, -151],
     ],
@@ -123,7 +108,6 @@ function build(bones) {
     ink,
   )
   oval(-36, 1628, -151, 54, 25, 27, black)
-  for (let j = 0; j < 3; j++) box(0, 1607 + j * 10, -124 - j * 3, 45 + j * 7, 4, 6, 0x464642)
   attach('chest')
   // Load-bearing webbing around the existing pouches, shoulder pads and pack.
   for (const s of [-1, 1]) {

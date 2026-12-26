@@ -174,7 +174,7 @@ function profile() {
   let name = clean($('name').value)
   $('name').value = name
   save('name', name)
-  return { name, ...selections() }
+  return { name, kit: Number($('armory').dataset.kit), ...selections() }
 }
 function show(id) {
   menu.hidden = !id
@@ -303,7 +303,7 @@ $('solo').onclick = () => {
   if (!ensure()) return
   const p = profile(),
     g = newGame(p.map, p.mode)
-  add(g, 'you', p.name, p.gun, false, p.perk)
+  add(g, 'you', p.name, p.gun, false, p.perk, p.kit)
   bots(g, p.count)
   begin(g, 'you')
 }

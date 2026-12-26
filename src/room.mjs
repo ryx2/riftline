@@ -136,7 +136,7 @@ export function room(Peer, code, host, profile, ui) {
           }
           game.players.splice(idx, 1)
         }
-        let player = add(game, 'g' + ++uid, clean(m.name), m.gun, false, m.perk)
+        let player = add(game, 'g' + ++uid, clean(m.name), m.gun, false, m.perk, m.kit)
         player.remote = true
         joined = true
         members.set(c, {
@@ -179,6 +179,7 @@ export function room(Peer, code, host, profile, ui) {
         name: profile.name,
         gun: profile.gun,
         perk: profile.perk,
+        kit: profile.kit,
         type: 'join',
         format: FORMAT,
         syncStart: !!ui.syncStart,
@@ -203,7 +204,7 @@ export function room(Peer, code, host, profile, ui) {
   peer.on('open', () => {
     if (done || ready || server) return
     if (host) {
-      add(game, 'host', profile.name, profile.gun, false, profile.perk)
+      add(game, 'host', profile.name, profile.gun, false, profile.perk, profile.kit)
       enter()
       lobby()
     } else connectHost()

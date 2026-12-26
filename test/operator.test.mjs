@@ -195,3 +195,32 @@ test('the planted boot holds its world position through a steady walk', async ()
   actor.update(game, p, 1 / 60, 0, 0, false)
   assert.ok(head.getWorldPosition(foot).distanceTo(base) > 0.04)
 })
+
+test('class changes reuse the rig and fit every face within its portrait cell', async () => {
+  const rig = await sourceRig()
+  const actor = poseOperator(new Group(), rig, 0, true)
+  const face = actor.rig.getObjectByName('Class head')
+  const geometries = new Set()
+  const p = { gun: 0, shots: 0, perk: 1, pitch: 0, hp: 100, reloading: 0 }
+  const change = (kit) => actor.update({ mode: 0 }, { ...p, kit }, 1 / 60, 0, 0, true)
+  const first = face.geometry
+  assert.ok(actor.contact.shadowSource.index.count > actor.skin.geometry.index.count)
+  for (let kit = 0; kit < 12; kit++) {
+    change(kit)
+    const { position, normal, uv } = face.geometry.attributes
+    for (const a of [position, normal, uv]) assert.ok(a.array.every(Number.isFinite))
+    assert.ok(face.geometry.index.count / 3 < 6000)
+    let textured = 0
+    for (let i = 0; i < uv.count; i++) {
+      if (uv.getX(i) < 0) continue
+      assert.equal(Math.floor(uv.getX(i) * 4), kit % 4)
+      assert.equal(Math.floor((1 - uv.getY(i)) * 3), Math.floor(kit / 4))
+      textured++
+    }
+    assert.ok(textured > 500)
+    geometries.add(face.geometry)
+  }
+  assert.equal(geometries.size, 12)
+  change(-1)
+  assert.equal(face.geometry, first)
+})

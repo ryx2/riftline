@@ -110,6 +110,7 @@ export function setup(read, save, show) {
   $('pickPerk').onclick = () => tab('Perks')
   function activateSlot(i) {
     slot = (i + saved.length) % saved.length
+    $('armory').dataset.kit = String(slot)
     save('slot', slot)
     $('gun').value = String(saved[slot].gun)
     $('perk').value = String(saved[slot].perk)

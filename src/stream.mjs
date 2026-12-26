@@ -1,3 +1,5 @@
+import { classes, validIndex } from './catalog.mjs'
+
 // Only negotiate this format over the ordered, reliable room channel. Every
 // packet contains a full pose and scoreboard. Only shot events use a cursor.
 export const FORMAT = 'frames-1'
@@ -34,7 +36,9 @@ function packPlayer(p) {
     p.streak,
     milli(p.scan),
     p.correction || 0,
-    ...(p.team == null ? [] : [p.team, milli(p.held)]),
+    p.team ?? null,
+    p.held == null ? null : milli(p.held),
+    p.kit,
   ]
 }
 function player([
@@ -65,12 +69,14 @@ function player([
   correction,
   team,
   held,
+  kit,
 ]) {
   return {
     id,
     name,
     gun,
     perk,
+    kit: validIndex(classes, kit),
     bot: !!bot,
     life,
     k,

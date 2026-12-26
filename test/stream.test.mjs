@@ -10,7 +10,7 @@ test('match frames preserve all modes, exact positions and guest corrections', (
   for (let mode = 0; mode < 5; mode++) {
     const g = sim.newGame(3, mode)
     const host = sim.add(g, 'host', 'Host')
-    const guest = sim.add(g, 'g1', 'Guest', 26, false, 11)
+    const guest = sim.add(g, 'g1', 'Guest', 26, false, 11, 8)
     sim.bots(g, 6)
     guest.correction = 3
     host.input.fire = true
