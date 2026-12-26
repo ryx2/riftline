@@ -312,6 +312,13 @@ function ai(g, p, dt) {
     }
   }
 }
+export function spread(p, gun, ads) {
+  const scatter = gun.pellets > 1
+  return (
+    (p.bot ? Math.max(0.092, gun.spread) : gun.spread * (ads ? (scatter ? 0.78 : 0.22) : 1)) *
+    (p.perk === 3 ? (scatter ? 0.8 : 0.5) : 1)
+  )
+}
 function shoot(g, p) {
   let gun = guns[p.gun],
     i = p.input
@@ -319,14 +326,11 @@ function shoot(g, p) {
   p.ammo--
   p.cool = gun.rate * (p.bot ? 1.38 : 1)
   p.shield = 0
-  const scatter = gun.pellets > 1
-  let spread =
-    (p.bot ? Math.max(0.092, gun.spread) : gun.spread * (i.ads ? (scatter ? 0.78 : 0.22) : 1)) *
-    (p.perk === 3 ? (scatter ? 0.8 : 0.5) : 1)
+  const cone = spread(p, gun, i.ads)
   // Only one weapon advance per trigger pull in Gun Game.
   const kills = p.k
   for (let n = 0; n < gun.pellets; n++) {
-    pellet(g, p, gun, spread, n)
+    pellet(g, p, gun, cone, n)
     if (g.mode === 1 && p.k > kills) {
       if (p.k < guns.length) {
         p.gun = p.k
