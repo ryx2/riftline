@@ -34,7 +34,7 @@ async function client(touch) {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (
-      /GL_INVALID|shader error|Sky grid unavailable|Fixture lighting unavailable|Rain recording unavailable/.test(
+      /GL_INVALID|shader error|Sky grid unavailable|Fixture lighting unavailable|Rain recording unavailable|Train sound unavailable/.test(
         m.text(),
       )
     )
@@ -62,6 +62,35 @@ async function client(touch) {
         perk3: 0,
       }))
         localStorage.setItem('rift-' + key, value)
+      if (arena === 11) {
+        // Observe the actual GPU clock and decoded train cue on both pages.
+        const gl = WebGL2RenderingContext.prototype
+        const find = gl.getUniformLocation,
+          upload = gl.uniform1f
+        const locations = new WeakMap()
+        const rail = (window.rail = { entered: false, passed: false, board: false, sound: false })
+        gl.getUniformLocation = function (program, name) {
+          const location = find.call(this, program, name)
+          if (location && (name === 'trainX' || name === 'trainETA')) locations.set(location, name)
+          return location
+        }
+        gl.uniform1f = function (location, value) {
+          const name = locations.get(location)
+          if (name === 'trainX') {
+            if (value < 0) rail.entered = true
+            if (value > 0 && rail.entered) rail.passed = true
+          }
+          if (name === 'trainETA' && value === 0) rail.board = true
+          return upload.call(this, location, value)
+        }
+        const play = AudioBufferSourceNode.prototype.start
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          const result = play.apply(this, args)
+          if (this.buffer?.duration > 7.9 && this.buffer.duration < 8.2 && this.context.state === 'running')
+            rail.sound = true
+          return result
+        }
+      }
       const send = RTCDataChannel.prototype.send
       window.joins = 0
       window.readyFrames = 0
@@ -177,6 +206,12 @@ try {
   assert.equal(before.team, 0)
   assert.equal(before.kit, 3)
   console.log('Host confirmed guest shot')
+  if (arena === 11) {
+    await Promise.all(
+      [host, guest].map((p) => p.waitForFunction(() => Object.values(window.rail).every(Boolean))),
+    )
+    console.log('Both players rendered the train and arrival signal and started the pass sound')
+  }
   await guest.evaluate(() => window.drop())
   await guest.waitForSelector('#retryInfo')
   if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'reconnecting.jpg') })

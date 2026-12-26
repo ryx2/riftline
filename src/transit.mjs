@@ -292,33 +292,19 @@ export function landmarkRenderer({
         lamp(i, base - 0.41, z, 0xffbc66, 2, 6)
       }
     }
-    for (const cx of [-14.35, 0, 14.35]) {
-      metal(cx, 6.2, z, 13.6, 0.85, 2.64, tar)
-      metal(cx, 7.69, z, 14, 2.72, 2.92, steel)
-      metal(cx, 9.05, z, 13.93, 0.24, 2.75, ivory)
-      metal(cx, 9.35, z, 6.7, 0.44, 1.84, iron)
-      for (const s of each) {
-        const side = z + 1.47 * s
-        metal(cx, 7.05, side, 14, 0.34, 0.04, 0x147f93)
-        metal(cx, 8.22, side, 14, 1.06, 0.04, tar)
-        for (let k = -5; k <= 5; k++) {
-          if (k % 4 === 0) {
-            metal(cx + k * 1.22, 7.63, side + 0.055 * s, 1.19, 2.42, 0.097, 0x166574)
-            metal(cx + k * 1.22, 7.63, side + 0.11 * s, 0.047, 2.42, 0.03, tar)
-          }
-          sign.wide(
-            k % 3 ? 0 : 1,
-            cx + k * 1.22,
-            8.23,
-            side + 0.132 * s,
-            0.98,
-            0.74,
-            s > 0 ? 0 : Math.PI,
-            k % 3 ? 1.76 : 1.35,
-          )
-          metal(cx + k * 1.22, 8.23, side + 0.16 * s, 0.045, 0.64, 0.025, iron)
-        }
+    // Recesses hide the ends of the moving train and the shop windows
+    // behind it. Amber edge markers are visible beneath the far roofline.
+    for (const s of each) {
+      const end = 21.72 * s
+      metal(end, 8, 0, 0.17, 4.8, 4.25, tar)
+      black(end, 8, 0, 0.17, 4.8, 4.25, ivory)
+      for (const t of each) {
+        walls(end, 7.91, t * 2.17, 1.46, 4.55, 0.51, steel)
+        metal(21 * s, 7.91, t * 2.17, 0.11, 4.55, 0.55, iron)
+        for (let j = 0; j < 5; j++) bar(20.93 * s, 6.43 + j * 0.66, t * 2.17, 0.06, 0.23, 0.13, 0xffb243)
       }
+      walls(end, 10.16, 0, 1.46, 0.69, 4.89, iron)
+      bar(20.95 * s, 9.86, 0, 0.04, 0.082, 4.51, 0x91eaff)
     }
   }
   function ceiling({ x, z, w, d, h, base, type }) {
@@ -413,6 +399,19 @@ export function landmarkRenderer({
     if (b.type === 'speaker') return
     if (b.type === 'console') b = { ...b, type: 'counter', h: 1.08 }
     const { type, x, z, w, h, d, base = 0 } = b
+    const y = (h + base) / 2
+    if (type === 'header') {
+      metal(x, y, z, w, h - base, d, iron)
+      black(x, y, z, w, h - base, d, ivory)
+      for (const s of each) {
+        const face = z + s * (d / 2 + 0.025)
+        sign.ticket(x, y, face, s)
+        metal(x, h - 0.055, face, w + 0.06, 0.11, 0.21, steel)
+        bar(x, base + 0.079, face, w - 0.18, 0.041, 0.075, 0x75e5ff)
+        lamp(x, base + 0.017, face + 0.14 * s, 0x78ddff, 1.36, 3.65)
+      }
+      return
+    }
     if (type === 'bus') return bus(b)
     if (type === 'deck') return entry(b)
     // The parent shell above draws the corresponding compound colliders.
@@ -420,7 +419,6 @@ export function landmarkRenderer({
     if (type === 'viaduct') return line(b)
     if (type === 'server') return rack(b)
     if (['shelter', 'disco', 'hall'].includes(type)) return ceiling(b)
-    const y = (h + base) / 2
     const column = type === 'pylon'
     const panel = type === 'billboard'
     const cabinet = type === 'counter'

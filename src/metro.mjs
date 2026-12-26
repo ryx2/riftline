@@ -467,9 +467,11 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
   for (let i = -1; i <= 1; i++) {
     if (court && i === 0) continue
     const roof = index === 14 && i === 0
-    wire(-22, i * spacing - 2, 44, 4, 6.4, roof ? 0.72 : 2.24, 22, index === 12 ? accent : 0)
-    wire(-22, i * spacing - 2.13, 44, 4, 6.54, roof ? 0.71 : 2.1, 18, 0)
-    wire(i * 12 - 2, -17, 4, 34, 8.1, 2.2, 16, i === 0 ? accent : 0)
+    if (index !== 11 || i !== 0) {
+      wire(-22, i * spacing - 2, 44, 4, 6.4, roof ? 0.72 : 2.24, 22, index === 12 ? accent : 0)
+      wire(-22, i * spacing - 2.13, 44, 4, 6.54, roof ? 0.71 : 2.1, 18, 0)
+    }
+    wire(i * 12 - 2, -17, 4, 34, index === 11 ? 13.12 : 8.1, 2.2, 16, i === 0 ? accent : 0)
   }
   for (const b of blocks) if (!b.base) contact(b)
   // Drain grates, loose paper and the kerb lip sit below the player's feet.

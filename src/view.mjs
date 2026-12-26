@@ -591,7 +591,7 @@ export function createView(canvas, mobile, onStep) {
   }
   let round,
     replaying = false
-  function draw(g, me, i, dt, poses) {
+  function draw(g, me, i, dt, poses, remaining = g.time) {
     if (!prepare(g.map, me.gun)) return false
     if (!scene.environment && arena.userData.reflection.image)
       scene.environment = hands.environment = arena.userData.reflection
@@ -612,6 +612,7 @@ export function createView(canvas, mobile, onStep) {
     updateZone(g.relay, me)
     arena.userData.stage?.update(-g.time, g.relay, me.team)
     arena.userData.lift?.(-g.time)
+    arena.userData.express?.(remaining)
     arena.userData.airborne?.(-g.time)
     if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time
     arena.userData.snow?.(g, !!models.body, dt)
