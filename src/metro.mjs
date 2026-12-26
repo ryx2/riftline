@@ -1,3 +1,4 @@
+import { festival } from './festival.mjs'
 import { stageLighting, mirrorBall } from './afterglow.mjs'
 import { landmarkRenderer } from './transit.mjs'
 import { produce, orchard } from './produce.mjs'
@@ -60,6 +61,19 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
         `
       #include <color_fragment>
       float folds=sin(vPaper.y*110.);
+      ${
+        index === 12
+          ? `
+      // Inked concentric crests wrap around the paper shades.
+      vec2 p=vec2((fract(vPaper.x*4.)-.5)*.64,vPaper.y-.5);
+      float r=length(p);
+      float edgeAA=max(fwidth(r),.002);
+      float ring=abs(r-.147);
+      float flower=r-.08-.035*cos(6.*atan(p.y,p.x+.0001));
+      diffuseColor.rgb*=.035+.965*smoothstep(-edgeAA,edgeAA,min(ring-.014,flower));
+      `
+          : ''
+      }
       float band=1.-.54*smoothstep(.52,.89,folds);
       float edge=abs(vPaper.y-.5);
       diffuseColor.rgb*=band*(1.-edge*1.65)*vec3(1.,1.-edge,1.-edge);
@@ -422,15 +436,36 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     accent,
     mobile,
   })
+  const court =
+    index === 12 &&
+    festival({
+      arena,
+      wood,
+      metal,
+      detail,
+      black,
+      sign,
+      lanterns,
+      shade,
+      reflected,
+      fruit,
+      pipe,
+      bulb,
+      glow,
+      haze,
+      mobile,
+    })
   for (const b of blocks) {
     if (b.type === 'wall') continue
     if (b.type === 'stall') stand(b)
     else if (b.type === 'crate') freight(b)
     else if (['station', 'red', 'blue', 'relay'].includes(b.type)) house(b)
+    else if (court && b.type.startsWith('festival')) court(b)
     else landmark(b)
   }
   const spacing = index === 12 ? 7 : 11
   for (let i = -1; i <= 1; i++) {
+    if (court && i === 0) continue
     const roof = index === 14 && i === 0
     wire(-22, i * spacing - 2, 44, 4, 6.4, roof ? 0.72 : 2.24, 22, index === 12 ? accent : 0)
     wire(-22, i * spacing - 2.13, 44, 4, 6.54, roof ? 0.71 : 2.1, 18, 0)

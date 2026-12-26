@@ -98,7 +98,7 @@ test('Alpine maps keep drifts and forest scenery lighter on phones', () => {
 
 // Metro paints several canvas textures. Skip the painting but preserve
 // geometry, material setup, reflection scene creation and cleanup.
-function cityCost(i, mobile) {
+function cityScene(i, mobile) {
   const root = new Group()
   const texture = () =>
     new Texture({
@@ -108,6 +108,10 @@ function cityCost(i, mobile) {
       }),
     })
   metro(root, i, layout(i), landscape(root, 2, mobile), pack, texture, mobile)
+  return root
+}
+function cityCost(i, mobile) {
+  const root = cityScene(i, mobile)
   let triangles = 0,
     batches = 0,
     produce = 0
@@ -441,5 +445,41 @@ test('Canopy meshes leave every door and standing sightline clear, with solid si
       }
     }
     unload(root)
+  }
+})
+
+test('Night Market scenery matches open doorways, rails and paper screens on both renderers', () => {
+  for (const phone of [true, false]) {
+    const root = cityScene(12, phone)
+    root.updateMatrixWorld(true)
+    const solids = root.children.filter((m) => m.isMesh && !m.material.transparent)
+    for (const [x, z] of [
+      [0, 1],
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+    ]) {
+      const cast = (u, h) =>
+        new Raycaster(new Vector3(u * z, h, -u * x), new Vector3(x, 0, z), 0, 4.6).intersectObjects(solids)
+      for (const height of [0.25, 1.02, 1.56, 1.9]) {
+        assert.equal(cast(1.65, height).length, 0)
+        assert.ok(cast(-2.1, height).length)
+        assert.equal(cast(-0.5, height).length > 0, height < 1.15)
+      }
+    }
+    unload(root)
+  }
+})
+test('boots and slides only spray water outside the dry floor on sheltered city maps', () => {
+  for (const map of [12, 14, 15]) {
+    const scene = cityScene(map, true)
+    const spray = scene.userData.spray
+    spray.emit(0, 0, 1, 1, 7)
+    spray.advance(0.01)
+    assert.equal(spray.mesh.visible, false)
+    spray.emit(0, 9, 1, 1, 7)
+    spray.advance(0.01)
+    assert.equal(spray.mesh.visible, true)
+    unload(scene)
   }
 })

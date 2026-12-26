@@ -1,3 +1,4 @@
+import { screenArt } from './festival.mjs'
 import { cityArt } from './city-art.mjs'
 import * as T from 'three'
 import { assetURL } from './materials.mjs'
@@ -80,9 +81,9 @@ const shops = [
   ['音 楽', 'STEREO', '#ec54bb'],
 ]
 export function signs(arena, mirror, texture, index = 12) {
-  const expanded = index !== 12
-  const atlas = texture(expanded ? 1536 : 1024, 1024, (c) => {
-    if (expanded) cityArt(c, index)
+  const atlas = texture(1536, 1024, (c) => {
+    if (index === 12) screenArt(c)
+    else cityArt(c, index)
     for (let i = 0; i < 12; i++) {
       const [name, en, color] = shops[i]
       const x = (i % 6) * 170,
@@ -107,9 +108,9 @@ export function signs(arena, mirror, texture, index = 12) {
       c.restore()
     }
   })
-  if (!expanded) return panels(arena, mirror, atlas, 6, 2)
   const paint = panels(arena, mirror, atlas, 9, 2)
   const sign = (tile, ...args) => paint(tile < 6 ? tile : tile + 3, ...args)
+  sign.print = (row, ...args) => paint(6, ...args, [0.024, row + 0.012, 2.952, 0.976])
   sign.wide = (row, ...args) =>
     paint(6, ...args, [0.024, row * 0.5 + 0.014, 2.952, index === 13 ? 0.222 : 0.472])
   sign.strip = (row, ...args) => paint(6, ...args, [0.024, row * 0.5 + 0.262, 2.952, 0.226])
