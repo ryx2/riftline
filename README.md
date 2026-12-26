@@ -85,7 +85,7 @@ Other players carry simplified versions of all 28 weapons. The game loads them t
 
 The game loads PeerJS 1.5.5 from jsDelivr on the first multiplayer action. The public PeerJS service handles signaling. WebRTC carries game messages between the host and each guest. There is no dedicated relay or persistent server. Some cellular, VPN and restrictive NAT networks may fail to connect. Try another network or a different host. Peer connections can reveal network addresses. Share room links only with trusted friends. Rooms have no accounts or anti-cheat.
 
-The host runs firing, collision checks, bot navigation, health, scoring, spawns and rounds. Guests predict their own movement. Other players move between recent host positions using a short playback delay that adapts to uneven delivery. Health, scores and hit markers use the latest update. The host skips obsolete positions on a backed-up connection and sends fresh shot events when it drains. Stalls longer than 128 shot events can lose visual or audio cues. Older clients use the previous snapshot format.
+The host runs firing, collision checks, bot navigation, health, scoring, spawns and rounds. Guests predict their own movement and weapon feedback. A tap immediately plays the shot, moves the gun, ejects a case and updates the ammo display. The host confirms each volley and corrects the display if the shot was refused. Only confirmed shots can produce impact sounds, hit markers or damage. Other players move between recent host positions using a short playback delay that adapts to uneven delivery. Health, scores and hit markers use the latest update. The host skips obsolete positions on a backed-up connection and sends fresh shot events when it drains. Stalls longer than 128 shot events can lose visual or audio cues. Older clients use the previous snapshot format.
 
 Run `node test/stream-benchmark.mjs` to compare the two formats over one simulated minute of Switchback Relay at 20 updates per second, with two idle players and six bots. It measures serialized game messages to one guest. Network overhead and signaling traffic are excluded.
 
@@ -109,6 +109,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs), [armaments.mjs](src/armaments.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
 - [light.mjs](src/light.mjs) applies filmic tone mapping and tests weapon lighting against cover. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path.
+- [guest-fire.mjs](src/guest-fire.mjs) tracks pending local shots until the host processes the corresponding input.
 - [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [headgear.mjs](src/headgear.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
 - [remote-weapons.mjs](tools/remote-weapons.mjs) rebuilds the reduced armory from the checked-in weapon models. Optional dependencies are listed at the top of that script.
 - [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.

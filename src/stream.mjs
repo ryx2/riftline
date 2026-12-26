@@ -155,6 +155,7 @@ export function decodeFrame(frame) {
     round,
     serial,
     players: players.map(player),
+    ...(Number.isSafeInteger(frame.ack) && frame.ack >= 0 ? { ack: frame.ack } : {}),
     events: events.map(event),
     ...(relay ? { relay } : {}),
     ...(frame.warmup ? { warmup: frame.warmup } : {}),

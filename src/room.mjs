@@ -80,6 +80,9 @@ export function room(Peer, code, host, profile, ui) {
       const msg = v.compact
         ? packet((frame ??= encodeFrame(game)), game.events, id, v.serial)
         : { type: 'state', id, game: (compat ??= snapshot(game)) }
+      // Acknowledge only inputs consumed by a simulation tick. This field
+      // is private to the recipient and never goes on the shared frame.
+      if (v.compact) msg.ack = v.player.input.ack ?? 0
       if (send(c, msg)) {
         v.sent = true
         v.serial = game.serial

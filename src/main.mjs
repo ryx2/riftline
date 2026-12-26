@@ -1,3 +1,4 @@
+import { guestFire } from './guest-fire.mjs'
 import { playback } from './playback.mjs'
 import { retainEvents } from './stream.mjs'
 import { allies, squads, target, RADIUS, zoneColor } from './relay.mjs'
@@ -28,6 +29,7 @@ import { createView } from './view.mjs'
 const $ = (id) => document.getElementById(id),
   touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1150)
 let timeline,
+  trigger,
   view,
   game,
   me,
@@ -236,7 +238,7 @@ function reset() {
 function exit(msg) {
   ++session
   game = me = null
-  timeline = null
+  timeline = trigger = null
   paused = false
   net?.stop()
   net = null
@@ -285,6 +287,7 @@ function begin(g, id) {
   hintsUntil = 0
   seq = g.serial
   timeline = net && !net.host ? playback() : null
+  trigger = timeline ? guestFire(me) : null
   timeline?.push(g, performance.now())
   feed = []
   hitUntil = killUntil = hurtUntil = acc = netTime = 0
@@ -361,9 +364,10 @@ function receive(g, id) {
     begin(g, id)
     return
   }
+  let p = g.players.find((p) => p.id === id)
+  trigger.confirm(g, p)
   retainEvents(game, g, seq)
   timeline.push(g, performance.now())
-  let p = g.players.find((p) => p.id === id)
   if (me.life === p.life && p.hp && me.hp && !g.over) {
     if (p.correction === me.correction && dist(me, p) < 2.4) {
       p.x = me.x
@@ -624,7 +628,7 @@ function event(e, now) {
     q = game.players.find((p) => p.id === e.hit)
   if (!p) return
   view.shot(p, e, p === me)
-  if (!e.extra) sound?.shot(p, me, e.gun)
+  if (!e.extra && !e.previewed) sound?.shot(p, me, e.gun)
   if (!q) return
   sound?.impact(e, p, me)
   if (q === me) {
@@ -792,15 +796,16 @@ function ui(now) {
   str('hptext', me.shield ? '◆ Protected' : '+  ' + Math.ceil(me.hp) + ' HP')
   $('hp').style.width = me.hp + '%'
   $('hp').style.background = me.shield ? '#74eeff' : me.hp < 35 ? '#ff643c' : 'white'
+  const rounds = trigger ? trigger.ammo(me) : me.ammo
   let ammo =
     '<span>' +
     gun.name +
     '　' +
     gun.type +
     '</span><b>' +
-    Number(me.ammo) +
+    Number(rounds) +
     '</b> / ' +
-    Math.max(me.ammo, gun.clip)
+    Math.max(rounds, gun.clip)
   if ($('ammo').dataset.last !== ammo) {
     $('ammo').innerHTML = ammo
     $('ammo').dataset.last = ammo
@@ -811,7 +816,7 @@ function ui(now) {
       ? ''
       : me.reloading
         ? 'Reloading…'
-        : me.ammo <= Math.floor(gun.clip * 0.2)
+        : rounds <= Math.floor(gun.clip * 0.2)
           ? touch
             ? 'Reload'
             : 'R  /  Reload'
@@ -924,8 +929,15 @@ function frame(now) {
   netTime += dt
   if (net && !net.host) {
     if (me.hp && !game.over) walk(me, input, dt)
-    if (netTime >= 1 / 30 || tap || input.reload) {
+    const shot = trigger.preview(game, me, input, dt)
+    if (shot != null) {
+      view.fire(me.gun, shot)
+      sound?.shot(me, me, me.gun)
+    }
+    if (netTime >= 1 / 30 || tap || input.reload || held !== trigger.held) {
       net.input({
+        command: trigger.sent(held, input.reload),
+        held,
         x: me.x,
         z: me.z,
         yaw: me.yaw,
