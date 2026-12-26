@@ -81,6 +81,8 @@ Controls appear for five seconds after spawning. Change the keyboard aim key and
 
 Rifles and machine guns use a ring and dot. Pistols and SMGs have a compact red dot, while shotguns have a wider ring. DMR and sniper scopes use graduated crosshairs. Aim to bring the lens closer and dim the area beyond the scope. Compatible desktops also blur the edges. Both paths use one view of the arena.
 
+[Walking into shadow](docs/crossing.mp4) shows the light moving over the gloves and receiver during a scripted desktop pass through the Redoubt arch.
+
 [Reflex sight](docs/reflex.jpg) · [Sniper scope](docs/precision.jpg) — staged views from the same spot in Redoubt.
 
 [Watch a slowed Kestrel reload](docs/reload.mp4) staged with the mobile renderer in Redoubt. The firing hand fits each weapon’s grip. The other hand pulls the magazine clear, turns at the wrist and lines up the replacement. Reloading early leaves a round visible in the outgoing magazine on weapons with exposed cartridges.
@@ -132,7 +134,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [maps.mjs](src/maps.mjs) defines level geometry shared by rendering, navigation, collision and radar. Watchtowers use cylindrical collision. Other cover uses bounding boxes, so irregular props may block shots close to their edges.
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs), [optics.mjs](src/optics.mjs), [armaments.mjs](src/armaments.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
-- [light.mjs](src/light.mjs) applies filmic tone mapping and tests weapon lighting against cover. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path.
+- [hand-light.mjs](src/hand-light.mjs) projects the arena shadow map onto the weapon. Desktop adds a 768-pixel shadow map for hands and weapon parts. [light.mjs](src/light.mjs) applies filmic tone mapping. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path. High-density phones can gradually increase resolution up to 24% per axis after sustaining over 55 FPS.
 - [materials.mjs](src/materials.mjs) samples the panorama directly and loads one 22–49 KiB reflection atlas per region. Run `node tools/sky-bake.mjs --probes` to rebuild those atlases after changing the skies. The [probe baker](tools/bake-probe.mjs) uses the installed Three.js PMREM generator in headless Chrome.
 - [skylight.mjs](src/skylight.mjs) samples a precomputed lighting grid on PC and phones. Each arena loads one 41–113 KiB WebP. Its first 39 slices store sky visibility at 20 cm intervals, and the last stores direct sunlight at weapon height. Props, uniforms and the first-person camera use the same grid. The field represents static scenery, so moving objects do not change the baked lighting.
 - Dry Gulch, Drydock and the five city arenas also load a 5–60 KiB [lighting atlas](src/fixtures.mjs) for fluorescent strips, shop windows, signs and lanterns. Run `node tools/sky-bake.mjs --fixtures` after moving fixtures or cover. The offline baker traces through static scenery at 20 cm resolution and stores the resulting color at 40 cm intervals. Phones sample one 720 KiB texture regardless of the number of lights. Moving players and weapons receive the light but do not cast shadows from these fixtures.
