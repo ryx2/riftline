@@ -7,6 +7,7 @@ import { modes } from './catalog.mjs'
 function pose({
   id,
   name,
+  team,
   gun,
   kit,
   perk,
@@ -23,7 +24,26 @@ function pose({
   duck = 0,
   slide = 0,
 }) {
-  return { id, name, gun, kit, perk, life, shots, x, z, yaw, pitch, hp, ammo, reloading, shield, duck, slide }
+  return {
+    id,
+    name,
+    team,
+    gun,
+    kit,
+    perk,
+    life,
+    shots,
+    x,
+    z,
+    yaw,
+    pitch,
+    hp,
+    ammo,
+    reloading,
+    shield,
+    duck,
+    slide,
+  }
 }
 const find = (frame, id) => frame.players.find((p) => p.id === id)
 function tween(p, q, t) {
@@ -47,8 +67,47 @@ export function highlight() {
   function skip() {
     clip = undefined
   }
-  function record(g) {
-    if (g.relay || g.warmup) return
+  // Freeze a slice for playback, keeping the recorder live. A winning
+  // shot can interrupt a personal replay during the same respawn window.
+  function capture(g, frame, e, personal) {
+    const shooter = find(frame, e.by),
+      victim = find(frame, e.hit)
+    if (!shooter || !victim || victim.hp || !shooter.hp) return
+    if (personal && victim.id === shooter.id) return
+    let start = frames.length - 1
+    while (start > 0) {
+      const prev = frames[start - 1],
+        p = find(prev, e.by),
+        q = find(prev, e.hit)
+      if (!p?.hp || p.life !== shooter.life || p.gun !== e.gun || !q?.hp || q.life !== victim.life) break
+      if (personal && prev.time - g.time > 1.06) break
+      start--
+    }
+    const lead = frames[start].time - g.time
+    if (lead < 0.32) return
+    const tape = frames.slice(start)
+    // Gun Game promotes the shooter on the very tick of the kill.
+    // Display the weapon that fired, including on the impact frame.
+    if (shooter.gun !== e.gun) {
+      tape[tape.length - 1] = {
+        ...frame,
+        players: frame.players.map((p) => (p === shooter ? { ...p, gun: e.gun } : p)),
+      }
+    }
+    clip = {
+      tape,
+      personal,
+      life: victim.life,
+      e: { ...e, extra: false, previewed: false },
+      victim: victim.name,
+      lead,
+      end: g.time,
+      at: -lead,
+      shots: find(tape[0], e.by).shots,
+    }
+  }
+  function record(g, me) {
+    if (g.warmup) return
     if (g.round !== round) {
       round = g.round
       frames = []
@@ -56,54 +115,44 @@ export function highlight() {
       skip()
     }
     if (finished) return
-    const last = frames[frames.length - 1]
-    if (last && !g.over && last.time - g.time < 0.049) return
-    // A tab returning from the background should never play across a long gap.
+    const last = frames.at(-1)
+    const killed = last && me && !me.hp && me.dead > 1.9 && find(last, me.id)?.hp
+    if (last && !g.over && !killed && last.time - g.time < 0.049) return
     if (last && last.time - g.time > 0.25) frames = []
-    const frame = { time: g.time, players: g.players.map(pose) }
+    const frame = { time: g.time, serial: g.serial, players: g.players.map(pose) }
     frames.push(frame)
     while (frames[0].time - g.time > 1.32) frames.shift()
-    if (!g.over) return
-    finished = true
-    const e = g.events[g.events.length - 1]
-    if (!e?.kill || e.n !== g.serial || g.over < 7) return
-    const winner = g.players.find((p) => p.id === e.by),
-      victim = find(frame, e.hit)
-    if (!winner || winner.k < modes[g.mode].limit || !victim || victim.hp) return
-    // Trim to one continuous life and weapon, especially in Gun Game.
-    let start = frames.length - 1
-    while (start > 0) {
-      const prev = frames[start - 1],
-        p = find(prev, e.by),
-        q = find(prev, e.hit)
-      if (!p?.hp || p.life !== winner.life || p.gun !== e.gun || !q?.hp || q.life !== victim.life) break
-      start--
-    }
-    frames = frames.slice(start)
-    const lead = frames[0].time - g.time
-    if (lead < 0.32) return
-    clip = {
-      e: { ...e, extra: false, previewed: false },
-      victim: victim.name,
-      lead,
-      end: g.time,
-      at: -lead,
-      shots: find(frames[0], e.by).shots,
+    if (g.over) {
+      finished = true
+      skip()
+      const e = g.events.at(-1)
+      if (g.relay || !e?.kill || e.n !== g.serial || g.over < 7) return
+      const winner = g.players.find((p) => p.id === e.by)
+      if (winner?.k >= modes[g.mode].limit) capture(g, frame, e, false)
+    } else if (killed) {
+      const event = g.events.find((e) => e.kill && e.hit === me.id && e.n > last.serial)
+      if (event) capture(g, frame, event, true)
     }
   }
 
-  function sample(g, dt) {
-    record(g)
-    if (!clip || !g.over || g.over < 4.35 || clip.at >= 0.54) return skip()
-    const { e, lead, end, victim } = clip
-    // Slow down through impact and let the existing fall animation finish.
-    const step = dt * (clip.at < -0.22 ? 0.86 : clip.at < 0.13 ? 0.36 : 0.68)
+  function sample(g, dt, me) {
+    record(g, me)
+    if (!clip) return
+    const { e, lead, end, victim, personal, tape } = clip
+    if (personal) {
+      if (!me || me.hp || me.life !== clip.life || me.dead <= 0.16 || g.over) return skip()
+      // Give the incoming hit a beat before cutting to the opponent.
+      if (end - g.time < 0.19) return
+    } else if (!g.over || g.over < 4.35) return skip()
+    if (clip.at >= 0.54) return skip()
+    const rate = clip.at < -0.22 ? 0.86 : clip.at < 0.13 ? 0.36 : 0.68
+    const step = dt * rate * (personal ? 1.12 : 1)
     const before = clip.at
     clip.at += step
     const at = clip.at,
       time = end - Math.min(0, at)
-    while (frames.length > 1 && frames[1].time >= time) frames.shift()
-    const [a, b] = frames,
+    while (tape.length > 1 && tape[1].time >= time) tape.shift()
+    const [a, b] = tape,
       t = b ? (a.time - time) / (a.time - b.time) : 0
     const players = a.players.map((p) => tween(p, b && find(b, p.id), t))
     const eye = players.find((p) => p.id === e.by)
@@ -117,6 +166,7 @@ export function highlight() {
       fired = eye.shots !== clip.shots
     clip.shots = eye.shots
     return {
+      personal,
       scene: { map: g.map, mode: g.mode, round: g.round, time, players, replay: true },
       eye,
       input: { a: 0, f: Math.min(speed / 5, 1), crouch: eye.duck > 0.5, ads: at > -0.57 },

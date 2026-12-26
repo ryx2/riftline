@@ -37,6 +37,8 @@ The gold radar cone follows the lens and clips against cover at eye height. On t
 
 Every third elimination in a life grants an eight-second radar scan. Signal reduces this to two. When time runs out, the highest score wins. In individual modes, fewer deaths break ties. The next round begins after eight seconds.
 
+[Kill replay](docs/kill-replay.jpg) shows the opponent’s view during your usual respawn countdown. Press Space, click or tap **Skip** to exit early. Turn **Kill replay** off under Controls to stay in your own view. Blitz still respawns immediately. Each device reconstructs the action from recent positions and the confirmed shot, so the exact scope movement can differ from what the opponent saw. The screenshot shows a staged duel in emulated touch mode.
+
 [Winning shot](docs/winning-shot.jpg) shows the last elimination in slow motion when someone reaches the individual score limit. Press Space, click or tap Skip to go to the standings. Each device reconstructs the view from recent player positions and the confirmed impact, including a cinematic move into the sights. No video is recorded or sent. Relay, timer finishes and players without enough continuous history go straight to the standings. The screenshot shows a staged duel on an emulated phone.
 
 Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. The timber gallery and four lanterns mark the center crossing. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for lantern-lit shortcuts through two domed courtyards, **Night Market** for short fights between stalls, **Canopy** for close cover among firs and cabins, or **Drydock** for covered crossings.
