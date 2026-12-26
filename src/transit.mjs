@@ -1,4 +1,4 @@
-import { soundStage } from './afterglow.mjs'
+import { soundStage, bandLight } from './afterglow.mjs'
 import { coach } from './bus-plan.mjs'
 import * as T from 'three'
 
@@ -344,17 +344,17 @@ export function landmarkRenderer({
     if (club) {
       soundStage({ arena, metal, detail, luminous, pipe, haze, lamp, sign })
       // Three suspended bands, each assembled from straight light strips.
-      for (const [y, r, c] of [
-        [3.89, 3.2, 0xfd2469],
-        [3.59, 2.6, 0xff8b1c],
-        [3.32, 2, 0x56efff],
+      for (const [y, r, row] of [
+        [3.89, 3.2, 0],
+        [3.59, 2.6, 1],
+        [3.32, 2, 2],
       ]) {
         for (let j = 0; j < 32; j++) {
           const a = (Math.PI * j) / 16,
             u = x + r * Math.sin(a),
             v = z + r * Math.cos(a)
           metal(u, y + 0.08, v, r * 0.205, 0.17, 0.136, iron, undefined, 0, a)
-          luminous(u, y - 0.03, v, r * 0.202, 0.068, 0.135, shade(c), undefined, 0, a)
+          luminous(u, y - 0.03, v, r * 0.202, 0.068, 0.135, bandLight(row), undefined, 0, a)
           if (j % 8 === 0) detail(u, (base + y) / 2, v, 0.03, base - y, 0.03, steel)
         }
       }

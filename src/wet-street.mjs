@@ -64,7 +64,8 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
             ? `
          ${stageFloor}
          float halo=abs(length(local)-2.55);
-         outgoingLight+=vec3(.41,.018,.14)*exp(-halo*7.)+vec3(.78,.034,.21)*(1.-smoothstep(.018,.049,halo));
+         // During capture the Relay perimeter replaces the house ring.
+         if(clubControl.w<0.)outgoingLight+=vec3(.41,.018,.14)*exp(-halo*7.)+vec3(.78,.034,.21)*(1.-smoothstep(.018,.049,halo));
         `
             : `
          float hazard=(1.-smoothstep(.072,.104,abs(abs(local.y)-3.35)))*step(.5,fract((local.x+local.y)*2.8));
@@ -85,7 +86,10 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       screenSize: { value: viewport },
       spill: { value: ground },
     })
-    if (arena.userData.stage) Object.assign(shader.uniforms, arena.userData.stage.uniforms)
+    if (arena.userData.stage)
+      Object.assign(shader.uniforms, arena.userData.stage.uniforms, {
+        clubControl: arena.userData.stage.control,
+      })
     shader.fragmentShader =
       (index === 14 ? stageUniforms : '') +
       'uniform float rainTime;uniform sampler2D streetImage,spill,rainMap;uniform vec2 screenSize;\n' +
