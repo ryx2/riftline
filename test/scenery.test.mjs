@@ -105,7 +105,7 @@ function cityCost(i, mobile) {
   root.traverse((mesh) => {
     if (!mesh.geometry) return
     const g = mesh.geometry
-    triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (mesh.count ?? 1)
+    triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (g.instanceCount ?? mesh.count ?? 1)
     for (const a of Object.values(g.attributes)) assert.ok(a.array.every(Number.isFinite))
     if (mesh.isInstancedMesh) {
       assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))

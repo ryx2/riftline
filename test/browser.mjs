@@ -37,7 +37,7 @@ try {
     page.on('console', (msg) => {
       if (
         msg.type() === 'error' ||
-        /backup character|backup weapon|Model unavailable|Shopfront texture unavailable|Sound bank unavailable|GL_INVALID|Sky grid unavailable|Fixture lighting unavailable/.test(
+        /backup character|backup weapon|Model unavailable|Shopfront texture unavailable|Sound bank unavailable|GL_INVALID|Sky grid unavailable|Fixture lighting unavailable|Rain recording unavailable/.test(
           msg.text(),
         )
       )
@@ -47,8 +47,15 @@ try {
     await page.addInitScript(() => {
       // Observe each request without letting Chrome lock the cursor.
       window.footfalls = []
+      window.rainStarts = window.rainStops = 0
+      const stop = AudioBufferSourceNode.prototype.stop
+      AudioBufferSourceNode.prototype.stop = function () {
+        if (this.loop) window.rainStops++
+        return stop.apply(this, arguments)
+      }
       const start = AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start = function (at, offset, length) {
+        if (this.loop) window.rainStarts++
         if (offset >= 16.09) window.footfalls.push(offset)
         return start.apply(this, arguments)
       }
@@ -63,7 +70,7 @@ try {
       const url = route.request().url()
       if (url === site) return route.fulfill({ path: 'dist/index.html' })
       const path = url.slice(site.length)
-      if (url.startsWith(site) && /^assets\/[\w.-]+\.(webp|glb|wav)$/.test(path))
+      if (url.startsWith(site) && /^assets\/[\w.-]+\.(webp|glb|wav|mp3)$/.test(path))
         return route.fulfill({ path: 'dist/' + path })
       errors.push(url)
       return route.abort()
@@ -221,8 +228,10 @@ try {
     assert.notEqual(steps[0], steps[1])
     const first = 16.09 + (touch ? 8 : 4) * 0.32
     assert.ok(steps.every((offset) => offset >= first && offset < first + 1.28))
+    if (touch) await page.waitForFunction(() => window.rainStarts === 1)
     if (touch) await press('#pause')
     else await page.keyboard.press('Escape')
+    if (touch) await page.waitForFunction(() => window.rainStops === 1)
     await page.setViewportSize(touch ? { width: 780, height: 360 } : { width: 1120, height: 640 })
     await press('#resume')
     await page.waitForFunction(() => document.getElementById('world').clientWidth === innerWidth)
@@ -230,6 +239,7 @@ try {
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
     )
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
+    if (touch) await page.waitForFunction(() => window.rainStarts === 2)
     assert.equal(banks, 1)
     assert.equal(models, 1)
     assert.equal(districtTextures, touch ? 2 : 0)
@@ -263,6 +273,10 @@ try {
     assert.equal(forestTextures, 2)
     assert.deepEqual(fixtures, touch ? [12] : [26])
     assert.deepEqual(skies, [touch ? 12 : 26, 18])
+    assert.deepEqual(
+      await page.evaluate(() => [window.rainStarts, window.rainStops]),
+      touch ? [2, 2] : [0, 0],
+    )
     assert.deepEqual(errors, [])
     console.log(
       touch ? 'Touch' : 'Desktop',
