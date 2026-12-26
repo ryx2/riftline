@@ -8,7 +8,6 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 
 ## Panoramas
 
-- [Forest Slope](https://polyhaven.com/a/forest_slope) — Andreas Mischok
 - [Gqeberha Port](https://polyhaven.com/a/gqeberha_port) — Jenelle van Heerden, Greg Zaal
 - [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) — Greg Zaal, Jarod Guest
 - [Lago d'Isola](https://polyhaven.com/a/lago_disola) — Andreas Mischok
@@ -78,3 +77,7 @@ The weathered cargo and dockyard texture sheets were generated for Riftline with
 ## Badlands
 
 The weathered plaster, stone, shutter and gate panels in kasbah.webp were generated for Riftline using OpenAI ImageGen. Buildings, balconies, timber awnings, wires and shade sails are built in Three.js.
+
+## Woodlands
+
+The fir branch cutout in fir.webp and cabin, bark and masonry textures in lodge.webp were generated for Riftline with OpenAI ImageGen. The renderer builds the tree trunks, boughs, undergrowth, logging stacks, cabins and lookout towers in Three.js.

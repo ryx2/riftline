@@ -50,11 +50,11 @@ export const maps = [
   ['Crosswalk', 2, '..|...|.. .S|...|S. .--...--. ....c.... .--...--. .S|...|S. ..|...|..'],
   ['Afterglow', 2, '.-....c.. ..|.S..-. S.|...|.. ...cRc... ..|...|.S .-..S.|.. ..c....-.'],
   ['The Grid', 2, '......... .|.|.|.|. ..c...c.. .|.|.|.|. ..c...c.. .|.|.|.|. .........'],
-  ['Timberline', 3, '.-..c..-. ...|.|... .S.....S. ..-...-.. ...cSc... .|.....|. ..--.--..'],
-  ['Firewatch', 3, '.c..R..c. ..-...-.. .|.S.S.|. ......... .|.S.S.|. ..-...-.. .c..R..c.'],
-  ['Canopy', 3, '..c..S... .|.c..-.. .S...c.|. ...S.S... .|.c...S. ..-..c.|. ...S..c..'],
-  ['Ridgeline', 3, '..|...... .c|.S..-. ....|..c. .-..|..-. .c..|.... .-..S.|c. ......|..'],
-  ['Lookout', 3, '....S.... .R..|..R. ..c...c.. .-.---.-. ..c...c.. .R..|..R. ....S....'],
+  ['Timberline', 3, '.-..T..-. ...|.|... .S..T..S. ..-...-.. ...cSc... .|.T.T.|. ..--.--..'],
+  ['Firewatch', 3, '.c..R..T. ..-...-.. .|.S.S.|. ..T...T.. .|.S.S.|. ..-...-.. .T..R..c.'],
+  ['Canopy', 3, '..T..S.T. .|.c..-.. .S...T.|. ..TS.ST.. .|.T...S. ..-..c.|. .T.S..T..'],
+  ['Ridgeline', 3, '..|..T... .c|.S..-. ....|..T. .-..|..-. .T..|.... .-..S.|c. ...T..|..'],
+  ['Lookout', 3, '..T.S.T.. .R..|..R. ..c...c.. .-.---.-. ..c...c.. .R..|..R. ..T.S.T..'],
   ['Drydock', 4],
   ['Freight', 4, '..-..-... .|..-..|. .|.-..-|. ...|.|... .|-..-.|. .|..-..|. ...-..-..'],
   ['High Tide', 4, '...|.|... .-.|.|.-. .c.....c. S..---..S .c.....c. .-.|.|.-. ...|.|...'],
@@ -67,6 +67,7 @@ const shapes = {
   R: [3.2, 3, 3.2, 'relay'],
   '|': [1.65, 3.3, 2.6, 'red'],
   '-': [3.45, 1.7, 2.6, 'blue'],
+  T: [1.18, 1.18, 16, 'tower'],
   c: [1.85, 1.85, 1.17, 'crate'],
 }
 export function layout(index) {
@@ -183,6 +184,11 @@ const districts = {
   9: ['North row', 'Dial court', 'South row'],
   10: ['Upper court', 'Dust Bowl', 'Lower court'],
   12: ['Silk row', 'Lantern square', 'Tea houses'],
+  16: ['Timber yard', 'Old trail', 'South lodge'],
+  17: ['North lookout', 'Crossing', 'South lookout'],
+  18: ['High grove', 'Twin lodges', 'Low grove'],
+  19: ['North ridge', 'Cut line', 'South ridge'],
+  20: ['North post', 'Logging road', 'South post'],
   21: ['North shed', 'Pump house', 'South shed'],
 }
 export function district(index, z) {

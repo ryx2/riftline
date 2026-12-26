@@ -15,11 +15,13 @@ try {
     })
     page.setDefaultTimeout(60000)
     const errors = []
-    let districtTextures = 0
+    let districtTextures = 0,
+      forestTextures = 0
     let models = 0,
       banks = 0
     page.on('response', (res) => {
       if (/\/(shopfronts|market-goods)\.webp$/.test(res.url()) && res.ok()) districtTextures++
+      if (/\/(fir|lodge)\.webp$/.test(res.url()) && res.ok()) forestTextures++
       if (res.url().endsWith('/field.wav') && res.ok()) banks++
       if (res.url().endsWith('/operator.glb') && res.ok()) models++
     })
@@ -160,10 +162,28 @@ try {
     assert.equal(banks, 1)
     assert.equal(models, 1)
     assert.equal(districtTextures, touch ? 2 : 0)
+    // Reuse the active renderer so disposal and the cached phone shadow
+    // map both get exercised when the player changes regions.
+    await press('#pause')
+    await press('#leave')
+    await press('#edit')
+    await press('#tabMap')
+    await press('#mapGrid [data-index="18"]')
+    await press('#modeGrid [data-index="4"]')
+    await press('#done')
+    await press('#solo')
+    await page.waitForSelector('#orders:not(:empty)')
+    await page.waitForSelector('#loading', { state: 'hidden' })
+    await page.waitForFunction(
+      () =>
+        document.getElementById('intel').textContent.includes('grove') ||
+        document.getElementById('intel').textContent.includes('lodges'),
+    )
+    assert.equal(forestTextures, 2)
     assert.deepEqual(errors, [])
     console.log(
       touch ? 'Touch' : 'Desktop',
-      'loadout, aim, firing, reload, audio bank, capture requests and resume passed',
+      'loadout, aim, firing, reload, audio bank, capture requests, resume and Woodland Relay passed',
     )
     await page.close()
   }

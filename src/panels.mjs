@@ -64,6 +64,7 @@ export function siding(root, file, cols = 3, rows = 3, metalness = 0.13) {
       if (j) indices.push(base - 2, base, base + 1, base - 2, base + 1, base - 1)
     }
   }
+  panel.map = map
   panel.finish = () => {
     const geo = new T.BufferGeometry()
     for (const [name, values, count] of [
