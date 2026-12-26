@@ -1,3 +1,4 @@
+import { invitation, inviteCard } from './invites.mjs'
 import { icon, modeIcon } from './insignia.mjs'
 import { createSound } from './audio.mjs'
 import { setup, selections, mapImage } from './setup.mjs'
@@ -303,9 +304,27 @@ function updateLobby({ names, nBots, map, mode }) {
   $('roomRules').innerHTML = modeIcon(mode) + maps[map].name + ' / ' + modes[mode].name
   show('lobby')
   $('code').textContent = net.code
+  if (!$('roomQR').hidden) {
+    const link = invitation(location, net.code)
+    try {
+      inviteCard($('roomQR'), link)
+    } catch {
+      hideQR()
+    }
+  }
   $('players').innerHTML = icon('group') + names.length + ' / ' + MAX + icon('bots') + nBots + ' bots'
   const roster = document.createElement('div')
-  roster.textContent = names.map(clean).join('  /  ')
+  roster.id = 'roster'
+  names.forEach((name, i) => {
+    const member = document.createElement('span')
+    member.textContent = clean(name)
+    if (!i) {
+      const badge = document.createElement('b')
+      badge.textContent = 'Host'
+      member.appendChild(badge)
+    }
+    roster.appendChild(member)
+  })
   $('players').appendChild(roster)
   $('start').hidden = !net.host
   $('note').textContent = net.host
@@ -363,31 +382,53 @@ $('connect').onclick = () => connect(false)
 $('roomInput').onkeydown = (e) => {
   if (e.key === 'Enter') connect(false)
 }
-$('copy').onclick = $('invite').onclick = async () => {
-  let file = location.protocol === 'file:',
-    v = file ? net.code : location.origin + location.pathname + '#' + net.code
+const offline = location.protocol === 'file:'
+function hideQR() {
+  $('roomQR').hidden = true
+  $('joinHint').textContent = 'Enter room code'
+}
+async function copyInvite() {
+  if (!net) return
+  const v = invitation(location, net.code)
   try {
     await navigator.clipboard.writeText(v)
-    toast(file ? 'Room code copied. Friends need their own copy of the game.' : 'Invite link copied.')
+    toast(offline ? 'Room code copied. Friends need their own copy of the game.' : 'Invite link copied.')
   } catch {
     prompt('Copy this invite', v)
   }
 }
-if (location.protocol === 'file:') $('copy').textContent = 'Copy code'
+$('copy').onclick = $('invite').onclick = copyInvite
+if (offline) {
+  hideQR()
+  $('copy').textContent = 'Copy code'
+} else if (typeof navigator.share === 'function') {
+  $('shareRoom').hidden = false
+  $('shareRoom').onclick = async () => {
+    if (!net) return
+    try {
+      await navigator.share({
+        title: 'Riftline',
+        text: 'Join my private match',
+        url: invitation(location, net.code),
+      })
+    } catch (error) {
+      if (error.name !== 'AbortError') toast('Sharing unavailable. Use Copy link instead.')
+    }
+  }
+}
 let hash = location.hash.slice(1).toUpperCase()
 if (/^[A-Z0-9]{6}$/.test(hash)) {
   $('roomInput').value = hash
-  $('join').textContent = 'Join room ' + hash
-  $('join').className = 'primary'
-  $('host').className = ''
   const invite = document.createElement('button')
   invite.className = 'primary'
+  invite.id = 'acceptInvite'
   invite.textContent = 'Join room ' + hash
   $('join').textContent = 'Join another room'
   $('join').parentNode.insertBefore(invite, $('host'))
   $('host').hidden = true
   const restore = () => {
     invite.remove()
+    if (!offline) history.replaceState(history.state, '', location.pathname + location.search)
     $('host').hidden = false
     $('host').className = 'primary'
     $('join').textContent = 'Join room'
