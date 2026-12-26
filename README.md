@@ -41,6 +41,8 @@ Try **Match → Switchback** to play beneath the cable cars. Follow fresh boot p
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
 
+[Under the Drydock bridge](docs/under-cover.jpg) · [Out on the quay](docs/quay.jpg) — staged views using the mobile renderer. Watch the glint on the rifle change as you walk out from under the roof.
+
 ![Drydock loading shed and container lane, staged in-engine with the HUD hidden](docs/harbor.jpg)
 
 Select **Match → Drydock** to play under the gantry cranes. The five Harbor arenas use ribbed cargo containers, loading sheds and a wet concrete apron. Phones use fewer folds in the steel panels. All players share the same cover and collision boundaries.
@@ -117,6 +119,8 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs), [optics.mjs](src/optics.mjs), [armaments.mjs](src/armaments.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
 - [light.mjs](src/light.mjs) applies filmic tone mapping and tests weapon lighting against cover. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path.
+- [skylight.mjs](src/skylight.mjs) samples a precomputed lighting grid on PC and phones. Each arena loads one 41–113 KiB WebP. Its first 39 slices store sky visibility at 20 cm intervals, and the last stores direct sunlight at weapon height. Props, uniforms and the first-person camera use the same grid. The field represents static scenery, so moving objects do not change the baked lighting.
+- To rebuild lighting after editing a map or sun direction, run `node tools/sky-bake.mjs 21` for Drydock or omit the index to rebuild all arenas. The [baker](tools/sky-field.mjs) uses the full scene geometry and 48 sky directions. Chrome runs headlessly for asset loading and WebP encoding.
 - [impacts.mjs](src/impacts.mjs) matches shot endpoints to nearby surface geometry and draws marks and debris in a single batch.
 - [guest-fire.mjs](src/guest-fire.mjs) tracks pending local shots until the host processes the corresponding input.
 - [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [headgear.mjs](src/headgear.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.

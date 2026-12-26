@@ -166,11 +166,12 @@ export function silhouettes(scene) {
   let n = 0
   const center = new T.Vector3()
   function add(actor, sun, lit, camera) {
-    if (n === slots || !lit || sun.intensity < 1.2) return
+    if (n === slots || lit < 0.04 || sun.intensity < 1.2) return
     center.setFromMatrixPosition(actor.rig.matrixWorld)
     const distance = center.distanceTo(camera.position)
     if (distance > 24) return
-    const opacity = Math.min(0.43, sun.intensity * 0.115) * (1 - T.MathUtils.smoothstep(distance, 16, 24))
+    const opacity =
+      lit * Math.min(0.43, sun.intensity * 0.115) * (1 - T.MathUtils.smoothstep(distance, 16, 24))
     projection.set(sun.position.x / sun.position.y, sun.position.z / sun.position.y)
     if (!mask.geometry.hasAttribute('links')) {
       const src = shadowBody(actor.contact.shadowSource ?? actor.skin.geometry)

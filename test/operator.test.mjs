@@ -133,7 +133,7 @@ test('gear shares skinning and seven mobile shadows clear when everyone leaves',
     if (previous) assert.equal(previous.gear.geometry, actor.gear.geometry)
     assert.ok(actor.gear.geometry.index.count / 3 < 6000)
     assert.equal(actor.gear.castShadow, false)
-    pool.add(actor, sun, true, camera)
+    pool.add(actor, sun, i === 0 ? 0.5 : 1, camera)
     previous = actor
   }
   pool.finish(renderer)
@@ -155,7 +155,7 @@ test('gear shares skinning and seven mobile shadows clear when everyone leaves',
   for (let i = 0; i < 7; i++) {
     const frames = mask.geometry.attributes.frame
     assert.ok(Math.abs(frames.getX(i) - (i - (0.9 * 28) / 19)) < 0.001)
-    assert.ok(frames.getW(i) > 0.3)
+    assert.ok(Math.abs(frames.getW(i) - (i === 0 ? 0.215 : 0.43)) < 1e-5)
   }
   pool.add(previous, sun, false, camera)
   pool.add(previous, sun, true, { position: new Vector3(0, 1.56, 36) })
