@@ -173,7 +173,7 @@ export function silhouettes(scene) {
     const opacity = Math.min(0.43, sun.intensity * 0.115) * (1 - T.MathUtils.smoothstep(distance, 16, 24))
     projection.set(sun.position.x / sun.position.y, sun.position.z / sun.position.y)
     if (!mask.geometry.hasAttribute('links')) {
-      const src = shadowBody(actor.skin.geometry)
+      const src = shadowBody(actor.contact.shadowSource ?? actor.skin.geometry)
       mask.geometry.setAttribute('position', src.attributes.position)
       mask.geometry.setAttribute('links', src.attributes.links)
       mask.geometry.setAttribute('frame', frames)

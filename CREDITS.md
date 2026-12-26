@@ -55,7 +55,7 @@ The 32 kHz mono field.wav bank contains edited sounds, normalized, filtered, fad
 
 ## Menu art
 
-The twelve class portraits in operators.webp were generated for Riftline with OpenAI ImageGen. The arena thumbnails are captures from the in-game renderer.
+The twelve class portraits in operators.webp were generated for Riftline with OpenAI ImageGen. The game also maps those portraits onto original 3D heads and combines them with modeled headgear. The arena thumbnails are captures from the in-game renderer.
 
 ## Weapon art
 

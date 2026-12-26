@@ -49,7 +49,9 @@ Select **Match → Drydock** to play under the gantry cranes. The five Harbor ar
 
 ![The twelve classes in the armory](docs/classes.jpg)
 
-Choose **Map & loadout → Classes** to start with a weapon and perk. Portraits identify your saved builds. All players use the same in-match operator model. Choose **Perks** for the full list of bonuses.
+Choose **Map & loadout → Classes** to start with a weapon and perk. Friends see your class in a match, even after you customize its weapon and perk. The twelve operators share animations and hit detection. In Relay, look for cyan sleeve bands on teammates and orange on opponents. Choose **Perks** for the full list of bonuses.
+
+![All twelve operators in a staged rendering with their default weapons](docs/class-lineup.jpg)
 
 Under **Match**, select an arena photo, tap the preview for a floor plan and choose a game mode. The same 0–7 bot setting applies to practice and private rooms you host. Friends take priority over bots up to eight total players. Select zero to explore alone or to play with just friends.
 
@@ -107,7 +109,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs), [armaments.mjs](src/armaments.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
 - [light.mjs](src/light.mjs) applies filmic tone mapping and tests weapon lighting against cover. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path.
-- [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
+- [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [headgear.mjs](src/headgear.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
 - [remote-weapons.mjs](tools/remote-weapons.mjs) rebuilds the reduced armory from the checked-in weapon models. Optional dependencies are listed at the top of that script.
 - [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.
 

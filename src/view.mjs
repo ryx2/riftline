@@ -563,7 +563,9 @@ export function createView(canvas, mobile) {
       m.position.z += dz
       m.rotation.y += angle(-pose.yaw - m.rotation.y) * blend
       m.visible = p.hp > 0 || (!!actor && !actor.fallen && !jump)
+      const friendly = allies(me, p)
       if (actor && m.visible) {
+        actor.skin.material.userData.friendly.value = Number(friendly)
         actor.update(g, p, dt, dx, dz, jump)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
@@ -584,7 +586,6 @@ export function createView(canvas, mobile) {
       m.userData.flash = glow.visible ? m.userData.flash - dt : 0
       m.userData.shots = p.shots
       tag.visible = p.hp > 0 && sight(me, p)
-      const friendly = allies(me, p)
       tag.material.color.setHex(friendly ? 0x52e3ff : p.shield ? (g.relay ? 0xffc044 : 0x50edff) : 0xff4516)
       // Remove the parent's yaw before billboarding so the marker stays legible.
       tag.quaternion.copy(m.quaternion).invert().multiply(camera.quaternion)

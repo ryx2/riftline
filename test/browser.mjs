@@ -98,7 +98,10 @@ try {
     await press('#tabMap')
     await press(touch ? '#mapGrid [data-index="12"]' : '#mapGrid [data-index="26"]')
     await press('#modeGrid [data-index="0"]')
-    await press('#botGrid [data-index="4"]')
+    // Leave the range empty for aim, fire and reload. A random death resets
+    // the magazine and can clear the reload prompt before Playwright reads it.
+    assert.equal(await page.locator('#botGrid [aria-pressed="true"]').count(), 1)
+    assert.equal(await page.inputValue('#count'), '0')
     await press('#tabClasses')
     await press('#classGrid [data-index="0"]')
     if (touch) {
@@ -169,6 +172,9 @@ try {
     await press('#edit')
     await press('#tabMap')
     await press('#mapGrid [data-index="18"]')
+    await press('#botGrid [data-index="4"]')
+    assert.equal(await page.locator('#botGrid [aria-pressed="true"]').count(), 1)
+    assert.equal(await page.inputValue('#count'), '4')
     await press('#modeGrid [data-index="4"]')
     await press('#done')
     await press('#solo')

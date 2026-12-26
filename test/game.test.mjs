@@ -122,7 +122,7 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
     Peer,
     code,
     true,
-    { name: 'Host', gun: 0, map: 25, mode: 3, count: 7 },
+    { name: 'Host', kit: 2, gun: 0, map: 25, mode: 3, count: 7 },
     { ...common, lobby: (m) => (lobby = m) },
   )
   t.after(() => host.stop())
@@ -131,7 +131,7 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
     Peer,
     code,
     false,
-    { name: 'Joiner', gun: 24, perk: 7 },
+    { name: 'Joiner', kit: 11, gun: 24, perk: 7 },
     {
       ...common,
       state: (s, i) => {
@@ -154,6 +154,13 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
   assert.equal(p.name, 'Joiner')
   assert.equal(p.gun, 24)
   assert.equal(p.perk, 7)
+  for (const match of [host.game, g]) {
+    assert.deepEqual(
+      match.players.slice(0, 2).map((p) => p.kit),
+      [2, 11],
+    )
+    assert.equal(new Set(match.players.slice(2).map((p) => p.kit)).size, 6)
+  }
   assert.equal(g.map, 25)
   assert.equal(g.mode, 3)
   client.input({ life: p.life, x: p.x, z: p.z, yaw: 0.7, pitch: 0.1, fire: true })
@@ -162,10 +169,17 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
   host.state()
   await wait()
   assert.equal(g.players.find((p) => p.id === id).ammo, 4)
-  let other = room(Peer, code, false, { name: 'Late', gun: 2 }, { ...common, state: (s) => (late = s) })
+  let other = room(
+    Peer,
+    code,
+    false,
+    { name: 'Late', kit: -5, gun: 2 },
+    { ...common, state: (s) => (late = s) },
+  )
   t.after(() => other.stop())
   await wait()
   assert.equal(late.players.length, 8)
+  assert.equal(late.players.find((p) => p.name === 'Late').kit, 0)
   assert.equal(late.players.filter((p) => p.bot).length, 5)
   other.stop()
   await wait()
