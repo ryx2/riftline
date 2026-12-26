@@ -1,3 +1,4 @@
+import { cityArt } from './city-art.mjs'
 import * as T from 'three'
 import { assetURL } from './materials.mjs'
 
@@ -78,8 +79,10 @@ const shops = [
   ['旅 館', 'HOTEL', '#ffa65c'],
   ['音 楽', 'STEREO', '#ec54bb'],
 ]
-export function signs(arena, mirror, texture) {
-  const atlas = texture(1024, 1024, (c) => {
+export function signs(arena, mirror, texture, index = 12) {
+  const expanded = index !== 12
+  const atlas = texture(expanded ? 1536 : 1024, 1024, (c) => {
+    if (expanded) cityArt(c, index)
     for (let i = 0; i < 12; i++) {
       const [name, en, color] = shops[i]
       const x = (i % 6) * 170,
@@ -104,7 +107,12 @@ export function signs(arena, mirror, texture) {
       c.restore()
     }
   })
-  return panels(arena, mirror, atlas, 6, 2)
+  if (!expanded) return panels(arena, mirror, atlas, 6, 2)
+  const paint = panels(arena, mirror, atlas, 9, 2)
+  const sign = (tile, ...args) => paint(tile < 6 ? tile : tile + 3, ...args)
+  sign.wide = (row, ...args) => paint(6, ...args, [0.024, row * 0.5 + 0.014, 2.952, 0.472])
+  sign.finish = paint.finish
+  return sign
 }
 // Camera-facing light scatter with a small hot core and wide falloff.
 export function halos(arena, texture) {
