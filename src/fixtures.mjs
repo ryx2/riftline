@@ -56,8 +56,9 @@ export const localLightShader = `
 `
 
 // Hands and other players move in separate scenes or use skinned materials.
-// Read the same chest-height slice with continuous filtering as they move.
-export function fixtureAt(tex, x, z, color) {
+// Filter the light samples in all three dimensions just as the
+// GPU does. Ramps raise the sampling point, crouching brings it back down.
+export function fixtureAt(tex, x, z, color, height = 1.4) {
   color.setRGB(0, 0, 0)
   if (!tex) return color
   const u = x / spacing + w * 0.5 - 0.5,
@@ -68,12 +69,18 @@ export function fixtureAt(tex, x, z, color) {
   const dx = u - i,
     dz = v - j
   const data = tex.image.data
-  const start = 4 * ((3 * d + j) * w + i)
+  const y = Math.max(0, Math.min(h - 1, height / spacing - 0.5))
+  const slice = Math.min(h - 2, Math.floor(y))
+  const dy = y - slice
+  const layer = w * d * 4
+  const start = 4 * ((slice * d + j) * w + i)
   for (let k = 0; k < 3; k++) {
     const n = start + k
     const a = data[n] * (1 - dx) + data[n + 4] * dx
     const b = data[n + 4 * w] * (1 - dx) + data[n + 4 * w + 4] * dx
-    const flux = ((a * (1 - dz) + b * dz) / 255) ** 2
+    const c = data[n + layer] * (1 - dx) + data[n + layer + 4] * dx
+    const e = data[n + layer + 4 * w] * (1 - dx) + data[n + layer + 4 * w + 4] * dx
+    const flux = (((a * (1 - dz) + b * dz) * (1 - dy) + (c * (1 - dz) + e * dz) * dy) / 255) ** 2
     if (k === 0) color.r = flux
     if (k === 1) color.g = flux
     if (k === 2) color.b = flux

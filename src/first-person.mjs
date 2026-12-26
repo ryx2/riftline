@@ -4,7 +4,7 @@ import { ground } from './elevation.mjs'
 import { fixtureAt } from './fixtures.mjs'
 import { directAt, skyAt } from './skylight.mjs'
 import { sunlight } from './light.mjs'
-import { skid } from './stance.mjs'
+import { lowering, skid } from './stance.mjs'
 
 // The near gun and gloves have a separate field of view. Retain only the
 // uniform below the belt in the world pass, sharing skinned attributes and
@@ -83,7 +83,13 @@ export function firstPersonBody(scene, source, mobile) {
     const uniforms = skin.material.userData
     uniforms.friendly.value = Number(p.team != null)
     uniforms.skyAccess.value = skyAt(arena.userData.skyLight, p.x, p.z, 6 + Math.round(root.position.y * 5))
-    fixtureAt(arena.userData.fixtures, p.x, p.z, uniforms.lamps.value)
+    fixtureAt(
+      arena.userData.fixtures,
+      p.x,
+      p.z,
+      uniforms.lamps.value,
+      root.position.y + 0.58 - 0.31 * lowering(p),
+    )
     arena.userData.stage?.spill(p, 0.58, uniforms.lamps.value)
     const slide = skid(p)
     const plant = actor.update(game, p, dt, dx, dz, jump, undefined, slide, phase)

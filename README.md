@@ -82,7 +82,7 @@ Four Metro maps have new routes. The previews use the touch renderer with the HU
 
 [Watch four seconds of cover hits](docs/cover-hits.mp4) in a scripted mobile render. Shoot into a basket from above to split the fruit or fire at cement bags to kick up powder. These are local effects based on confirmed shot endpoints. Fruit resets at the start of the next round or when you rejoin. Pieces can differ between devices and never change damage or cover.
 
-On [Freight](src/assets/map22.webp), the red R8 mail car connects the north siding to the loading bay. Take either ramp, duck below the six windows and sprint between the [parcel racks](docs/mail-aisle.webp) to the opposite door. The gap in front of the locomotive remains the fastest way across the tracks.
+On [Freight](src/assets/map22.webp), the red R8 mail car connects the north siding to the loading bay. Take either ramp, duck below the six windows and sprint between the [parcel racks](docs/mail-aisle.webp) to the opposite door. The gap in front of the locomotive remains the fastest way across the tracks. [Watch a staged firefight](docs/mail-car.mp4) with the phone renderer and HUD hidden. Listen for steel footfalls up the ramp, then the short indoor reflections as you fire through the window.
 
 On [Pier Nine](src/assets/map24.webp), use the clock to find the concourse and the ticket windows to watch the flanks. The Freight and Pier Nine previews show staged views using the phone renderer.
 

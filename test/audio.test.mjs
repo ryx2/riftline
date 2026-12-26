@@ -12,7 +12,13 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
     return new Response(data)
   })
   const node = () => ({ connect: (n) => n })
-  const param = () => ({ value: 1 })
+  const decays = []
+  const param = () => ({
+    value: 1,
+    setTargetAtTime(value, start, fade) {
+      decays.push({ value, start, fade })
+    },
+  })
   const cues = [],
     pan = [],
     filters = [],
@@ -134,6 +140,33 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
   Object.assign(p, { x: 0, z: 6 })
   sound.step(0, { x: 20, z: 6 }, p, 8)
   sound.step(0, p, p, 0)
+  newGame(22)
+  Object.assign(p, { x: 8.85, z: 0, yaw: Math.PI / 2 })
+  decays.length = 0
+  sound.shot(p, p, 0)
+  assert.equal(decays.length, 3)
+  assert.ok(Math.abs(decays[0].start - (0.009 + (2 * (3.9 - 2.63)) / 343)) < 0.0001)
+  assert.ok(decays.every((v) => v.value === 0 && v.fade <= 0.04))
+  assert.ok(!cues.includes(12.26) && !cues.includes(13.02))
+  // At the threshold, both the open door and the far window let sound out.
+  p.x = 11.65
+  decays.length = 0
+  sound.shot(p, p, 0)
+  assert.equal(decays.length, 1)
+  p.z = 3
+  decays.length = 0
+  cues.length = 0
+  sound.shot(p, p, 0)
+  assert.ok(cues.includes(12.26) || cues.includes(13.02))
+  assert.equal(decays.length, 0)
+  for (const z of [3, 0, -3]) {
+    p.z = z
+    cues.length = 0
+    sound.step(4, p, p, 6, false, 22)
+    if (z === -3) assert.equal(cues.length, 1)
+    else assert.deepEqual(cues.slice(0, 2), [1.4, 2.63])
+  }
+  cues.length = 0
   sound.mute(true)
   sound.step(1, right, p, 6)
   sound.impact({ ...e, volley: 14, hit: 'other' }, p, p)

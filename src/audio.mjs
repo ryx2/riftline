@@ -1,7 +1,9 @@
+import { floorAt } from './elevation.mjs'
+import { eye } from './stance.mjs'
 import { inLodge } from './maps.mjs'
 import { ambience } from './ambience.mjs'
 import { assetURL } from './materials.mjs'
-import { guns, dist, sight } from './sim.mjs'
+import { guns, dist, sight, wall } from './sim.mjs'
 import { progress } from './handling.mjs'
 
 // All offsets in seconds at the original rate. Include a gap after each
@@ -114,7 +116,7 @@ export function createSound(ctx) {
     return loading
   }
   const ready = load()
-  function play(name, volume, rate = 1, pan = 0, delay = 0, cutoff = 0) {
+  function play(name, volume, rate = 1, pan = 0, delay = 0, cutoff = 0, decay = 0) {
     if (!buffer || !bus.gain.value || ctx.state !== 'running') return
     const source = ctx.createBufferSource(),
       gain = ctx.createGain()
@@ -134,7 +136,11 @@ export function createSound(ctx) {
       last = last.connect(lr)
     }
     last.connect(bus)
-    source.start(ctx.currentTime + delay, ...bank[name])
+    const start = ctx.currentTime + delay
+    if (decay) {
+      gain.gain.setTargetAtTime(0, start + 0.009, decay)
+      source.start(start, bank[name][0], Math.min(bank[name][1], (0.009 + 7 * decay) * rate))
+    } else source.start(start, ...bank[name])
   }
   function shot(p, me, id) {
     const own = p === me,
@@ -149,15 +155,39 @@ export function createSound(ctx) {
     const echo = Math.random() > 0.5 ? 'far0' : 'far1'
     const travel = Math.min(d / 343, 0.095)
     play(distant ? echo : take, volume, rate, pan, travel, cutoff)
-    if (!distant)
-      play(
-        echo,
-        volume * (own ? 0.34 : 0.61),
-        rate * 0.87,
-        pan * 0.62,
-        travel + 0.007,
-        own ? 6100 : cutoff * 0.64,
-      )
+    if (!distant) {
+      const y = eye(p) - 0.16
+      const roof = wall(p.x, y, p.z, 0, 1, 0)
+      if (roof > 0 && roof < 4.5) {
+        // A ceiling return and two lateral reflections replace the long
+        // outdoor tail. Open doors let the side reflection escape.
+        play(take, volume * 0.24, rate, pan * 0.68, travel + (2 * roof) / 343, 4400, 0.026)
+        const rightX = Math.cos(me.yaw),
+          rightZ = Math.sin(me.yaw)
+        for (const side of [-1, 1]) {
+          const gap = wall(p.x, y, p.z, rightX * side, 0, rightZ * side)
+          if (gap <= 0 || gap > 6) continue
+          const delay = travel + (2 * gap) / 343
+          play(
+            take,
+            (volume * 0.29) / (1 + gap * 0.36),
+            rate,
+            pan * 0.55 + side * 0.41,
+            delay,
+            3800 / (1 + gap * 0.13),
+            0.038,
+          )
+        }
+      } else
+        play(
+          echo,
+          volume * (own ? 0.34 : 0.61),
+          rate * 0.87,
+          pan * 0.62,
+          travel + 0.007,
+          own ? 6100 : cutoff * 0.64,
+        )
+    }
     if (own) {
       play('low', volume * bass, 0.88 + rate * 0.14, 0, 0.004)
       play('click', 0.076, 1.06 / rate, 0.26, 0.032)
@@ -207,6 +237,11 @@ export function createSound(ctx) {
     const level = volume * fade * (behindCover ? 0.43 : 1)
     // Layer a low, hollow knock beneath the heel on wooden boards.
     if (boards) play('clunk', level * 0.49, 0.84 + index * 0.04, pan, d / 343 + 0.005, 600)
+    if (map === 22 && floorAt(p.x, p.z)?.mail) {
+      // Steel loading plates ring just after the heel strikes.
+      play('clunk', level * 0.67, 0.72 + index * 0.045, pan, d / 343, Math.min(cutoff, 2600))
+      play('brass', level * 0.22, 0.68 + index * 0.04, pan, d / 343 + 0.014, Math.min(cutoff, 3700), 0.043)
+    }
     if (slide) {
       play('cloth', level * 1.16, 0.84, pan, d / 343, cutoff)
       play(surface + index, level * 0.92, 0.76, pan, d / 343, cutoff * 0.64)

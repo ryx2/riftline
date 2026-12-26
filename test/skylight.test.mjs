@@ -214,3 +214,17 @@ test('wind particles share one stable buffer and release the field without dispo
   }
   atlas.dispose()
 })
+
+test('lighting for players and weapons blends between fixture layers on ramps', () => {
+  const layer = w * d * 4
+  const bytes = new Uint8Array(layer * h)
+  bytes.fill(255, 6 * layer, 7 * layer)
+  const tex = new T.Data3DTexture(bytes, w, d, h)
+  const sample = (y) => fixtureAt(tex, 7.9, 0.7, new T.Color(), y).r
+  assert.equal(sample(1.4), 0)
+  assert.ok(Math.abs(sample(2.6) - 1) < 1e-6)
+  assert.ok(Math.abs(sample(2.4) - 0.25) < 1e-6)
+  assert.ok(Math.abs(sample(2.8) - 0.25) < 1e-6)
+  assert.equal(sample(12), 0)
+  assert.equal(sample(-1), 0)
+})
