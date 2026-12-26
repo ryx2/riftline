@@ -1,0 +1,651 @@
+import {
+  newGame,
+  add,
+  bots,
+  tick,
+  walk,
+  dist,
+  clamp,
+  angle,
+  blank,
+  guns,
+  blocks,
+  sight,
+  MAX,
+  LIMIT,
+} from './sim.mjs'
+import { room, randomCode, clean, loadPeer } from './room.mjs'
+import { createView } from './view.mjs'
+const $ = (id) => document.getElementById(id),
+  touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1150)
+let view,
+  game,
+  me,
+  net,
+  session = 0,
+  prev = 0,
+  seq = 0,
+  acc = 0,
+  netTime = 0,
+  lastLife = 0
+let input = blank(),
+  keys = new Set(),
+  feed = [],
+  hitUntil = 0,
+  killUntil = 0,
+  hurtUntil = 0,
+  radarTime = 0,
+  toastTimer,
+  paused = false,
+  manual = false,
+  held = false,
+  tap = false
+let context,
+  noise,
+  muted = false
+const hud = $('hud'),
+  canvas = $('world'),
+  menu = $('menu')
+const read = (key, def) => {
+  try {
+    return localStorage.getItem('rift-' + key) || def
+  } catch {
+    return def
+  }
+}
+function save(k, v) {
+  try {
+    localStorage.setItem('rift-' + k, v)
+  } catch {}
+}
+$('name').value = read('name', 'Ranger' + (10 + Math.floor(Math.random() * 90)))
+$('gun').value = read('gun', '0')
+$('sens').value = read('sens', '100')
+$('sens').oninput = () => save('sens', $('sens').value)
+if (touch) $('hint').textContent = 'Drag to move and aim • Landscape recommended'
+$('guide').textContent = touch
+  ? 'Move with the left stick. Drag the right side to look. Drag Fire to shoot and aim together. Tap Aim to zoom. Push the stick to its edge to sprint. Tap the score for standings.'
+  : 'WASD to move, Shift to sprint. Move the mouse to look, or drag if mouse lock is unavailable. Hold left click to shoot and right click to aim. R reloads. Hold Tab for scores. Esc opens the menu.'
+function profile() {
+  let name = clean($('name').value),
+    gun = Number($('gun').value) || 0
+  $('name').value = name
+  save('name', name)
+  save('gun', gun)
+  return { name, gun }
+}
+function show(id) {
+  menu.hidden = !id
+  for (let el of menu.children) el.hidden = el.id !== id
+}
+function toast(s) {
+  $('toast').textContent = s
+  $('toast').hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 4200)
+}
+function soundSetup() {
+  if (muted) return
+  try {
+    if (!context) {
+      context = new (window.AudioContext || window.webkitAudioContext)()
+      noise = context.createBuffer(1, Math.floor(context.sampleRate * 0.24), context.sampleRate)
+      let a = noise.getChannelData(0)
+      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1
+    }
+    if (context.state === 'suspended') context.resume()
+  } catch {}
+}
+function fx(hz, end, len, vol, isNoise = false) {
+  if (!context || muted) return
+  const t = context.currentTime,
+    node = isNoise ? context.createBufferSource() : context.createOscillator(),
+    env = context.createGain()
+  if (isNoise) {
+    node.buffer = noise
+    let f = context.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.value = hz
+    node.connect(f)
+    f.connect(env)
+  } else {
+    node.type = 'triangle'
+    node.frequency.setValueAtTime(hz, t)
+    node.frequency.exponentialRampToValueAtTime(end, t + len)
+    node.connect(env)
+  }
+  env.gain.setValueAtTime(vol, t)
+  env.gain.exponentialRampToValueAtTime(0.0001, t + len)
+  env.connect(context.destination)
+  node.start(t)
+  node.stop(t + len)
+}
+function audioUI() {
+  $('waves').setAttribute('d', muted ? 'M17 9l5 6m-5 0 5-6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
+  $('mute').textContent = muted ? 'Sound off' : 'Sound on'
+}
+muted = read('mute', '0') === '1'
+audioUI()
+$('sound').onclick = $('mute').onclick = () => {
+  muted = !muted
+  save('mute', +muted)
+  audioUI()
+  soundSetup()
+  fx(570, 800, 0.09, 0.05)
+}
+function ensure() {
+  soundSetup()
+  if (view) return true
+  try {
+    view = createView(canvas, touch)
+    return true
+  } catch (e) {
+    console.error(e)
+    toast('3D unavailable. Enable hardware acceleration or try a WebGL 2 browser.')
+    return false
+  }
+}
+function reset() {
+  points.clear()
+  keys.clear()
+  held = tap = manual = false
+  input = blank()
+  stickId = lookId = fireId = null
+  $('nub').style.transform = ''
+  $('aim').classList.remove('on')
+}
+function exit(msg) {
+  ++session
+  game = me = null
+  paused = false
+  net?.stop()
+  net = null
+  document.exitPointerLock?.()
+  reset()
+  show()
+  hud.hidden = true
+  $('home').hidden = false
+  if (msg) toast(msg)
+}
+document.querySelectorAll('.back').forEach((b) => (b.onclick = () => exit()))
+function options() {
+  paused = !!game
+  reset()
+  document.exitPointerLock?.()
+  $('invite').hidden = !net
+  $('leave').hidden = !game
+  if (net) $('invite').textContent = 'Copy invite • ' + net.code
+  $('settingsTitle').textContent = game ? (net ? 'Match menu' : 'Paused') : 'Controls'
+  $('resume').textContent = game ? 'Resume' : 'Done'
+  show('options')
+}
+$('pause').onclick = $('help').onclick = options
+$('resume').onclick = () => {
+  show()
+  paused = false
+  if (game) {
+    soundSetup()
+    lock()
+  }
+}
+function lock() {
+  if (touch || paused || !game || document.pointerLockElement || !canvas.requestPointerLock) return
+  try {
+    canvas.requestPointerLock()?.catch(() => {})
+  } catch {}
+}
+function begin(g, id) {
+  game = g
+  me = g.players.find((p) => p.id === id)
+  lastLife = me.life
+  seq = g.serial
+  feed = []
+  hitUntil = killUntil = hurtUntil = acc = netTime = 0
+  prev = performance.now()
+  $('home').hidden = true
+  hud.hidden = false
+  $('touch').hidden = !touch
+  $('board').hidden = true
+  $('toast').hidden = true
+  show()
+  paused = false
+  reset()
+  lock()
+  if (net && !net.host && !touch) toast('Click the arena to capture the mouse.')
+}
+$('solo').onclick = () => {
+  if (!ensure()) return
+  let g = newGame(),
+    p = profile()
+  add(g, 'you', p.name, p.gun)
+  bots(g, 4)
+  begin(g, 'you')
+}
+function updateLobby({ names, nBots }) {
+  show('lobby')
+  $('code').textContent = net.code
+  $('players').textContent = names.length + ' / ' + MAX + ' players  ·  ' + names.map(clean).join('  /  ')
+  $('botLabel').hidden = $('start').hidden = !net.host
+  $('bots').replaceChildren()
+  for (let i = 0; i <= MAX - names.length; i++)
+    $('bots').add(new Option(i === 0 ? 'None' : String(i), String(i)))
+  $('bots').value = String(nBots)
+  $('note').textContent = net.host
+    ? 'Keep this tab active while hosting. Friends can also join mid-match.'
+    : 'Waiting for the host to start. ' + nBots + ' bots selected.'
+}
+$('bots').onchange = () => net.changeBots(Number($('bots').value))
+$('start').onclick = () => {
+  net.start()
+  begin(net.game, 'host')
+  if (net.game.players.length === 1) toast('Waiting for opponents. Share your room from the match menu.')
+}
+function receive(g, id) {
+  if (!game) {
+    begin(g, id)
+    return
+  }
+  let p = g.players.find((p) => p.id === id)
+  if (me.life === p.life && p.hp && me.hp && !g.over) {
+    if (p.correction === me.correction && dist(me, p) < 2.4) {
+      p.x = me.x
+      p.z = me.z
+    }
+    p.yaw = me.yaw
+    p.pitch = me.pitch
+  }
+  game = g
+  me = p
+}
+async function connect(host) {
+  let code = host ? randomCode() : $('roomInput').value.trim().toUpperCase()
+  if (!/^[A-Z0-9]{6}$/.test(code)) return toast('Enter a six-character room code.')
+  if (!ensure()) return
+  let attempt = ++session
+  $('status').textContent = host ? 'Creating room…' : 'Joining room…'
+  show('wait')
+  let timeout = setTimeout(() => {
+    if (session === attempt) exit('Matchmaking did not load. Check your connection.')
+  }, 12000)
+  try {
+    const Peer = await loadPeer()
+    if (session !== attempt) return
+    net = room(Peer, code, host, profile(), { fail: exit, lobby: updateLobby, state: receive })
+  } catch {
+    if (session === attempt) exit('Matchmaking unavailable. Check your internet or practice offline.')
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+$('host').onclick = () => connect(true)
+$('join').onclick = () => {
+  show('setup')
+  $('roomInput').focus()
+}
+$('connect').onclick = () => connect(false)
+$('roomInput').onkeydown = (e) => {
+  if (e.key === 'Enter') connect(false)
+}
+$('copy').onclick = $('invite').onclick = async () => {
+  let file = location.protocol === 'file:',
+    v = file ? net.code : location.origin + location.pathname + '#' + net.code
+  try {
+    await navigator.clipboard.writeText(v)
+    toast(file ? 'Room code copied. Friends need their own copy of the game.' : 'Invite link copied.')
+  } catch {
+    prompt('Copy this invite', v)
+  }
+}
+if (location.protocol === 'file:') $('copy').textContent = 'Copy code'
+let hash = location.hash.slice(1).toUpperCase()
+if (/^[A-Z0-9]{6}$/.test(hash)) {
+  $('roomInput').value = hash
+  $('join').textContent = 'Join room ' + hash
+  $('join').className = 'primary'
+  $('host').className = ''
+  const invite = document.createElement('button')
+  invite.className = 'primary'
+  invite.textContent = 'Join room ' + hash
+  $('join').textContent = 'Join another room'
+  $('join').parentNode.insertBefore(invite, $('host'))
+  $('host').hidden = true
+  const restore = () => {
+    invite.remove()
+    $('host').hidden = false
+    $('host').className = 'primary'
+    $('join').textContent = 'Join room'
+  }
+  $('join').onclick = () => {
+    restore()
+    $('roomInput').value = ''
+    show('setup')
+    $('roomInput').focus()
+  }
+  invite.onclick = () => {
+    restore()
+    connect(false)
+  }
+}
+function look(x, y) {
+  if (!me || paused || !me.hp || game.over) return
+  const s = (((touch ? 0.0054 : 0.0023) * $('sens').value) / 100) * (input.ads ? 0.48 : 1)
+  me.yaw = angle(me.yaw + x * s)
+  me.pitch = clamp(me.pitch - y * s, -1.35, 1.35)
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && !e.repeat) {
+    if (document.pointerLockElement) return
+    if (!menu.hidden) {
+      if (!$('options').hidden) $('resume').click()
+      else exit()
+    } else if (game) options()
+    return
+  }
+  if (!game || paused) return
+  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault()
+  keys.add(e.code)
+  if (e.code === 'KeyR') input.reload = true
+})
+window.addEventListener('keyup', (e) => keys.delete(e.code))
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && game && !paused) options()
+})
+window.addEventListener('blur', () => {
+  reset()
+  if (game && !net) options()
+})
+canvas.oncontextmenu = (e) => e.preventDefault()
+window.addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement === canvas || manual) look(e.movementX, e.movementY)
+})
+canvas.onmousedown = (e) => {
+  if (!game || paused || touch) return
+  manual = true
+  lock()
+  if (e.button === 0) held = tap = true
+  if (e.button === 2) input.ads = true
+}
+window.addEventListener('mouseup', (e) => {
+  if (touch) return
+  if (e.button === 0) held = false
+  if (e.button === 2) input.ads = false
+  if (!e.buttons) manual = false
+})
+let stickId = null,
+  lookId = null,
+  fireId = null,
+  points = new Map()
+function stick(e) {
+  let box = $('stick').getBoundingClientRect(),
+    r = box.width * 0.35,
+    x = e.clientX - box.left - box.width / 2,
+    y = e.clientY - box.top - box.height / 2
+  let scale = Math.max(1, Math.hypot(x, y) / r)
+  x /= scale
+  y /= scale
+  input.a = x / r
+  input.f = -y / r
+  input.run = input.f > 0.92
+  $('nub').style.transform = 'translate(' + x + 'px,' + y + 'px)'
+}
+window.addEventListener('pointerdown', (e) => {
+  if (!touch || !game || paused) return
+  const id = e.pointerId
+  if (e.target.closest('#stick')) {
+    stickId = id
+    stick(e)
+  } else if (e.target === $('shoot')) {
+    fireId = id
+    tap = held = true
+  } else if (e.target === canvas) lookId = id
+  else return
+  points.set(id, e)
+  e.target.setPointerCapture?.(id)
+  e.preventDefault()
+})
+window.addEventListener('pointermove', (e) => {
+  const id = e.pointerId,
+    old = points.get(id)
+  if (!old) return
+  if (stickId === id) stick(e)
+  if (lookId === id || fireId === id) look(e.clientX - old.clientX, e.clientY - old.clientY)
+  points.set(id, e)
+})
+function endPointer(e) {
+  let id = e.pointerId
+  points.delete(id)
+  if (stickId === id) {
+    input.a = input.f = 0
+    input.run = false
+    stickId = null
+    $('nub').style.transform = ''
+  }
+  if (fireId === id) {
+    held = false
+    fireId = null
+  }
+  if (lookId === id) lookId = null
+}
+window.addEventListener('pointerup', endPointer)
+window.addEventListener('pointercancel', endPointer)
+$('aim').onclick = () => {
+  input.ads = !input.ads
+  $('aim').classList.toggle('on', input.ads)
+}
+$('mag').onclick = () => (input.reload = true)
+$('scorebar').style.pointerEvents = 'auto'
+$('scorebar').onclick = () => (keys.has('Tab') ? keys.delete('Tab') : keys.add('Tab'))
+function assist(dt) {
+  let best = 0.175,
+    dx = 0,
+    dy = 0
+  for (let p of game.players) {
+    if (p === me || !p.hp || p.shield) continue
+    let a = angle(Math.atan2(p.x - me.x, me.z - p.z) - me.yaw),
+      b = Math.atan2(-0.25, dist(me, p)) - me.pitch
+    let delta = Math.hypot(a, b)
+    if (delta < best && sight(me, p)) {
+      best = delta
+      dx = a
+      dy = b
+    }
+  }
+  me.yaw += dx * Math.min(1, dt * 6)
+  me.pitch += dy * Math.min(1, dt * 6)
+}
+function event(e, now) {
+  let p = game.players.find((p) => p.id === e.by),
+    q = game.players.find((p) => p.id === e.hit)
+  if (!p) return
+  view.shot(p, e, p === me)
+  let vol = p === me ? 0.26 : 0.12 / (1 + dist(me, p) * 0.2)
+  fx(175, 38, 0.16, vol)
+  fx([2500, 4000, 1650][p.gun], 0, 0.175, vol, true)
+  if (!q) return
+  if (q === me) {
+    hurtUntil = now + 210
+    fx(96, 33, 0.24, 0.18)
+  }
+  if (p === me) {
+    hitUntil = now + 145
+    $('hit').style.color = e.kill ? '#ff5522' : 'white'
+    fx(e.head ? 1750 : 1010, 610, 0.085, 0.09)
+    if (e.kill) {
+      killUntil = now + 1400
+      $('kill').textContent =
+        (e.head ? 'Headshot' : 'Eliminated') +
+        '  •  ' +
+        clean(q.name) +
+        (e.streak > 1 ? '  /  ' + e.streak + ' streak' : '')
+      fx(740, 1550, 0.26, 0.095)
+    }
+  }
+  if (e.kill) feed.unshift({ t: now + 3900, text: clean(p.name) + '  ×  ' + clean(q.name) })
+}
+function radar() {
+  let c = $('radar').getContext('2d')
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.clearRect(0, 0, 280, 220)
+  c.fillStyle = '#071524cc'
+  c.fillRect(0, 0, 280, 220)
+  c.translate(140, 110)
+  c.scale(6, 6)
+  c.fillStyle = '#849db3'
+  for (let o of blocks) c.fillRect(o.l, o.t, o.w, o.d)
+  for (let p of game.players) {
+    if (p === me || !p.hp || (!sight(me, p) && !p.cool)) continue
+    c.fillStyle = '#ff6236'
+    c.beginPath()
+    c.arc(p.x, p.z, 0.91, 0, Math.PI * 2)
+    c.fill()
+  }
+  c.translate(me.x, me.z)
+  c.rotate(me.yaw)
+  c.fillStyle = '#fff'
+  c.beginPath()
+  c.moveTo(0, -1.9)
+  c.lineTo(1.3, 1.3)
+  c.lineTo(0, 0.8)
+  c.lineTo(-1.3, 1.3)
+  c.closePath()
+  c.fill()
+}
+function str(id, s) {
+  if ($(id).textContent !== s) $(id).textContent = s
+}
+function ui(now) {
+  const gun = guns[me.gun],
+    t = Math.ceil(game.time),
+    dead = !me.hp,
+    over = game.over > 0
+  $('damage').style.opacity = now < hurtUntil ? '.76' : me.hp < 35 ? '.32' : '0'
+  $('kill').hidden = now >= killUntil || dead || over
+  $('hit').hidden = now >= hitUntil || over
+  $('cross').hidden = dead || over || input.ads
+  str(
+    'scorebar',
+    me.k +
+      ' / ' +
+      LIMIT +
+      '　 ' +
+      Math.floor(t / 60) +
+      ':' +
+      String(t % 60).padStart(2, '0') +
+      '　 ' +
+      Math.max(...game.players.map((p) => p.k)) +
+      ' TOP',
+  )
+  str('hptext', me.shield ? '◆ Protected' : '+  ' + Math.ceil(me.hp) + ' HP')
+  $('hp').style.width = me.hp + '%'
+  $('hp').style.background = me.shield ? '#74eeff' : me.hp < 35 ? '#ff643c' : 'white'
+  let ammo = gun.name + '　 <b>' + me.ammo + '</b> / ' + gun.clip
+  if ($('ammo').dataset.last !== ammo) {
+    $('ammo').innerHTML = ammo
+    $('ammo').dataset.last = ammo
+  }
+  str(
+    'reload',
+    dead ? '' : me.reloading ? 'Reloading…' : me.ammo < 6 ? (touch ? 'Reload' : 'R  /  Reload') : '',
+  )
+  str('center', dead && !over ? 'Respawning in ' + Math.ceil(me.dead) : '')
+  $('board').hidden = !(over || keys.has('Tab'))
+  if (!$('board').hidden) {
+    let ranks = [...game.players].sort((a, b) => b.k - a.k || a.d - b.d)
+    let text =
+      '<h3>' +
+      (over
+        ? (ranks.filter((p) => p.k === ranks[0].k && p.d === ranks[0].d).length > 1
+            ? 'Draw'
+            : clean(ranks[0].name) + ' wins') +
+          ' • ' +
+          Math.ceil(game.over) +
+          's'
+        : 'Standings') +
+      '</h3><table><tr><th>Player</th><th>Kills</th><th>Deaths</th></tr>' +
+      ranks
+        .map(
+          (p) =>
+            '<tr class="' +
+            (p === me ? 'accent' : '') +
+            '"><td>' +
+            clean(p.name) +
+            (p.bot ? ' • BOT' : '') +
+            '</td><td>' +
+            Number(p.k) +
+            '</td><td>' +
+            Number(p.d) +
+            '</td></tr>',
+        )
+        .join('') +
+      '</table>'
+    if ($('board').dataset.last !== text) {
+      $('board').innerHTML = text
+      $('board').dataset.last = text
+    }
+  }
+  if (now > radarTime) {
+    radarTime = now + 85
+    radar()
+    feed = feed.filter((f) => f.t > now).slice(0, 3)
+    $('feed').textContent = feed.map((f) => f.text).join('\n')
+    $('feed').style.whiteSpace = 'pre'
+  }
+}
+function frame(now) {
+  requestAnimationFrame(frame)
+  if (!game || (paused && !net)) {
+    prev = now
+    return
+  }
+  const dt = clamp((now - prev) / 1000, 0, 0.09)
+  prev = now
+  if (lastLife !== me.life) {
+    lastLife = me.life
+    reset()
+  }
+  if (!touch) {
+    input.f = +keys.has('KeyW') - keys.has('KeyS')
+    input.a = +keys.has('KeyD') - keys.has('KeyA')
+    input.run = keys.has('ShiftLeft') || keys.has('ShiftRight')
+  }
+  input.fire = held || tap
+  if (touch && (input.ads || input.fire) && me.hp && !game.over) assist(dt)
+  netTime += dt
+  if (net && !net.host) {
+    if (me.hp && !game.over) walk(me, input, dt)
+    if (netTime >= 1 / 30 || tap || input.reload) {
+      net.input({
+        x: me.x,
+        z: me.z,
+        yaw: me.yaw,
+        pitch: me.pitch,
+        life: me.life,
+        fire: input.fire,
+        ads: input.ads,
+        reload: input.reload,
+      })
+      tap = input.reload = false
+      netTime = 0
+    }
+  } else {
+    me.input = input
+    acc += dt
+    while (acc >= 1 / 60) {
+      tick(game, 1 / 60)
+      acc -= 1 / 60
+      tap = false
+    }
+    if (net && netTime >= 1 / 24) {
+      net.state()
+      netTime = 0
+    }
+  }
+  for (let e of game.events)
+    if (e.n > seq) {
+      event(e, now)
+      seq = e.n
+    }
+  ui(now)
+  view.draw(game, me, input, dt)
+}
+requestAnimationFrame(frame)

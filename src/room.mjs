@@ -1,0 +1,193 @@
+import { MAX, add, accept, snapshot, newGame, bots } from './sim.mjs'
+export const clean = (s) =>
+  String(s || '')
+    .replace(/[^a-zA-Z0-9 _-]/g, '')
+    .trim()
+    .slice(0, 14) || 'Ranger'
+export function randomCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % 32]).join('')
+}
+const prefix = 'riftline-v1-'
+export function loadPeer() {
+  if (window.Peer) return Promise.resolve(window.Peer)
+  return new Promise((resolve, reject) => {
+    let el = document.createElement('script')
+    el.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'
+    el.onload = () => (window.Peer ? resolve(window.Peer) : reject())
+    el.onerror = reject
+    document.head.appendChild(el)
+  })
+}
+function send(c, msg) {
+  if (c?.open)
+    try {
+      c.send(msg)
+    } catch {}
+}
+export function room(Peer, code, host, profile, ui) {
+  const peer = new Peer(host ? prefix + code : undefined, { debug: 0, secure: true })
+  const game = newGame(),
+    members = new Map()
+  let uid = 0,
+    done = false,
+    started = false,
+    server,
+    ready = false,
+    nBots = 0,
+    last = 0
+  const timer = setTimeout(
+    () => fail('Connection timed out. Try a different network or play offline.'),
+    18000,
+  )
+  const stop = () => {
+    done = true
+    clearTimeout(timer)
+    clearInterval(heartbeat)
+    for (let c of members.keys()) c.close()
+    peer.destroy()
+  }
+  function fail(msg) {
+    if (!done) {
+      stop()
+      ui.fail(msg)
+    }
+  }
+  function lobby() {
+    if (done || started) return
+    nBots = Math.max(0, Math.min(nBots, MAX - game.players.length))
+    let msg = { type: 'lobby', names: game.players.map((p) => p.name), nBots }
+    ui.lobby(msg)
+    for (let c of members.keys()) send(c, msg)
+  }
+  function enter() {
+    ready = true
+    last = performance.now()
+    clearTimeout(timer)
+  }
+  function state() {
+    const snap = snapshot(game)
+    for (let [c, v] of members) send(c, { type: 'state', id: v.player.id, game: snap })
+  }
+  function connectClient(c) {
+    let joined = false
+    const timeout = setTimeout(() => {
+      if (!joined) c.close()
+    }, 10000)
+    c.on('data', (m) => {
+      if (done || !m || typeof m !== 'object') return
+      if (!joined && m.type === 'join') {
+        clearTimeout(timeout)
+        if (game.players.length >= MAX) {
+          let idx = game.players.findIndex((p) => p.bot)
+          if (idx < 0) {
+            send(c, { type: 'full' })
+            setTimeout(() => c.close(), 500)
+            return
+          }
+          game.players.splice(idx, 1)
+        }
+        let player = add(game, 'g' + ++uid, clean(m.name), [0, 1, 2].includes(m.gun) ? m.gun : 0)
+        player.remote = true
+        joined = true
+        members.set(c, { player, last: performance.now(), move: performance.now() })
+        if (started) state()
+        else lobby()
+      } else if (joined) {
+        const v = members.get(c)
+        if (!v) return
+        let now = performance.now()
+        v.last = now
+        if (started && !game.over && m.type === 'input') {
+          accept(v.player, m, (now - v.move) / 1000)
+          v.move = now
+        }
+      }
+    })
+    const leave = () => {
+      clearTimeout(timeout)
+      let v = members.get(c)
+      if (!v) return
+      game.players = game.players.filter((p) => p !== v.player)
+      members.delete(c)
+      lobby()
+    }
+    c.on('close', leave)
+    c.on('error', leave)
+  }
+  function connectHost() {
+    const c = (server = peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
+    c.on('open', () => send(c, { ...profile, type: 'join' }))
+    c.on('data', (m) => {
+      if (done || !m) return
+      if (m.type === 'full') return fail('Room full. Ask the host for a new match.')
+      if (!ready) enter()
+      last = performance.now()
+      if (m.type === 'lobby' && !started) ui.lobby(m)
+      if (m.type === 'state' && m.game?.players?.some((p) => p.id === m.id)) {
+        started = true
+        ui.state(m.game, m.id)
+      }
+    })
+    c.on('close', () => fail('The host left or the connection closed.'))
+    c.on('error', () => fail('Could not reach the host. Check the room code.'))
+  }
+  peer.on('open', () => {
+    if (done || ready || server) return
+    if (host) {
+      add(game, 'host', profile.name, profile.gun)
+      enter()
+      lobby()
+    } else connectHost()
+  })
+  peer.on('connection', (c) => {
+    if (host && !done) connectClient(c)
+    else c.close()
+  })
+  peer.on('error', (e) => {
+    if (!ready)
+      fail(
+        e.type === 'peer-unavailable'
+          ? 'Room not found. Check the code and make sure the host is online.'
+          : 'Room connection failed. Check your internet and try again.',
+      )
+  })
+  peer.on('disconnected', () => {
+    if (!done && !peer.destroyed)
+      try {
+        peer.reconnect()
+      } catch {}
+  })
+  const heartbeat = setInterval(() => {
+    if (!ready || done) return
+    if (host) {
+      for (let [c, v] of members) {
+        if (performance.now() - v.last > 18000) c.close()
+        else if (performance.now() - v.move > 600) v.player.input.fire = false
+        if (!started) send(c, { type: 'ping' })
+      }
+    } else {
+      if (performance.now() - last > 18000) return fail('Host connection lost. Keep the host tab in front.')
+      send(server, { type: 'ping' })
+    }
+  }, 2000)
+  return {
+    stop,
+    game,
+    host,
+    code,
+    state,
+    changeBots: (n) => {
+      nBots = n
+      lobby()
+    },
+    start() {
+      if (host && !started) {
+        bots(game, nBots)
+        started = true
+        state()
+      }
+    },
+    input: (p) => send(server, { type: 'input', ...p }),
+  }
+}

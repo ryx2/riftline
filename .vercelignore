@@ -1,0 +1,6 @@
+src
+test
+node_modules
+.openai
+build.mjs
+README.md

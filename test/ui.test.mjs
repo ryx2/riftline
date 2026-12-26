@@ -1,0 +1,93 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import vm from 'node:vm'
+const require = createRequire(import.meta.url)
+const { parseHTML } = require('linkedom'),
+  three = require('three')
+const esbuild = require('esbuild')
+const compiled = esbuild.buildSync({
+  entryPoints: ['src/main.mjs'],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  external: ['three'],
+  format: 'cjs',
+}).outputFiles[0].text
+for (let touch of [false, true])
+  test('DOM and 3D scene smoke test with simulated ' + (touch ? 'touch' : 'mouse') + ' and null GPU', () => {
+    let { window, document } = parseHTML(readFileSync('src/index.html', 'utf8'))
+    let drawCalls = 0,
+      next,
+      frameTime = performance.now(),
+      events = {}
+    const $ = (id) => document.getElementById(id)
+    Object.defineProperty($('gun'), 'value', { value: '0', writable: true })
+    const ctx = new Proxy(
+      {
+        createLinearGradient() {
+          return { addColorStop() {} }
+        },
+      },
+      { get: (o, k) => o[k] || (() => {}) },
+    )
+    window.HTMLCanvasElement.prototype.getContext = () => ctx
+    class NullRenderer {
+      shadowMap = {}
+      setPixelRatio() {}
+      setSize() {}
+      clear() {}
+      clearDepth() {}
+      render(scene, cam) {
+        assert.ok(scene.children.length > 2)
+        assert.ok(Number.isFinite(cam.fov))
+        scene.updateMatrixWorld()
+        scene.traverse((obj) => assert.ok(obj.matrixWorld.elements.every(Number.isFinite)))
+        drawCalls++
+      }
+    }
+    const win = {
+      addEventListener(n, f) {
+        events[n] = f
+      },
+    }
+    vm.runInNewContext(compiled, {
+      window: win,
+      document,
+      require: () => ({ ...three, WebGLRenderer: NullRenderer }),
+      requestAnimationFrame: (f) => (next = f),
+      matchMedia: () => ({ matches: touch }),
+      navigator: { maxTouchPoints: 0 },
+      location: { hash: '', protocol: 'file:' },
+      innerWidth: touch ? 830 : 1350,
+      innerHeight: touch ? 380 : 780,
+      devicePixelRatio: 1,
+      setTimeout,
+      clearTimeout,
+      console,
+      performance,
+    })
+    const frame = () => next((frameTime += 18))
+    $('solo').click()
+    frame()
+    assert.equal($('hud').hidden, false)
+    assert.equal($('touch').hidden, !touch)
+    assert.ok(drawCalls === 2)
+    if (touch) {
+      $('aim').click()
+      events.pointerdown({ target: $('shoot'), pointerId: 1, preventDefault() {} })
+    } else {
+      events.keydown({ code: 'KeyW' })
+      $('world').onmousedown({ button: 0 })
+    }
+    for (let n = 0; n < 12; n++) frame()
+    assert.ok(!$('ammo').innerHTML.includes('<b>30</b>'))
+    $('pause').click()
+    assert.equal($('menu').hidden, false)
+    $('resume').click()
+    frame()
+    $('pause').click()
+    $('leave').click()
+    assert.equal($('home').hidden, false)
+  })

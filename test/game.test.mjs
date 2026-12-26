@@ -1,0 +1,172 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { EventEmitter } from 'node:events'
+import * as S from '../src/sim.mjs'
+import { room, randomCode } from '../src/room.mjs'
+const step = (g, n) => {
+  for (let i = 0; i < n; i++) S.tick(g, 1 / 60)
+}
+test('safe map spawns, player limit, navigation and collisions', () => {
+  for (let i = 0; i < 40; i++) {
+    let g = S.newGame()
+    S.bots(g, 7)
+    S.add(g, 'user', 'user')
+    assert.equal(S.add(g, 'extra', 'extra'), undefined)
+    for (let p of g.players) assert.ok(S.free(p.x, p.z))
+    step(g, 120)
+    for (let p of g.players) assert.ok(S.free(p.x, p.z))
+  }
+})
+test('headshot, elimination, respawn, reload, win and new round', () => {
+  let g = S.newGame(),
+    a = S.add(g, 'a', 'a', 2),
+    b = S.add(g, 'b', 'b')
+  Object.assign(a, { x: 19, z: -8, yaw: 0, pitch: 0, shield: 0 })
+  Object.assign(b, { x: 19, z: -13, shield: 0 })
+  a.input.fire = true
+  step(g, 1)
+  a.input.fire = false
+  assert.equal(b.hp, 0)
+  assert.equal(a.k, 1)
+  assert.equal(a.ammo, 11)
+  a.input.reload = true
+  step(g, 165)
+  assert.equal(b.hp, 100)
+  assert.equal(a.ammo, 12)
+  a.k = S.LIMIT - 1
+  Object.assign(b, { x: 19, z: -13, shield: 0 })
+  a.input.fire = true
+  step(g, 1)
+  assert.ok(g.over)
+  step(g, 485)
+  assert.equal(g.round, 2)
+  assert.equal(a.k, 0)
+})
+test('solid cover, shield and remote movement validation', () => {
+  let g = S.newGame(),
+    a = S.add(g, 'a', 'a'),
+    b = S.add(g, 'b', 'b')
+  Object.assign(a, { x: 0, z: 3, yaw: 0, pitch: 0 })
+  Object.assign(b, { x: 0, z: -3, shield: 0 })
+  a.input.fire = true
+  step(g, 60)
+  assert.equal(b.hp, 100)
+  Object.assign(b, { x: 0, z: 2.1, shield: 2 })
+  step(g, 20)
+  assert.equal(b.hp, 100)
+  S.accept(b, { ...b, x: 20 }, 0.1)
+  assert.equal(b.x, 0)
+  assert.equal(b.correction, 1)
+  S.accept(b, { ...b, x: NaN }, 0.1)
+  assert.equal(b.x, 0)
+})
+test('bot combat across an entire match', () => {
+  let g = S.newGame()
+  S.bots(g, 5)
+  for (let j = 0; j < 18100 && !g.over; j++) step(g, 1)
+  assert.ok(g.over)
+  assert.ok(g.players.some((p) => p.k > 0))
+  assert.doesNotThrow(() => JSON.stringify(S.snapshot(g)))
+})
+class Pipe extends EventEmitter {
+  open = true
+  send(msg) {
+    let copy = JSON.parse(JSON.stringify(msg))
+    queueMicrotask(() => this.other.emit('data', copy))
+  }
+  close() {
+    if (this.open) {
+      this.open = false
+      this.emit('close')
+      this.other.close()
+    }
+  }
+}
+let peers = new Map()
+class Peer extends EventEmitter {
+  constructor(id) {
+    super()
+    this.id = id || randomCode()
+    peers.set(this.id, this)
+    queueMicrotask(() => this.emit('open', this.id))
+  }
+  connect(id) {
+    let a = new Pipe(),
+      b = new Pipe()
+    a.other = b
+    b.other = a
+    this.c = a
+    queueMicrotask(() => {
+      peers.get(id).emit('connection', b)
+      a.emit('open')
+      b.emit('open')
+    })
+    return a
+  }
+  destroy() {
+    this.c?.close()
+    peers.delete(this.id)
+  }
+}
+const wait = () => new Promise((r) => setImmediate(r))
+test('host, guest, bot fill, player input, late join, leave and host disconnect', async (t) => {
+  let code = randomCode(),
+    lobby,
+    g,
+    id,
+    late,
+    disconnected = false
+  const common = { fail: assert.fail, lobby() {}, state: assert.fail }
+  let host = room(Peer, code, true, { name: 'Host', gun: 0 }, { ...common, lobby: (m) => (lobby = m) })
+  t.after(() => host.stop())
+  await wait()
+  let client = room(
+    Peer,
+    code,
+    false,
+    { name: 'Joiner', gun: 1 },
+    {
+      ...common,
+      state: (s, i) => {
+        g = s
+        id = i
+      },
+      fail: () => {
+        disconnected = true
+      },
+    },
+  )
+  t.after(() => client.stop())
+  await wait()
+  assert.equal(lobby.names.length, 2)
+  host.changeBots(6)
+  host.start()
+  await wait()
+  assert.equal(g.players.length, 8)
+  let p = g.players.find((p) => p.id === id)
+  assert.equal(p.name, 'Joiner')
+  client.input({ life: p.life, x: p.x, z: p.z, yaw: 0.7, pitch: 0.1, fire: true })
+  await wait()
+  step(host.game, 1)
+  host.state()
+  await wait()
+  assert.equal(g.players.find((p) => p.id === id).ammo, 35)
+  let other = room(Peer, code, false, { name: 'Late', gun: 2 }, { ...common, state: (s) => (late = s) })
+  t.after(() => other.stop())
+  await wait()
+  assert.equal(late.players.length, 8)
+  assert.equal(late.players.filter((p) => p.bot).length, 5)
+  other.stop()
+  await wait()
+  assert.equal(host.game.players.length, 7)
+  host.stop()
+  await wait()
+  assert.equal(disconnected, true)
+})
+test('standalone file has embedded art, script and no unresolved template slots', () => {
+  let html = readFileSync('dist/index.html', 'utf8')
+  assert.match(html, /data:image\/webp;base64/)
+  assert.ok(!html.includes('/*GAME*/') && !html.includes('url(COVER)'))
+  new Function(html.split('<script>')[1].split('</script>')[0])
+})

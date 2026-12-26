@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#08131e">
+<title>Riftline • Summit Station</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--orange:#ff6429;--border:1px solid #b9d2ee55;--navy:#091724;--light:#d3e2ed;color-scheme:dark}
+body{margin:0;background:#08131e;color:white;font:16px Arial,Helvetica,sans-serif;user-select:none;overscroll-behavior:none}
+[hidden]{display:none!important}
+body,#home,#hud,#menu,#world{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+#home{background:linear-gradient(90deg,#030d18cc,transparent 66%),linear-gradient(0deg,#030b18bb,transparent 24%),url(COVER) center/cover}
+header,footer{position:absolute;left:5vw;right:5vw;display:flex;justify-content:space-between;align-items:center}
+header{top:max(4.5vh,env(safe-area-inset-top));z-index:2}
+footer{bottom:max(4.5vh,env(safe-area-inset-bottom));color:#d6e2eb}
+.small,label,button,select,h2,h3,#hud,b,.meta{font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.small,label,.meta{font-size:12px;letter-spacing:.15em}
+.meta{font: bold 12px ui-monospace,monospace;letter-spacing:.11em}
+.flex,.row,.stack{display:flex;align-items:center;gap:12px}
+.row>*{flex:1;min-width:0}
+.stack{flex-direction:column;align-items:stretch}
+button,input,select{font:inherit;color:white;border:var(--border);border-radius:3px;background:#101e2cbb;height:52px;padding:0 17px;min-width:0;outline-offset:3px;touch-action:manipulation}
+button,select{cursor:pointer;font-size:14px;font-weight:800;letter-spacing:.07em}
+input,select{width:100%;margin-top:9px;font-size:16px;font-weight:600;letter-spacing:.025em;text-transform:none}
+input{user-select:text}
+button{display:flex;align-items:center;justify-content:center;gap:10px;transition:background .15s}
+button:hover{background:#354557}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--orange);color:#0b1118;border:0}
+button.primary:hover{background:#ff8652}
+button:disabled{opacity:.6;cursor:wait}
+button.text{border:none;background:transparent;padding:0 5px;height:38px}
+button.text:hover{color:#ff895a}
+button.square{width:44px;height:44px;padding:0}
+button svg,.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.accent{color:var(--orange)}
+#intro{position:absolute;left:7vw;top:51%;transform:translateY(-50%);width:clamp(388px,36vw,580px)}
+h1{margin:0 0 17px;line-height:0}
+h1 svg{width:100%;filter:drop-shadow(2px 4px 0 #0003)}
+#intro .mode{display:flex;align-items:center;gap:13px;font-size:clamp(12px,1.1vw,15px);margin-bottom:clamp(24px,5vh,60px)}
+.mode i{background:var(--orange);width:34px;height:3px}
+#intro .stack{gap:13px}
+#intro label{color:var(--light);font-size:12px}
+#intro .row{margin-bottom:9px}
+#intro button:not(.text){height:clamp(52px,7vh,72px);font-size:16px}
+#intro button.text{align-self:center;font-size:13px;color:var(--light)}
+#menu{z-index:10;display:grid;place-items:center;padding:16px;background:#040d19b5;backdrop-filter:blur(7px)}
+article{width:min(430px,100%);max-height:100%;overflow:auto;background:#0b1927f7;border:var(--border);border-top:3px solid var(--orange);padding:26px;box-shadow:0 20px 80px #0007}
+h2{font-size:27px;margin:0 0 18px;letter-spacing:-.02em}
+h3{margin:0}
+p{font-size:15px;color:var(--light);line-height:1.5;margin:0 0 8px}
+article button{width:100%}
+#players{line-height:1.7;overflow-wrap:anywhere}
+#code{font:900 35px monospace;letter-spacing:.14em}
+#roomInput{text-transform:uppercase;font-size:26px;letter-spacing:.23em;text-align:center}
+#toast{position:fixed;bottom:7%;left:50%;transform:translateX(-50%);padding:14px 22px;background:#0c1c2c;border-left:4px solid var(--orange);max-width:94vw;width:max-content;z-index:20;box-shadow:0 4px 20px #0005;pointer-events:none}
+#world,#hud{touch-action:none}
+#hud{pointer-events:none;font-size:14px;text-shadow:0 1px 4px #0009;font-variant-numeric:tabular-nums}
+#hud button{pointer-events:auto;touch-action:none;padding:0}
+#scorebar,#feed,#health,#ammo,#kill,#center,#board,#pause,#radar,#reload,#damage,#cross,#hit{position:absolute}
+#damage{inset:0;box-shadow:inset 0 0 15vmin 3vmin #ed381a;opacity:0;transition:opacity .18s}
+#scorebar,#kill,#board,#reload,#center{left:50%;transform:translateX(-50%);text-align:center}
+#scorebar{top:4%;width:max-content;padding:9px 15px;background:#061423c9;border-bottom:2px solid var(--orange);font-size:15px}
+#pause{top:4%;right:max(3vw,env(safe-area-inset-right));height:38px;width:42px}
+#radar{width:clamp(100px,15vw,174px);left:max(3vw,env(safe-area-inset-left));top:4%;border:var(--border)}
+#feed{right:3%;top:calc(4% + 49px);text-align:right;font-size:12px;line-height:1.85}
+#health,#ammo{bottom:6%;background:#061423c9;padding:12px 16px}
+#health{left:4%;min-width:150px}
+#health div{height:5px;background:#576676;margin-top:6px}
+#hp{display:block;background:#fff;height:100%}
+#ammo{right:4%;text-align:right}
+#ammo b{font-size:25px;letter-spacing:0}
+#cross,#hit{top:50%;left:50%;transform:translate(-50%,-50%);width:25px;height:25px;filter:drop-shadow(0px 1px 1px #000)}
+#cross{background:radial-gradient(circle,#fff 0 1.5px,transparent 2px),linear-gradient(white,white) center/100% 2px no-repeat,linear-gradient(white,white) center/2px 100% no-repeat;mask-image:radial-gradient(circle,black 2px, transparent 2px 6px,black 6px)}
+#hit{transform:translate(-50%,-50%) rotate(45deg);color:white;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;mask-image:radial-gradient(circle,transparent 5px,black 5px)}
+#kill{top:60%;font-size:15px;color:#ffdb9e;background:#08121da6;padding:8px 14px}
+#center{top:38%;font-size:clamp(18px,3vw,36px);width:100%}
+#reload{bottom:22%;font-size:12px}
+#board{top:50%;transform:translate(-50%,-50%);width:min(440px,86vw);background:#061423ee;max-height:95%;overflow:auto;border-top:3px solid var(--orange);padding:20px;pointer-events:auto}
+table{width:100%;border-collapse:collapse;text-align:left;margin-top:8px}
+td,th{padding:7px;border-top:1px solid #fff3;font-size:13px}
+th{color:#b8c6d7}
+#touch button,#stick,#nub{position:absolute;border-radius:100%;background:#06142355;border:2px solid #fffc;color:white}
+#stick{width:122px;height:122px;bottom:14%;left:max(7%,env(safe-area-inset-left));pointer-events:auto}
+#nub{width:52px;height:52px;left:33px;top:33px;background:#fffa;border:0}
+#touch button{width:58px;height:58px;font-size:11px}
+#touch #shoot{width:86px;height:86px;right:max(6%,env(safe-area-inset-right));bottom:19%;background:#e44c29aa;font-size:14px}
+#aim{right:calc(6% + 98px);bottom:17%}
+#mag{right:max(4%,env(safe-area-inset-right));bottom:calc(19% + 102px)}
+#touch #aim.on{background:#f56823}
+@media(pointer:coarse),(max-height:560px){
+ #health,#ammo{padding:5px 10px;bottom:3%;font-size:11px}
+ #health{min-width:110px}#ammo b{font-size:16px}
+ #radar{width:90px}#scorebar{font-size:12px}#feed{font-size:10px}
+ #board{padding:10px}td,th{padding:4px}
+}
+@media(max-aspect-ratio:1/1){
+ #home{background-position:72% center;background-image:linear-gradient(0deg,#030c18 2%,#030d18cf 40%,transparent 92%),url(COVER)}
+ #intro{top:auto;bottom:9%;left:7%;width:min(86%,480px);transform:none}
+ #intro .mode{margin-bottom:22px}
+ footer{bottom:3%}footer .meta,.brand span{display:none}
+ #feed{top:13%;font-size:10px}#radar{top:12%}
+ #stick{width:105px;height:105px;left:4%}#nub{top:25px;left:25px}
+}
+@media(max-height:640px) and (orientation:landscape){
+ header{top:16px;right:max(3%,env(safe-area-inset-right));left:auto}.brand,footer{display:none}
+ #intro{width:min(44vw,355px);top:50%;left:max(5%,env(safe-area-inset-left))}
+ #intro .stack{gap:7px}#intro .mode{margin-bottom:12px;font-size:11px;gap:8px}
+ #intro h1{margin-bottom:7px;width:85%}#intro .row{margin:0 0 4px}
+ #intro button:not(.text),input,select{height:42px;font-size:14px}
+ input,select{margin-top:4px;padding:0 8px}
+ article{padding:14px}h2{margin-bottom:8px;font-size:22px}
+ #stick{bottom:16%}#touch #shoot{bottom:17%}
+}
+@media(max-height:375px){#intro h1{width:64%}#intro .mode{display:none}#intro button.text{height:29px}}
+@media(max-width:370px){#intro .mode{font-size:10px;gap:7px}#intro button:not(.text){height:43px}input,select{padding:0 8px}}
+@media (max-width:620px) and (orientation:landscape){#intro{width:54vw}#intro h1{width:60%}#intro .mode{display:none}}
+@media (max-height:315px){#intro{top:0;transform:none;padding:12px 0;height:100%;overflow:auto}#intro h1{display:none}}
+@media (max-height:650px) and (orientation:portrait){#intro{bottom:7%}#intro .mode{margin-bottom:15px}#intro .stack{gap:7px}#intro button:not(.text),input,select{height:42px}}
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+<main id="home">
+<header>
+<div class="flex brand"><svg viewBox="0 0 56 36" width="47" fill="#ff6429"><path d="M0 35 21 0l5 9L11 35zm17 0L34 6l22 29H43L34 22l-7 13z"/></svg><span class="small">Summit Station</span></div>
+<div class="flex">
+<button id="help" class="square" aria-label="Controls and settings" title="Controls and settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M7 4v4h4V4zM14 10v4h4v-4zM13 16v4h4v-4z"/></svg></button>
+<button id="sound" class="square" aria-label="Toggle audio" title="Toggle audio"><svg viewBox="0 0 24 24"><path d="m3 9 4 0 6-5v16l-6-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button></div>
+</header>
+<section id="intro">
+<h1 aria-label="Riftline"><svg viewBox="0 0 522 100" fill="#f6f7f5" role="img" aria-label="Riftline"><g transform="translate(17 0) skewX(-10)" fill-rule="evenodd">
+<path d="M0 100V0H55L67 12V52L55 62 70 100H45L32 65H23V100ZM23 20V46H44V20Z"/>
+<path d="M77 0H101V100H77ZM111 0H171V21H135V42H164V62H135V100H111ZM177 0H244V21H222V100H198V21H177ZM252 0H276V79H309V100H252ZM318 0H342V100H318ZM353 0H377L403 53V0H425V100H402L375 46V100H353ZM436 0H500V21H460V40H494V59H460V79H500V100H436Z"/>
+</g></svg></h1>
+<div class="small mode"><i></i>Free-for-all <span class="accent">/</span> 1–8 players</div>
+<div class="stack">
+<div class="row"><label>Callsign<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Ranger"></label>
+<label>Loadout<select id="gun"><option value="0">Kestrel · AR</option><option value="1">Viper · SMG</option><option value="2">Talon · DMR</option></select></label></div>
+<button id="host" class="primary"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Create room</button>
+<button id="join"><svg viewBox="0 0 24 24"><path d="M3 12h12m-5-5 5 5-5 5m4-16h6v22h-6"/></svg>Join room</button>
+<button id="solo" class="text"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></svg>Practice with bots</button>
+</div></section>
+<footer><span id="hint" class="meta">WASD &nbsp; Move &nbsp; / &nbsp; Mouse &nbsp; Aim &nbsp; / &nbsp; R &nbsp; Reload</span><span class="small">First to 15 &nbsp; <span class="accent">/</span> &nbsp; 5 min</span></footer>
+</main>
+<section id="hud" hidden>
+<div id="damage"></div><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
+<button id="pause" aria-label="Match menu">Ⅱ</button>
+<div id="health"><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
+<div id="cross"></div><div id="hit" hidden></div><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
+<div id="touch" hidden><div id="stick"><div id="nub"></div></div><button id="aim">Aim</button><button id="mag">Reload</button><button id="shoot">Fire</button></div>
+</section>
+<div id="menu" hidden>
+<article id="setup" hidden><h2>Join a room</h2><div class="stack"><label>Room code<input id="roomInput" maxlength="6" placeholder="ABC123" autocomplete="off" spellcheck="false"></label><button id="connect" class="primary">Join match</button><button class="back text">Back</button></div></article>
+<article id="wait" hidden><h2 id="status">Connecting…</h2><button class="back">Cancel</button></article>
+<article id="lobby" hidden><h2>Private room</h2><div class="stack">
+<div class="row"><div id="code" class="accent"></div><button id="copy">Copy link</button></div>
+<div aria-live="polite" id="players"></div>
+<label id="botLabel">Training bots<select id="bots"></select></label>
+<p id="note"></p><button id="start" class="primary">Start match</button><button class="back text">Leave room</button>
+</div></article>
+<article id="options" hidden><h2 id="settingsTitle">Controls</h2><div class="stack">
+<p id="guide"></p>
+<label>Look sensitivity<input id="sens" type="range" min="30" max="220" step="5" value="100"></label>
+<button id="mute">Sound on</button><button id="invite">Copy invite</button>
+<button id="resume" class="primary">Done</button><button class="back text" id="leave">Leave match</button>
+</div></article>
+</div><div id="toast" role="status" hidden></div>
+<script>/*GAME*/</script>
+</body></html>

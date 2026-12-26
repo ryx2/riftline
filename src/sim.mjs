@@ -1,0 +1,329 @@
+export const guns = [
+  { name: 'Kestrel', type: 'Rifle', clip: 30, rate: 0.1, dmg: 28, spread: 0.013, reload: 1.6, zoom: 50 },
+  { name: 'Viper', type: 'SMG', clip: 36, rate: 0.069, dmg: 20, spread: 0.024, reload: 1.28, zoom: 57 },
+  { name: 'Talon', type: 'DMR', clip: 12, rate: 0.34, dmg: 55, spread: 0.006, reload: 1.85, zoom: 34 },
+]
+export const LIMIT = 15,
+  ROUND = 300,
+  MAX = 8,
+  EYE = 1.56,
+  R = 0.37
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+export const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x))
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+export const blocks = []
+function box(x, z, w, d, h, type = 'crate') {
+  blocks.push({ x, z, w, d, h, type, l: x - w / 2, r: x + w / 2, t: z - d / 2, b: z + d / 2 })
+}
+box(-23, 0, 2, 38, 3, 'wall')
+box(23, 0, 2, 38, 3, 'wall')
+box(0, -18, 44, 2, 3, 'wall')
+box(0, 18, 44, 2, 3, 'wall')
+for (let s of [-1, 1]) {
+  const B = (x, z, ...a) => box(x * s, z * s, ...a)
+  B(-13, -9, 7, 6, 5.1, 'station')
+  B(-18, 1, 3, 6, 2.6, 'red')
+  B(-11, 4, 5.8, 2.8, 2.6, 'blue')
+  B(-13.1, 6.4, 1.5, 1.5, 1.45)
+  B(-12, 12.8, 3.6, 1.9, 1.1)
+  B(-4, 10, 4, 5, 3.7, 'station')
+  B(-3, -6, 2.3, 5.6, 2.6, 'red')
+  B(-6.1, -4.3, 1.6, 1.6, 1.6)
+  B(0, 14.5, 2.4, 1.8, 1.5)
+  B(-18.8, -5.8, 1.8, 1.8, 1.8)
+  B(-7.5, 0, 2, 2, 1.2)
+}
+box(0, 0, 4.6, 3.5, 3.2, 'relay')
+export const free = (x, z, r = R) =>
+  !blocks.some((o) => x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r)
+export function move(p, dx, dz) {
+  if (free(p.x + dx, p.z)) p.x += dx
+  if (free(p.x, p.z + dz)) p.z += dz
+}
+export function walk(p, i, dt) {
+  let v = (dt * (i.ads ? 3.3 : i.run && !i.fire ? 8.5 : 5.9)) / Math.max(1, Math.hypot(i.a, i.f)),
+    s = Math.sin(p.yaw),
+    c = Math.cos(p.yaw)
+  move(p, (i.a * c + i.f * s) * v, (i.a * s - i.f * c) * v)
+}
+// Slab intersection shared by hitscan shots, visibility and movement validation.
+export function wall(x, y, z, dx, dy, dz) {
+  let best = 110
+  dx = dx || 1e-10
+  dz = dz || 1e-10
+  dy = dy || 1e-10
+  for (const o of blocks) {
+    const ax = (o.l - x) / dx,
+      bx = (o.r - x) / dx,
+      az = (o.t - z) / dz,
+      bz = (o.b - z) / dz,
+      ay = -y / dy,
+      by = (o.h - y) / dy
+    const a = Math.max(Math.min(ax, bx), Math.min(az, bz), Math.min(ay, by), 0)
+    if (a < best && a <= Math.min(Math.max(ax, bx), Math.max(az, bz), Math.max(ay, by))) best = a
+  }
+  return dy < 0 ? Math.min(best, -y / dy) : best
+}
+export function sight(p, q) {
+  const d = dist(p, q) || 0.001
+  return wall(p.x, EYE, p.z, (q.x - p.x) / d, 0, (q.z - p.z) / d) > d
+}
+const spawns = [
+  [-20, 14],
+  [20, -14],
+  [-20, -15],
+  [20, 15],
+  [-8, -14],
+  [8, 14],
+  [20, 8],
+  [-20, -8],
+  [0, -10],
+  [0, 10],
+  [-15, 9],
+  [15, -9],
+]
+// Bots route around cover on a one-metre grid with clearance for their bodies.
+const nav = []
+for (let x = -21; x <= 21; x++)
+  for (let z = -16; z <= 16; z++) if (free(x, z, 0.49)) nav.push({ x, z, near: [] })
+const grid = new Map(nav.map((p) => [p.x * 100 + p.z, p]))
+for (let p of nav)
+  for (let offset of [100, -100, 1, -1]) {
+    let q = grid.get(p.x * 100 + p.z + offset)
+    if (q) p.near.push(q)
+  }
+function closest(p) {
+  return (
+    grid.get(Math.round(p.x) * 100 + Math.round(p.z)) ||
+    nav.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b))
+  )
+}
+function route(p, q) {
+  const start = closest(p),
+    end = closest(q),
+    queue = [start],
+    prev = new Map([[start, null]])
+  for (let i = 0; i < queue.length; i++) {
+    let n = queue[i]
+    if (n === end) break
+    for (let t of n.near)
+      if (!prev.has(t)) {
+        prev.set(t, n)
+        queue.push(t)
+      }
+  }
+  const path = []
+  for (let n = end; n && n !== start; n = prev.get(n)) path.unshift(n)
+  return path
+}
+export function blank() {
+  return { a: 0, f: 0, ads: false, run: false, fire: false, reload: false }
+}
+export function newGame() {
+  return { players: [], time: ROUND, over: 0, round: 1, events: [], serial: 0 }
+}
+function spawn(g, p) {
+  let others = g.players.filter((q) => q !== p && q.hp > 0)
+  let best = -1e9,
+    spot
+  for (let [x, z] of spawns) {
+    let pos = { x, z },
+      score =
+        Math.random() * 4 +
+        Math.min(40, ...others.map((q) => dist(pos, q))) -
+        others.filter((q) => sight(q, pos)).length * 5
+    if (score > best) {
+      best = score
+      spot = pos
+    }
+  }
+  Object.assign(p, spot, {
+    hp: 100,
+    ammo: guns[p.gun].clip,
+    cool: 0,
+    reloading: 0,
+    shield: 1.7,
+    dead: 0,
+    hurt: 0,
+    streak: 0,
+    life: p.life + 1,
+    yaw: Math.atan2(-spot.x, spot.z),
+    pitch: 0,
+    input: blank(),
+    path: [],
+    think: 0,
+    aimTime: 0,
+    focus: null,
+  })
+}
+export function add(g, id, name, gun = 0, bot = false) {
+  if (g.players.length >= MAX || g.players.some((p) => p.id === id)) return
+  let p = { id, name, gun, bot, life: 0, k: 0, d: 0, shots: 0 }
+  g.players.push(p)
+  spawn(g, p)
+  return p
+}
+export function bots(g, n) {
+  g.players = g.players.filter((p) => !p.bot)
+  for (let i = 0; i < n; i++)
+    add(g, 'bot' + i, ['Echo', 'Flint', 'Onyx', 'Volt', 'Drift', 'Juno', 'Wolf'][i], i % 3, true)
+}
+function ai(g, p, dt) {
+  const targets = g.players.filter((q) => q !== p && q.hp > 0).sort((a, b) => dist(a, p) - dist(b, p))
+  let q = targets.find((t) => sight(p, t) && !t.shield),
+    i = p.input
+  i.fire = false
+  p.think -= dt
+  if (q) {
+    if (p.focus !== q.id) {
+      p.focus = q.id
+      p.aimTime = 0
+    }
+    p.aimTime += dt
+    let d = dist(p, q),
+      a = Math.atan2(q.x - p.x, p.z - q.z),
+      delta = angle(a - p.yaw)
+    p.yaw += clamp(delta, -dt * 4, dt * 4)
+    p.pitch = Math.atan2(-0.38, d)
+    i.fire = Math.abs(delta) < 0.11 && p.aimTime > 0.55 && p.aimTime % 2.1 < 1.65
+    const side = Math.sin(g.time * 2 + p.gun) * dt * 2,
+      step = clamp(d - 8, -1, 1) * dt * 2.3
+    move(p, Math.sin(a) * step + Math.cos(a) * side, -Math.cos(a) * step + Math.sin(a) * side)
+  } else if (targets.length) {
+    p.focus = null
+    if (p.think <= 0) {
+      p.path = route(p, targets[0])
+      p.think = 0.68
+    }
+    let next = p.path[0]
+    if (next) {
+      let a = Math.atan2(next.x - p.x, p.z - next.z)
+      p.yaw = a
+      move(p, Math.sin(a) * dt * 3.9, -Math.cos(a) * dt * 3.9)
+      if (dist(p, next) < 0.12) p.path.shift()
+    }
+  }
+}
+function shoot(g, p) {
+  let gun = guns[p.gun],
+    i = p.input
+  p.shots++
+  p.ammo--
+  p.cool = gun.rate * (p.bot ? 1.38 : 1)
+  p.shield = 0
+  let spread = p.bot ? 0.092 : gun.spread * (i.ads ? 0.22 : 1)
+  let a = p.yaw + (Math.random() - 0.5) * spread * 2,
+    b = p.pitch + (Math.random() - 0.5) * spread * 2
+  let dx = Math.sin(a),
+    dz = -Math.cos(a),
+    slope = Math.tan(b)
+  let reach = wall(p.x, EYE, p.z, dx, slope, dz),
+    victim = null,
+    head = false
+  for (let q of g.players) {
+    if (q === p || q.hp <= 0 || q.shield > 0) continue
+    let x = q.x - p.x,
+      z = q.z - p.z,
+      t = x * dx + z * dz,
+      w = Math.abs(x * dz - z * dx)
+    let h = EYE + slope * t
+    if (t > 0 && t < reach && h >= 0 && h < 1.91 && w < (h > 1.46 ? 0.265 : 0.39)) {
+      victim = q
+      head = h > 1.46
+      reach = t
+    }
+  }
+  let e = { n: ++g.serial, by: p.id, x: p.x + dx * reach, y: EYE + slope * reach, z: p.z + dz * reach }
+  if (victim) {
+    let q = victim
+    e.hit = q.id
+    e.head = head
+    q.hurt = 4
+    q.hp = Math.max(0, q.hp - Math.round(gun.dmg * (head ? 2 : 1) * (p.bot ? 0.55 : 1)))
+    if (!q.hp) {
+      q.dead = 2.6
+      p.k++
+      q.d++
+      p.streak++
+      e.kill = true
+      e.streak = p.streak
+    }
+  }
+  g.events.push(e)
+  if (g.events.length > 24) g.events.shift()
+}
+export function tick(g, dt) {
+  if (g.over > 0) {
+    g.over -= dt
+    if (g.over <= 0) {
+      g.over = 0
+      g.time = ROUND
+      g.round++
+      g.events = []
+      for (let p of g.players) {
+        p.k = p.d = 0
+        spawn(g, p)
+      }
+    }
+    return
+  }
+  g.time = Math.max(0, g.time - dt)
+  for (let p of g.players) {
+    if (p.hp <= 0) {
+      p.dead -= dt
+      if (p.dead <= 0) spawn(g, p)
+      continue
+    }
+    p.cool = Math.max(0, p.cool - dt)
+    p.shield = Math.max(0, p.shield - dt)
+    p.hurt = Math.max(0, p.hurt - dt)
+    if (!p.hurt) p.hp = Math.min(100, p.hp + dt * 18)
+    if (p.bot) ai(g, p, dt)
+    else if (!p.remote) walk(p, p.input, dt)
+    const gun = guns[p.gun],
+      i = p.input
+    if (p.reloading > 0) {
+      p.reloading = Math.max(0, p.reloading - dt)
+      if (!p.reloading) p.ammo = gun.clip
+    } else if ((i.reload || !p.ammo) && p.ammo < gun.clip) p.reloading = gun.reload
+    else if (i.fire && !p.cool) {
+      shoot(g, p)
+      if (p.k >= LIMIT) {
+        g.over = 8
+        break
+      }
+    }
+    i.reload = false
+  }
+  if (g.time <= 0) g.over = 8
+}
+export function snapshot(g) {
+  return {
+    time: g.time,
+    over: g.over,
+    round: g.round,
+    serial: g.serial,
+    events: g.events.slice(-10),
+    players: g.players.map(({ path, input, think, aimTime, focus, remote, ...p }) => p),
+  }
+}
+// A rejected pose increments a correction counter so the client knows to resync.
+export function accept(p, m, elapsed) {
+  if (!p || !p.hp || m.life !== p.life || ![m.x, m.z, m.yaw, m.pitch].every(Number.isFinite)) return
+  const d = dist(p, m)
+  if (
+    d <= Math.max(0.52, Math.min(0.4, elapsed) * 9 + 0.1) &&
+    Math.abs(m.x) < 22 &&
+    Math.abs(m.z) < 17 &&
+    free(m.x, m.z) &&
+    (d < 0.5 || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d) > d)
+  ) {
+    p.x = m.x
+    p.z = m.z
+  } else {
+    p.correction = (p.correction || 0) + 1
+  }
+  p.yaw = angle(m.yaw)
+  p.pitch = clamp(m.pitch, -1.38, 1.38)
+  p.input = { ...blank(), fire: !!m.fire, ads: !!m.ads, reload: !!m.reload || p.input.reload }
+}
