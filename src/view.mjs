@@ -11,7 +11,7 @@ import { handLight } from './hand-light.mjs'
 import { fixtureAt } from './fixtures.mjs'
 import { sunPosition } from './sky-grid.mjs'
 import { skylight, skyAt, directAt } from './skylight.mjs'
-import { eyeDistance } from './optics.mjs'
+import { eyeDistance, opticLight } from './optics.mjs'
 import { impacts } from './impacts.mjs'
 import { recoil, applyRecoil } from './recoil.mjs'
 import { plume, muzzleFlash } from './plume.mjs'
@@ -373,6 +373,7 @@ export function createView(canvas, mobile, onStep) {
   const updateZone = beacon(scene)
   const compose = lighting(renderer, mobile, camera)
   const shade = scopeShade(hands)
+  const glass = opticLight()
   const sun = light(scene, true)
   if (mobile) sun.shadow.mapSize.set(1024, 1024)
   const key = light(hands, false)
@@ -385,7 +386,7 @@ export function createView(canvas, mobile, onStep) {
     loading = false
   function prepare(index, gun) {
     if (!weapons[gun]) {
-      const model = weapon(hands, gun, pack, texture, false, muzzleFlash())
+      const model = weapon(hands, gun, pack, texture, false, muzzleFlash(), glass)
       weapons[gun] = model
       handSun.bind(model.g)
       model.ready.then(() => handSun.bind(model.g))
@@ -900,6 +901,7 @@ export function createView(canvas, mobile, onStep) {
     // Keep light direction consistent between the two render passes.
     handSun.sync(sun, camera)
     const cover = skyAt(arena.userData.skyLight, me.x, me.z, 6 + Math.round(ground(me.x, me.z) * 5))
+    glass.update(camera, arena.background, scene.backgroundRotation.y, scene.backgroundIntensity, cover)
     hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
     handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
     fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor, eye(me) - 0.16)

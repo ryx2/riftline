@@ -368,9 +368,27 @@ function housing(kind) {
   return { geometry, pane, center: new T.Vector3(0, 0.165, (rear - 8) * 0.001) }
 }
 
+// The gun camera sits at the origin. Rotate reflected rays back to the
+// world's panorama using the exact orientation used for the visible sky.
+// One binding per renderer lets the armory use its own studio lights.
+export function opticLight() {
+  const field = {
+    backdrop: { value: null },
+    toSky: { value: new T.Matrix3() },
+    exposure: { value: 0 },
+  }
+  const rotation = new T.Matrix4()
+  function update(camera, texture, angle = 0, brightness = 1, cover = 1) {
+    field.backdrop.value = texture ?? null
+    field.exposure.value = texture ? brightness * (0.08 + 0.92 * cover * cover) : 0
+    field.toSky.value.setFromMatrix4(rotation.makeRotationY(-angle).multiply(camera.matrixWorld))
+  }
+  return { field, update }
+}
+
 // Glass coating and projected reticle share the lens surface. Fade the
 // projection as the eye moves out of line during a reload or inspection.
-function glass(kind) {
+function glass(kind, lighting) {
   const scope = kind === 'precision' || kind === 'marksman'
   const radius = scope ? 0.046 : kind === 'micro' ? 0.042 : kind === 'wide' ? 0.058 : 0.051
   return new T.ShaderMaterial({
@@ -378,19 +396,29 @@ function glass(kind) {
     depthWrite: false,
     side: T.DoubleSide,
     forceSinglePass: true,
-    uniforms: { grain: { value: finishTile() }, radius: { value: radius } },
+    uniforms: { ...lighting.field, grain: { value: finishTile() }, radius: { value: radius } },
     vertexShader: `
     uniform float radius;
     varying vec2 lens,eye;
+    varying vec3 ray, surface;
     void main(){
       lens=position.xy/radius;
       vec3 origin=modelViewMatrix[3].xyz;
       eye=(-normalize(origin)*mat3(modelViewMatrix)).xy/length(modelViewMatrix[0].xyz);
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      vec4 vertex=modelViewMatrix*vec4(position,1.);
+      ray=vertex.xyz;
+      // Vary the normal over the subtly convex rear element. The plate
+      // itself stays flat so the depth stop and aiming axis don't move.
+      surface=mat3(modelViewMatrix)*vec3(lens*.31,1.);
+      gl_Position=projectionMatrix*vertex;
     }`,
     fragmentShader: `
-    uniform sampler2D grain;
+    #include <common>
+    uniform sampler2D grain,backdrop;
+    uniform mat3 toSky;
+    uniform float exposure;
     varying vec2 lens,eye;
+    varying vec3 ray,surface;
     float line(float d,float w,float pixel){
       return 1.-smoothstep(w-pixel*.6,w+pixel*.6,abs(d));
     }
@@ -401,17 +429,39 @@ function glass(kind) {
       float aligned=1.-smoothstep(.085,.34,lean);
       float r=length(p);
       float border=${scope ? 'r' : 'max(abs(p.x),abs(p.y-.11)*1.21)'};
-      float dust=texture2D(grain,p*.54).r;
-      vec2 bend=p+eye*.92;
-      float sky=smoothstep(.07,.91,bend.y+.22*bend.x);
-      float sheen=exp(-abs(length(bend+vec2(-.29,.49))-1.23)*22.);
-      vec3 coat=mix(vec3(.013,.042,.039),vec3(.056,.136,.19),sky);
-      coat+=vec3(.062,.15,.20)*sheen;
-      float opacity=.047+.076*sky+.17*sheen+.18*lean+.09*(dust-.37);
-      float edge=smoothstep(.61,1.,border);
-      coat*=1.-.72*edge;
-      opacity+=edge*edge*.41;
-      vec2 q=p+eye*.18*smoothstep(.105,.23,lean);
+      vec3 incident=normalize(ray);
+      vec3 normal=normalize(surface);
+      vec3 reflected=toSky*reflect(incident,normal);
+      vec3 field=texture2D(backdrop,equirectUv(reflected)).rgb*exposure;
+      float grazing=1.-abs(dot(incident,normal));
+      float edge=smoothstep(.60,1.,border);
+      float offset=smoothstep(.045,.31,lean);
+      vec3 dust=texture2D(grain,p*.54).rgb;
+      float view=mix(.07,.48,offset)+.27*edge;
+      // Blue-green at normal incidence, amber near grazing angles.
+      float shift=smoothstep(.02,.38,grazing+.12*edge+.04*dust.b);
+      vec3 film=mix(vec3(.28,.82,1.0),vec3(1.,.38,.095),shift);
+      vec3 shine=field/(.42+field);
+      float glint=dot(shine,vec3(.25,.6,.15));
+      vec3 coat=vec3(.004,.009,.013)+film*(shine*.68+.017);
+      float opacity=.024+view*(.23+.68*glint)+.38*edge*edge+.13*grazing;
+      opacity+=view*(.085*dust.r+.18*dust.g);
+      ${
+        scope
+          ? `
+      // A long tube loses its exit pupil as the eye leaves the axis.
+      float pupil=length(p+eye*6.8);
+      float shade=smoothstep(.84,1.02,pupil);
+      opacity=mix(opacity,.989,shade);
+      coat*=1.-.92*shade;
+      coat+=film*shine*(.04+.33*grazing)*shade*offset;
+      coat*=1.-.88*edge;
+      float ringGlint=exp(-abs(length(p+eye*1.9+vec2(.4,-.2))-.96)*36.);
+      coat+=vec3(.062,.14,.162)*glint*offset*ringGlint;
+      `
+          : ''
+      }
+      vec2 q=p-eye*5.4*smoothstep(.012,.091,lean);
       float m=length(q);
       vec2 a=abs(q);
       float projection=0.,etched=0.;
@@ -428,7 +478,7 @@ function glass(kind) {
       float len=mix(.016,.032,1.-mod(stepNo,2.));
       len+=q.y<-.09&&a.x<a.y?stepNo*.009:0.;
       etched=max(etched,line(hash,max(pixel*.45,.003),pixel)*step(minor,len)*step(.075,major)*step(major,.55));
-      etched*=aligned;
+      etched=smoothstep(.07,.79,etched)*aligned;
       `
           : `
       float angleGap=min(a.x,a.y);
@@ -439,7 +489,7 @@ function glass(kind) {
       ${kind === 'micro' ? 'projection=0.;' : ''}
       `
       }
-      float spot=1.-smoothstep(max(pixel*.74,${scope ? '.007' : '.022'}-pixel*.4),max(pixel*1.83,${scope ? '.008' : '.023'}+pixel*.65),m);
+      float spot=1.-smoothstep(max(pixel*1.06,${scope ? '.009' : '.022'}-pixel*.4),max(pixel*1.83,${scope ? '.010' : '.023'}+pixel*.65),m);
       float halo=exp(-m*${scope ? '58.' : '19.'});
       float light=aligned*max(spot,projection*.91);
       float alpha=max(opacity,max(light+.24*halo*aligned,etched));
@@ -453,11 +503,11 @@ function glass(kind) {
 }
 
 const aperture = new T.MeshBasicMaterial({ colorWrite: false })
-export function sight(parent, type, display) {
+export function sight(parent, type, display, lighting = opticLight()) {
   const kind =
     { Sniper: 'precision', DMR: 'marksman', Shotgun: 'wide', SMG: 'micro', Pistol: 'micro' }[type] ?? 'reflex'
-  if (!cache.has(kind)) cache.set(kind, { ...housing(kind), material: glass(kind) })
-  const { geometry, pane, center, material } = cache.get(kind)
+  if (!cache.has(kind)) cache.set(kind, housing(kind))
+  const { geometry, pane, center } = cache.get(kind)
   const optic = new T.Group()
   optic.name = kind
   if (type === 'Pistol') {
@@ -466,7 +516,7 @@ export function sight(parent, type, display) {
   }
   const frame = new T.Mesh(geometry, sightMaterial)
   frame.name = 'Housing'
-  const lens = new T.Mesh(pane, material)
+  const lens = new T.Mesh(pane, glass(kind, lighting))
   lens.position.copy(center)
   lens.name = 'Lens'
   lens.renderOrder = 2

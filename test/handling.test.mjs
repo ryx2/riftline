@@ -1,4 +1,4 @@
-import { sight, eyeDistance } from '../src/optics.mjs'
+import { sight, eyeDistance, opticLight } from '../src/optics.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -202,5 +202,38 @@ test('spent brass resets its dimensions when a pool slot changes weapon family',
     assert.ok(Math.abs(size.x - width) < 0.0001)
     assert.ok(Math.abs(size.y - length) < 0.0001)
     assert.equal(geometry.attributes.position.count, geometry.attributes.color.count)
+  }
+})
+
+test('optic reflections follow the world sky while the turntable stays in studio light', () => {
+  const scene = opticLight(),
+    studio = opticLight()
+  const lens = (type, light, preview = false) =>
+    sight(new T.Group(), type, preview, light).optic.getObjectByName('Lens').material.uniforms
+  const rifle = lens('Rifle', scene),
+    scope = lens('Sniper', scene),
+    menu = lens('Sniper', studio, true)
+  const camera = new T.PerspectiveCamera(),
+    sky = new T.Texture(),
+    panel = new T.Texture()
+  studio.update(camera, panel)
+  camera.rotation.set(0.34, -0.9, 0.12, 'YXZ')
+  camera.position.set(13, 1.5, -10)
+  camera.updateMatrixWorld()
+  const ray = new T.Vector3(0.8, 0.6, 0.2).normalize()
+  for (const turn of [-1.89, 0.6]) {
+    scene.update(camera, sky, turn, 1.25, 1)
+    const expected = ray
+      .clone()
+      .applyQuaternion(camera.quaternion)
+      .applyAxisAngle(new T.Vector3(0, 1, 0), -turn)
+    assert.ok(ray.clone().applyMatrix3(scope.toSky.value).distanceTo(expected) < 1e-6)
+    assert.equal(scope.backdrop.value, sky)
+    assert.equal(scope.backdrop, rifle.backdrop)
+    assert.equal(scope.exposure.value, 1.25)
+    scene.update(camera, sky, turn, 1.25, 0)
+    assert.ok(scope.exposure.value < 0.2)
+    assert.equal(menu.backdrop.value, panel)
+    assert.equal(menu.exposure.value, 1)
   }
 })
