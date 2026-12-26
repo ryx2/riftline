@@ -1,9 +1,11 @@
+import { gatehouse } from './gatehouse.mjs'
 import * as T from 'three'
 import { finishTile } from './finishes.mjs'
 import { props } from './props.mjs'
 
 const pi = Math.PI
 const cable = new T.CylinderGeometry(0.5, 0.5, 1, 7)
+const thinCable = new T.CylinderGeometry(0.5, 0.5, 1, 5, 1, true)
 const v = (...a) => new T.Vector3(...a)
 
 // Ground contact independent of the sun. Rasterize just the nearby footprints,
@@ -117,7 +119,7 @@ export function shade(root, x, z, w, d, height, tint) {
 }
 
 // Weathered battery numbers stay readable from either approach.
-function standard(root, x, z, side, texture, number, tint, wire) {
+function standard(root, x, z, side, texture, number, tint, wire, mobile) {
   const cloth = texture(384, 1024, (ctx) => {
     ctx.fillStyle = tint
     ctx.fillRect(0, 0, 384, 1024)
@@ -151,7 +153,7 @@ function standard(root, x, z, side, texture, number, tint, wire) {
       ctx.clearRect(u, 1024 - rnd() ** 4 * 65, rnd() * 6, 80)
     }
   })
-  const geo = new T.PlaneGeometry(1.83, 4.85, 48, 26)
+  const geo = new T.PlaneGeometry(1.83, 4.85, mobile ? 24 : 48, mobile ? 16 : 26)
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const u = pos.getX(i),
@@ -191,8 +193,7 @@ function standard(root, x, z, side, texture, number, tint, wire) {
   for (const s of [-1, 1]) wire(v(x + s * 0.75, 7.62, z), v(x + s * 0.75, 7.62, z - side * 0.77), 0.071)
 }
 
-export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
-  const place = props(root)
+export function redoubt(root, blocks, surfaces, pack, texture, mobile, place = props(root)) {
   const steel = pack(root, true, surfaces.steel)
   const stone = pack(root, true, surfaces.wall)
   const pi2 = pi / 2
@@ -200,29 +201,56 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
   let seed = 129
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const bush = (x, z, s) => place('shrub_02', x, -0.015, z, s, s * 0.82, s, random() * 6)
+  // Keep solid cover orientation independent of the number of decorative
+  // shrubs and stones generated on the two render paths.
+  const turnAt = (x, z) => 0.5 + 0.5 * Math.sin(17 * x + 3.75 * z)
   const rock = (x, z, w, h, d) =>
-    place('namaqualand_boulder_04', x, -0.18, z, w, h + 0.21, d, random() * 0.54, true)
+    place('namaqualand_boulder_04', x, -0.18, z, w, h + 0.21, d, turnAt(x, z) * 0.32, true)
   const wire = (a, b, r = 0.024, color = 0x262327) => {
     const middle = a.clone().lerp(b, 0.5)
     const rot = new T.Euler().setFromQuaternion(
       new T.Quaternion().setFromUnitVectors(v(0, 1, 0), b.clone().sub(a).normalize()),
     )
-    steel(middle.x, middle.y, middle.z, r, a.distanceTo(b), r, color, cable, rot.x, rot.y, rot.z)
+    steel(
+      middle.x,
+      middle.y,
+      middle.z,
+      r,
+      a.distanceTo(b),
+      r,
+      color,
+      mobile ? thinCable : cable,
+      rot.x,
+      rot.y,
+      rot.z,
+    )
   }
   const lead = (a, b, depth) => {
+    const segments = mobile ? 9 : 16
     let last = a
-    for (let j = 1; j <= 16; j++) {
-      const q = a.clone().lerp(b, j / 16)
-      q.y -= depth * Math.sin((j * pi) / 16)
+    for (let j = 1; j <= segments; j++) {
+      const q = a.clone().lerp(b, j / segments)
+      q.y -= depth * Math.sin((j * pi) / segments)
       wire(last, q, 0.031)
       last = q
     }
   }
   root.fog = new T.FogExp2(0xffdfb4, 0.014)
   courtyard(root, blocks, surfaces.floor, pack)
+  gatehouse(root, pack, surfaces, steel, wire, mobile)
   fort('gate', 0, -0.29, 0, 2.15, 6.69, 7.88, pi2)
   for (const s of [-1, 1]) {
-    standard(root, -s * 6.86, s * 3.79, s, texture, s > 0 ? '07' : '12', s > 0 ? '#ad3215' : '#1a4654', wire)
+    standard(
+      root,
+      -s * 6.86,
+      s * 3.79,
+      s,
+      texture,
+      s > 0 ? '07' : '12',
+      s > 0 ? '#ad3215' : '#1a4654',
+      wire,
+      mobile,
+    )
     fort('gate', s * 14.2, -0.28, 0, 2.12, 5.88, 7.42, s < 0 ? 0 : pi)
     // Outworks. The gate at the back is sealed by two oak doors.
     fort('gate', 0, -0.29, s * 18.12, 2.38, 6.65, 7.42, s * pi2)
@@ -231,19 +259,20 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
       fort('long', j * 10.45, -1.55, s * 18.12, 2.32, 6.1, 13.6, s * pi2)
       fort('long', s * 23.16, -2.05, j * 7.36, 2.54, 5.7, 14.97, s < 0 ? 0 : pi)
       fort('round', s * 22.6, -0.6, j * 18.5, 8.96, 8.85, 8.96)
-      place(
-        'namaqualand_cliff_01',
-        j * 16,
-        -3,
-        s * 33,
-        43,
-        13 + 7 * random(),
-        16,
-        (s > 0 ? pi : 0) + random() * 0.4,
-      )
-      place('namaqualand_cliff_01', s * 37, -4, j * 12, 33, 14 + 8 * random(), 20, -s * pi2 + random() * 0.44)
-      place('quiver_tree_01', s * 20.9, -0.25, j * 10, 4.6, 6.7, 4.3, random() * 6)
-      bush(s * 20.9, j * 9.3, 1.25)
+      // On phones, cover each horizon with one wide cliff. Generate
+      // both variants' transforms so the central scenery stays aligned.
+      const height = 13 + 7 * random(),
+        angle = (s > 0 ? pi : 0) + random() * 0.4
+      if (!mobile || j === s)
+        place('namaqualand_cliff_01', mobile ? 0 : j * 16, -3, s * 33, mobile ? 58 : 43, height, 16, angle)
+      const tall = 14 + 8 * random(),
+        tilt = -s * pi2 + random() * 0.44
+      if (!mobile || j === s)
+        place('namaqualand_cliff_01', s * 37, -4, mobile ? 0 : j * 12, mobile ? 50 : 33, tall, 20, tilt)
+      const turn = random() * 6
+      if (!mobile || s !== j) place('quiver_tree_01', s * 20.9, -0.25, j * 10, 4.6, 6.7, 4.3, turn)
+      if (!mobile) bush(s * 20.9, j * 9.3, 1.25)
+      else random()
     }
     // Suspended sails, anchored to the walls and the battery.
     const cx = 9.1 * s,
@@ -305,7 +334,7 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
   }
   for (const o of blocks) {
     const { x, z, w, d, h, type } = o
-    if (type === 'wall' || type === 'jamb') continue
+    if (type === 'wall' || type === 'jamb' || type === 'lintel') continue
     if (type === 'tower') fort('round', x, -0.34, z, w * 1.1, h + 0.34, w * 1.1, 0, true)
     if (type === 'rampart') fort('short', x, -1.09, z, w * 1.06, h + 1.09, d, x > 0 ? pi : 0, true)
     if (type === 'parapet') fort('short', x, -1.5, z, d * 1.05, h + 1.5, w, x > 0 ? pi2 : -pi2, true)
@@ -322,44 +351,47 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
           w * 0.36,
           h * 0.98,
           d * 0.455,
-          random() * 6,
+          turnAt(x, z + j) * 6,
           true,
         )
     }
+    // Avoid duplicating the central ground cover and planting shrubs
+    // underneath crates. Keep the outer dressing around major outcrops.
+    if (mobile && type !== 'rock') continue
     for (let i = 0; i < (mobile ? 1 : 2); i++) {
       const s = i === 0 ? -1 : 1
       const px = x + (random() - 0.5) * w * 0.9,
         pz = z + s * d * 0.5
       place('namaqualand_stones_01', px, -0.037, pz, 1.72, 0.21, 0.96, random() * pi)
-      if (random() < 0.7) bush(px, pz, 0.42 + random() * 0.74)
+      if (!mobile && random() < 0.7) bush(px, pz, 0.42 + random() * 0.74)
     }
   }
   for (const s of [-1, 1]) {
     for (const j of [-1, 1]) {
-      for (let n = 0; n < (mobile ? 3 : 5); n++) {
+      for (let n = 0; n < (mobile ? 1 : 5); n++) {
         const q = 1.52 + n * 0.62
         const x = j * (3.22 + q * 0.33),
           z = s * q
         bush(x, z, 0.5 + random() * 0.81)
         place('grass_medium_01', x + j * 0.5, -0.06, z + 0.4 * s, 1.3, 0.82, 1.2, random() * 6)
       }
-      bush(j * 2.81, s * 1.76, 1.92)
+      if (!mobile) bush(j * 2.81, s * 1.76, 1.92)
       bush(j * 3.4, s * 1.99, 1.51)
-      place('namaqualand_stones_01', j * 2.6, -0.07, s * 1.89, 2.8, 0.29, 1.86, 0.35)
+      place('namaqualand_stones_01', j * 2.6, -0.06, s * 1.89, 2.07, 0.218, 1.19, 0.35)
       place('grass_medium_01', j * 2.4, -0.06, s * 2.02, 0.94, 0.52, 0.87, 0.41)
     }
-    // The forward checkpoints have a different silhouette on each approach.
+    // Recessed vents follow the tower surface. The former utility boxes
+    // floated off the curved masonry and cost more than both arch faces.
     for (const j of [-1, 1]) {
       const x = j * 6.86,
-        z = s * 3.54
-      place('power_box_01', x, 1.06, z, 0.74, 0.96, 0.31, s === 1 ? 0 : pi)
-      wire(v(x, 1.12, z), v(x, 2.16, z), 0.048)
-      wire(v(x, 2.16, z), v(x, 2.58, z * 0.82), 0.045)
-      bush(x - 0.55, z, 1.04)
-    }
-    for (let j = 0; j < 9; j++) {
-      const size = 1.6 + random() * 2.05
-      rock(s * (23.29 + random()), -15 + j * 3.7, size, 1.8 + random() * 2, size)
+        z = s * 3.58
+      stone(x, 1.74, z * 0.96, 1.07, 1.39, 0.48, 0x846649)
+      steel(x, 1.74, z * 1.034, 0.85, 1.14, 0.08, 0x181616)
+      for (const end of [-1, 1]) stone(x, 1.74 + end * 0.621, z * 1.012, 1.212, 0.143, 0.38, 0xb28c65)
+      for (let k = -2; k <= 2; k++)
+        wire(v(x + 0.162 * k, 1.14, z * 1.049), v(x + 0.162 * k, 2.34, z * 1.049), 0.04, 0x4a3526)
+      for (const end of [-1, 1]) steel(x, 1.74 + end * 0.26, z * 1.053, 0.99, 0.048, 0.05, 0x4a3526)
+      if (!mobile) bush(x - 0.55, z, 1.04)
     }
   }
   // The heavy grate is raised clear of the arch's playable opening.
@@ -395,7 +427,7 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
         )
     }
     // Dry brush and gravel collect at the edge of the narrow approach.
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 4; i += mobile ? 2 : 1) {
       const x = s * (2.94 + 0.32 * i),
         z = s * (6.9 + 0.74 * i)
       place('grass_medium_01', x, -0.063, z, 0.61 + i * 0.17, 0.62 + i * 0.066, 0.52 + i * 0.16, random() * 6)

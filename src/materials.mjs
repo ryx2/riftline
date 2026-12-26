@@ -81,7 +81,11 @@ export function landscape(arena, region, mobile, fortress = false) {
         #include <uv_vertex>
         vSite = (instanceMatrix * vec4(position,1.)).xyz;
         vec3 n = abs(normal);
-        vec2 st = n.y>.5 ? vSite.xz : (n.x>.5 ? vSite.zy : vSite.xy);
+        // Project in the face's own frame. Rotating a beam by ninety
+        // degrees must not collapse a whole side to one texel.
+        mat3 axes=mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz));
+        vec3 scaled=vSite*axes;
+        vec2 st=n.y>.5?scaled.xz:(n.x>.5?scaled.zy:scaled.xy);
         vMapUv=vNormalMapUv=st/${scale.toFixed(2)};
       `,
         )
@@ -134,10 +138,8 @@ export function landscape(arena, region, mobile, fortress = false) {
         ? surface('dry_ground_rocks', 5.1, 0.87)
         : surface(floors[region], region === 0 ? 4.2 : 6, 1.2),
     wall: surface('concrete', 4, 0.94, 0, true),
-    ...(!fortress && {
-      ...(region === 4 && { cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true) }),
-      wood: surface('wood_planks_grey', 2, 0.75, 0, true),
-    }),
+    ...(region === 4 && { cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true) }),
+    wood: surface('wood_planks_grey', 2, 0.75, 0, true),
     steel: surface('metal_plate_02', 2.2, 0.7, 0.38, true),
   }
 }

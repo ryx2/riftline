@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { assetURL } from './materials.mjs'
 import { width, depth, cell } from './sky-grid.mjs'
-import { maps } from './maps.mjs'
+import { maps, REDOUBT } from './maps.mjs'
 
 // A 4 by 4 atlas of 40cm slices. Its channels store square roots of
 // linear irradiance so dim pools keep their color in an 8-bit texture.
@@ -9,7 +9,8 @@ export const w = width / 2,
   d = depth / 2,
   h = 16,
   spacing = cell * 2
-export const hasLights = (index) => maps[index].region === 2 || index === 21 || index === 6
+export const hasLights = (index) =>
+  maps[index].region === 2 || index === 21 || index === 6 || index === REDOUBT
 export const pixel = (x, z, y) => (Math.floor(y / 4) * d + z) * 4 * w + (y % 4) * w + x
 
 export function fixtures(root, index) {

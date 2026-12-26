@@ -2,12 +2,15 @@ import { metro } from '../src/metro.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Group, Texture } from 'three'
+import { Group, Texture, Raycaster, Vector3, BufferGeometry, Float32BufferAttribute } from 'three'
 import { alpine } from '../src/alpine.mjs'
 import { woodlands } from '../src/woodlands.mjs'
 import { badlands } from '../src/badlands.mjs'
 import { landscape, unload } from '../src/materials.mjs'
-import { layout, maps } from '../src/maps.mjs'
+import { redoubt } from '../src/redoubt.mjs'
+import { scatterStones } from '../src/props.mjs'
+import { gatehouse } from '../src/gatehouse.mjs'
+import { layout, maps, REDOUBT } from '../src/maps.mjs'
 import { pack } from '../src/view.mjs'
 
 // Read the model headers so the cost includes repeated rocks, plants and props
@@ -15,9 +18,11 @@ import { pack } from '../src/view.mjs'
 const counts = new Map()
 function modelTriangles(name) {
   if (!counts.has(name)) {
-    const glb = readFileSync(new URL('../src/assets/' + name + '.glb', import.meta.url))
+    const [file, part] = name.split('#')
+    const glb = readFileSync(new URL('../src/assets/' + file + '.glb', import.meta.url))
     const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)))
-    const primitives = json.meshes.flatMap((mesh) => mesh.primitives)
+    const meshes = part ? [json.meshes[json.nodes.find((n) => n.name === part).mesh]] : json.meshes
+    const primitives = meshes.flatMap((mesh) => mesh.primitives)
     counts.set(
       name,
       primitives.reduce((sum, p) => sum + json.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0),
@@ -33,7 +38,16 @@ function cost(i, mobile, build = badlands) {
     triangles += modelTriangles(name)
   }
   place.finish = () => {}
-  build(root, i, layout(i), landscape(root, maps[i].region, mobile), pack, mobile, place, () => new Texture())
+  build(
+    root,
+    i,
+    layout(i),
+    landscape(root, maps[i].region, mobile, i === REDOUBT),
+    pack,
+    mobile,
+    place,
+    () => new Texture(),
+  )
   root.traverse((obj) => {
     if (!obj.geometry || obj.isPoints) return
     const geometry = obj.geometry
@@ -109,5 +123,80 @@ test('all five city layouts batch the fruit and simplify the piles on phones', (
     assert.ok(phone.triangles < desktop.triangles)
     assert.ok(phone.triangles < 150000, maps[i].name + ' geometry ' + phone.triangles)
     assert.ok(phone.batches <= 16)
+  }
+})
+
+function fort(root, i, blocks, surfaces, pack, mobile, place, texture) {
+  redoubt(root, blocks, surfaces, pack, texture, mobile, place)
+}
+
+test('Redoubt keeps the same solid cover on phones at under 150k triangles', () => {
+  const cover = []
+  function track(...args) {
+    const place = args[6]
+    const solid = []
+    cover.push(solid)
+    const wrapped = (...params) => {
+      if (params.at(-1) === true) solid.push(params)
+      place(...params)
+    }
+    wrapped.finish = place.finish
+    args[6] = wrapped
+    fort(...args)
+  }
+  const phone = cost(REDOUBT, true, track),
+    desktop = cost(REDOUBT, false, track)
+  assert.ok(phone < desktop && phone < 150000, 'Redoubt phone triangles ' + phone)
+  assert.ok(cover[0].length >= 20)
+  assert.deepEqual(cover[0], cover[1])
+})
+
+test('the timber gallery leaves the full central passage open at player height', () => {
+  const root = new Group()
+  const surfaces = landscape(root, 1, true, true)
+  const steel = pack(root, true, surfaces.steel)
+  root.userData.lamps = []
+  gatehouse(root, pack, surfaces, steel, () => {}, true)
+  steel.end()
+  root.updateMatrixWorld(true)
+  assert.equal(root.userData.lamps.length, 4)
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1), 0, 8)
+  for (let i = -8; i <= 8; i++)
+    for (const y of [0.5, 1, 1.56, 1.9]) {
+      ray.ray.origin.set(i * 0.2, y, 4)
+      assert.equal(ray.intersectObject(root).length, 0, 'blocked at ' + i * 0.2 + ' m, height ' + y)
+    }
+  ray.ray.origin.set(0, 5.4, 4)
+  assert.ok(ray.intersectObject(root).length)
+  unload(root)
+})
+
+test('spreading the scanned row into a patch preserves every triangle', () => {
+  const bytes = readFileSync('src/assets/namaqualand_stones_01.glb')
+  const size = bytes.readUInt32LE(12)
+  const gltf = JSON.parse(bytes.subarray(20, 20 + size))
+  const primitive = gltf.meshes[0].primitives[0]
+  const positions = gltf.accessors[primitive.attributes.POSITION]
+  const indices = gltf.accessors[primitive.indices]
+  const view = gltf.bufferViews[positions.bufferView]
+  const offset = 28 + size + view.byteOffset + positions.byteOffset
+  const vertices = []
+  for (let i = 0; i < positions.count; i++)
+    for (let k = 0; k < 3; k++) vertices.push(bytes.readFloatLE(offset + i * view.byteStride + 4 * k))
+  const geometry = new BufferGeometry()
+  const p = new Float32BufferAttribute(vertices, 3)
+  geometry.setAttribute('position', p)
+  scatterStones(geometry)
+  const bounds = geometry.boundingBox.getSize(new Vector3())
+  assert.ok(bounds.x / bounds.z < 2.4 && bounds.x > bounds.z)
+  const displacements = Array.from({ length: p.count }, (_, i) =>
+    new Vector3().fromBufferAttribute(p, i).sub(new Vector3().fromArray(vertices, 3 * i)),
+  )
+  const start = 28 + size + gltf.bufferViews[indices.bufferView].byteOffset + indices.byteOffset
+  assert.equal(indices.componentType, 5123)
+  const shift = (i) => displacements[bytes.readUInt16LE(start + 2 * i)]
+  for (let i = 0; i < indices.count; i += 3) {
+    assert.ok(shift(i).distanceTo(shift(i + 1)) < 1e-6)
+    assert.ok(shift(i).distanceTo(shift(i + 2)) < 1e-6)
   }
 })
