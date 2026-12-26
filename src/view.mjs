@@ -1,3 +1,4 @@
+import { woodlands } from './woodlands.mjs'
 import { badlands } from './badlands.mjs'
 import { beacon } from './beacon.mjs'
 import { allies } from './relay.mjs'
@@ -85,6 +86,7 @@ function world(scene, index, mobile) {
   const region = maps[index].region
   const { trim: red, cargo, roof: ice } = regions[region]
   const surfaces = landscape(scene, region, mobile, index === REDOUBT)
+  if (region === 3) return woodlands(scene, index, blocks, surfaces, pack, mobile)
   if (region === 2) return metro(scene, index, blocks, surfaces, pack, texture, mobile)
   if (index === REDOUBT) return redoubt(scene, blocks, surfaces, pack, texture, mobile)
   if (region === 1) return badlands(scene, index, blocks, surfaces, pack, mobile)
@@ -141,34 +143,10 @@ function world(scene, index, mobile) {
         random(),
       )
     }
-    if (region !== 0 && random() < 0.75) {
-      let size = 0.28 + random() * 0.57
-      place(
-        'grass_medium_01',
-        o.x + o.w * 0.46,
-        -0.05,
-        o.z + o.d * 0.5,
-        size,
-        size * 0.54,
-        size,
-        random() * 6,
-      )
-    }
-    if (region === 3 && random() < 0.46)
-      place(
-        'shrub_02',
-        o.x - o.w * 0.46,
-        -0.17,
-        o.z - o.d * 0.5,
-        0.9,
-        0.64 + random() * 0.49,
-        1.1,
-        random() * 6,
-      )
   }
   if (index === 0) observatory(scene, pack, texture, batches, place, blocks)
   for (let side of [-1, 1]) {
-    if (region === 3 || region === 0)
+    if (region === 0)
       for (let i = 0; i < 9; i++) {
         const size = 1.5 + random() * 3
         place('shrub_02', side * 23.5, -0.4, -16 + i * 4.1, size, size * 1.06, size, random() * 6)
@@ -221,29 +199,27 @@ function world(scene, index, mobile) {
     }
     if (region === 4) apron(ctx, random)
     // Worn service markings and wheel tracks.
-    if (region !== 3) {
+    ctx.save()
+    ctx.strokeStyle = '#b89052'
+    ctx.globalAlpha = 0.46
+    ctx.lineWidth = 0.086
+    for (let s of [-1, 1]) {
+      ctx.strokeRect(-18, s * 9, 36, s * 4.3)
+      for (let j = -16; j <= 16; j += 4) ctx.strokeRect(j, s * 9, 0.02, 3.2 * s)
+    }
+    ctx.fillStyle = '#312b21'
+    for (let n = 0; n < 2; n++) {
       ctx.save()
-      ctx.strokeStyle = '#b89052'
-      ctx.globalAlpha = 0.46
-      ctx.lineWidth = 0.086
-      for (let s of [-1, 1]) {
-        ctx.strokeRect(-18, s * 9, 36, s * 4.3)
-        for (let j = -16; j <= 16; j += 4) ctx.strokeRect(j, s * 9, 0.02, 3.2 * s)
-      }
-      ctx.fillStyle = '#312b21'
-      for (let n = 0; n < 2; n++) {
-        ctx.save()
-        ctx.translate(n * 16 - 8, 0)
-        ctx.rotate(n ? 0.72 : -0.37)
-        for (let i = -120; i < 120; i++)
-          for (let s of [-1, 1]) {
-            ctx.globalAlpha = 0.035 + random() * 0.135
-            ctx.fillRect(s * 0.82, -i * 0.154, 0.23, 0.129)
-          }
-        ctx.restore()
-      }
+      ctx.translate(n * 16 - 8, 0)
+      ctx.rotate(n ? 0.72 : -0.37)
+      for (let i = -120; i < 120; i++)
+        for (let s of [-1, 1]) {
+          ctx.globalAlpha = 0.035 + random() * 0.135
+          ctx.fillRect(s * 0.82, -i * 0.154, 0.23, 0.129)
+        }
       ctx.restore()
     }
+    ctx.restore()
     for (const o of blocks) {
       for (let i = 1; i <= 8; i++) {
         ctx.globalAlpha = 0.1 - i * 0.008
@@ -417,7 +393,7 @@ function world(scene, index, mobile) {
         b(x, 0.23, z, w, 0.46, d, 0x74716c)
         continue
       }
-      if (style === 1 && (region === 0 || region === 3)) {
+      if (style === 1 && region === 0) {
         const horizontal = w > d
         for (let s of [-1, 1]) {
           const px = x + (horizontal ? s * w * 0.224 : 0),
@@ -453,7 +429,7 @@ function world(scene, index, mobile) {
         continue
       }
     }
-    if (type === 'wall' && (w < d || region === 3 || region === 0)) {
+    if (type === 'wall' && (w < d || region === 0)) {
       const wide = w > d
       batches.wall(x, 0.58, z, w, 1.16, d, 0xb0a999)
       const span = wide ? w : d,
@@ -836,6 +812,14 @@ export function createView(canvas, mobile) {
       sun.intensity = 4.6
       scene.backgroundIntensity = 1.14
       scene.environmentIntensity = 0.59
+    }
+    if (region === 3) {
+      sun.position.set([26, 16, -21, 29, -25][index - 16], 24, 13)
+      sun.color.setHex([0xffebc4, 0xffc484, 0xffedd0, 0xffe7bc, 0xffd194][index - 16])
+      sun.intensity = [4.35, 5, 3.55, 4.2, 4.8][index - 16]
+      scene.environmentIntensity = 0.56
+      scene.backgroundIntensity = 0.82
+      arena.fog = new T.FogExp2(0x9ba49a, 0.025)
     }
     if (region === 4) {
       sun.position.set(28, 19, 3)

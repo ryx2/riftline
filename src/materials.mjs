@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const panoramas = ['lago_disola', 'quarry_01', 'sunset_jhbcentral', 'forest_slope', 'gqeberha_port']
+const panoramas = ['lago_disola', 'quarry_01', 'sunset_jhbcentral', 'kloofendal_38d', 'gqeberha_port']
 const floors = ['snow_02', 'sandy_gravel', 'asphalt_02', 'forest_floor', 'concrete_floor_damaged_01']
 const embedded = typeof INLINE_ART === 'undefined' ? {} : INLINE_ART
 export const assetURL = (file) => embedded[file] || 'assets/' + file
@@ -105,7 +105,9 @@ export function landscape(arena, region, mobile, fortress = false) {
         : surface(floors[region], region === 0 ? 4.2 : 6, 1.2),
     wall: surface('concrete', 4, 0.94, 0, true),
     ...(!fortress && {
-      ...(region !== 2 && region !== 1 && { cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true) }),
+      ...(region !== 3 &&
+        region !== 2 &&
+        region !== 1 && { cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true) }),
       wood: surface('wood_planks_grey', 2, 0.75, 0, true),
     }),
     steel: surface('metal_plate_02', 2.2, 0.7, 0.38, true),
@@ -120,8 +122,8 @@ export function unload(arena) {
   arena.userData.groundContact?.dispose()
   arena.userData.reflection.dispose()
   for (const m of arena.userData.surfaces) {
-    m.map.dispose()
-    m.normalMap.dispose()
+    m.map?.dispose()
+    m.normalMap?.dispose()
     m.dispose()
   }
   arena.traverse((obj) => {

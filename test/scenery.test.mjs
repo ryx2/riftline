@@ -2,9 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Group } from 'three'
+import { woodlands } from '../src/woodlands.mjs'
 import { badlands } from '../src/badlands.mjs'
 import { landscape, unload } from '../src/materials.mjs'
-import { layout } from '../src/maps.mjs'
+import { layout, maps } from '../src/maps.mjs'
 import { pack } from '../src/view.mjs'
 
 // Read the model headers so the cost includes repeated rocks, plants and props
@@ -22,7 +23,7 @@ function modelTriangles(name) {
   }
   return counts.get(name)
 }
-function cost(i, mobile) {
+function cost(i, mobile, build = badlands) {
   const root = new Group()
   let triangles = 0
   const place = (name, ...args) => {
@@ -30,13 +31,13 @@ function cost(i, mobile) {
     triangles += modelTriangles(name)
   }
   place.finish = () => {}
-  badlands(root, i, layout(i), landscape(root, 1, mobile), pack, mobile, place)
+  build(root, i, layout(i), landscape(root, maps[i].region, mobile), pack, mobile, place)
   for (const obj of root.children) {
     const geometry = obj.geometry
     for (const attribute of Object.values(geometry.attributes))
       assert.ok(attribute.array.every(Number.isFinite))
     if (obj.isInstancedMesh) assert.ok(obj.instanceMatrix.array.every(Number.isFinite))
-    triangles += (geometry.index.count / 3) * (obj.count ?? 1)
+    triangles += ((geometry.index?.count ?? geometry.attributes.position.count) / 3) * (obj.count ?? 1)
   }
   unload(root)
   return triangles
@@ -45,6 +46,15 @@ test('Badlands phone scenery uses fewer triangles than desktop on all five maps'
   for (let i = 6; i <= 10; i++) {
     const phone = cost(i, true)
     const desktop = cost(i, false)
+    assert.ok(phone < desktop)
+    assert.ok(phone < 150000, 'arena ' + i + ' has ' + phone + ' triangles')
+  }
+})
+
+test('Woodland arenas keep the canopy and ground cover within the phone geometry budget', () => {
+  for (let i = 16; i <= 20; i++) {
+    const phone = cost(i, true, woodlands)
+    const desktop = cost(i, false, woodlands)
     assert.ok(phone < desktop)
     assert.ok(phone < 150000, 'arena ' + i + ' has ' + phone + ' triangles')
   }
