@@ -454,14 +454,15 @@ export function createView(canvas, mobile) {
     sway = 0,
     previousYaw = 0,
     previousPitch = 0
+  function fire(gun, n) {
+    pending = { gun, n }
+  }
   function shot(p, e, mine) {
     if (e.hit) {
       const victim = models.find((slot) => slot.g.userData.id === e.hit)
       victim?.actor?.react(e.x - p.x, e.z - p.z, e.head)
     }
-    if (mine && !e.extra) {
-      pending = e
-    }
+    if (mine && !e.extra && !e.previewed) fire(e.gun, e.n)
     if (!e.hit && e.y < 8) {
       const puff = impacts[e.n % impacts.length]
       puff.visible = true
@@ -675,5 +676,5 @@ export function createView(canvas, mobile) {
       renderer.render(hands, cam2)
     }
   }
-  return { draw, shot }
+  return { draw, shot, fire }
 }

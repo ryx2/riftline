@@ -428,6 +428,7 @@ export function tick(g, dt) {
         break
       }
     }
+    if (i.command) i.ack = i.command
     i.tap = false
     i.reload = false
   }
@@ -469,7 +470,11 @@ export function accept(p, m, elapsed) {
   p.input = {
     ...blank(),
     tap: !!m.fire || !!p.input.tap,
-    fire: !!m.fire,
+    // Keep a short tap for one tick even when release precedes the first
+    // packet. Older clients signal release in the next packet instead.
+    fire: !!m.fire && m.held !== false,
+    command: Number.isSafeInteger(m.command) && m.command > 0 ? m.command : 0,
+    ack: p.input.ack,
     ads: !!m.ads,
     reload: !!m.reload || p.input.reload,
   }

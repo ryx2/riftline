@@ -163,11 +163,15 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
   }
   assert.equal(g.map, 25)
   assert.equal(g.mode, 3)
-  client.input({ life: p.life, x: p.x, z: p.z, yaw: 0.7, pitch: 0.1, fire: true })
+  client.input({ life: p.life, x: p.x, z: p.z, yaw: 0.7, pitch: 0.1, fire: true, held: false, command: 42 })
   await wait()
+  host.state()
+  await wait()
+  assert.equal(g.ack, 0)
   step(host.game, 1)
   host.state()
   await wait()
+  assert.equal(g.ack, 42)
   assert.equal(g.players.find((p) => p.id === id).ammo, 4)
   let other = room(
     Peer,
@@ -179,6 +183,7 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
   t.after(() => other.stop())
   await wait()
   assert.equal(late.players.length, 8)
+  assert.equal(late.ack, 0)
   assert.equal(late.players.find((p) => p.name === 'Late').kit, 0)
   assert.equal(late.players.filter((p) => p.bot).length, 5)
   other.stop()
