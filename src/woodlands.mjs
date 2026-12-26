@@ -1,3 +1,4 @@
+import { rangerPosts } from './ranger.mjs'
 import { logYard } from './log-yard.mjs'
 import { mill } from './mill.mjs'
 import { lumberMaterial, coverPile } from './sawyer.mjs'
@@ -26,7 +27,7 @@ const bark = 0x492f20,
   iron = 0x393630,
   cream = 0xc6b493
 
-export function woodlands(root, index, blocks, surfaces, pack, mobile, place = props(root)) {
+export function woodlands(root, index, blocks, surfaces, pack, mobile, place = props(root), texture) {
   courtyard(root, blocks, surfaces.floor, pack, false)
   const wood = pack(root, true, surfaces.wood)
   const steel = pack(root, true, surfaces.steel)
@@ -44,6 +45,7 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
   // Cabin roofs project beyond the eaves. Keep the door, sill and awning
   // in relief and give both storeys real shadows.
   function cabin({ x, z, w, d, h, type }, n) {
+    const loft = type === 'loft'
     const lookout = type === 'relay'
     const stories = lookout ? 1 : 2
     const floor = (h - 0.22) / stories
@@ -52,13 +54,14 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
     const roofRun = w / 2 + 0.37,
       roofHeight = roofRun / Math.cos(pitch)
     const windowTile = (n + index) % 2 ? 1 : 4
-    wall(x, 0.14, z, w + 0.08, 0.28, d + 0.08, 0x675f54)
-    wood(x, h / 2, z, w - 0.028, h, d - 0.028, bark)
+    if (!loft) wall(x, 0.14, z, w + 0.08, 0.28, d + 0.08, 0x675f54)
+    const base = loft ? 2.81 : 0
+    wood(x, (h + base) / 2, z, w - 0.028, h - base, d - 0.028, bark)
     for (const s of sides) {
       const faceZ = z + (s * d) / 2,
         faceX = x + (s * w) / 2
       const angle = s === 1 ? 0 : Math.PI
-      for (let level = 0; level < stories; level++) {
+      for (let level = loft ? 1 : 0; level < stories; level++) {
         const y = 0.22 + (level + 0.5) * floor
         const tile = level ? windowTile : s === (n % 2 ? 1 : -1) ? 0 : 2
         panel(tile, x, y, faceZ, w, floor, angle, { brightness: 1.14 })
@@ -100,6 +103,7 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
           0,
           -s * pitch,
         )
+      if (loft) continue
       const depth = lookout ? 0.76 : 0.51
       const y = floor + 0.15
       wood(x, y, faceZ + (s * depth) / 2, w * 0.81, 0.139, depth, bark)
@@ -205,8 +209,11 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
     watch,
     yard: () => logYard(root, pack, surfaces, timber, trunk, wood, steel, log),
   })
+  const post = index === 18 && rangerPosts({ root, wood, steel, wall, log, texture, boards: panel })
   blocks.slice(4).forEach((o, n) => {
     const { x, z, w, d, h, type } = o
+    if (post && post.piece(o)) return
+    if (type === 'loft') return cabin(o, n)
     if (feature(o)) return
     if (type === 'tower') {
       tree(x, z, w / 2, h, true)
@@ -340,6 +347,7 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
     steel(x, rise + 6.8, z, 0.17, 0.22, 0.17, 0xff5723, log, 0, 0, 0, false)
   }
   if (tower) watch(...tower)
+  if (post) post.finish()
   patch.finish()
   tree.finish()
   panel.finish()

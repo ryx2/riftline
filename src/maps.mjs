@@ -88,7 +88,7 @@ export const layoutVersions = {
   15: 1,
   16: 1,
   17: 1,
-  18: 1,
+  18: 2,
   19: 1,
   20: 1,
   22: 1,
@@ -289,6 +289,9 @@ const districts = {
   20: ['North post', 'Logging road', 'South post'],
   21: ['North shed', 'Pump house', 'South shed'],
 }
+export const inLodge = (index, x, z) =>
+  index === 18 && Math.abs(z) <= 3 && Math.abs(x) >= 4.3 && Math.abs(x) <= 9.7
+
 export function district(index, z, x = 0) {
   if (index === MAYDAY) {
     if (Math.abs(z) < 3) return x < -8 ? 'Flight deck' : x > 11 ? 'Tail break' : 'Cargo hold'
@@ -308,6 +311,10 @@ export function district(index, z, x = 0) {
   if (index === 10 && Math.abs(z + 7) < 2.4 && Math.abs(x) < 13.3) return 'Grandstand'
   if (index === 16 && Math.abs(x) < 7 && Math.abs(z) < 4) return 'Sawmill'
   if (index === 17 && Math.abs(x) < 3.1 && Math.abs(z) < 3.1) return 'Fire tower'
+  if (index === 18 && Math.abs(z) <= 3) {
+    if (inLodge(index, x, z)) return x > 0 ? 'Dispatch' : 'Rescue'
+    if (Math.abs(x) < 4.3 && Math.abs(z) < 1.65) return 'Underbridge'
+  }
   if (index === 19 && Math.abs(x - 6) < 2.4 && Math.abs(z) < 11.25) return 'Ridge crossing'
   if (index === 20 && Math.abs(x + 3) < 3 && Math.abs(z - 1) < 3) return 'Water tower'
   if (index === 22) {

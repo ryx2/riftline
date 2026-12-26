@@ -90,7 +90,7 @@ test('cached meshes and late props retain their original shader and use only the
 test('the arenas with artificial lighting ship compact color volumes', () => {
   assert.deepEqual(
     [...maps.keys()].filter(hasLights),
-    [0, 1, 2, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 21, 22, 24, 26, 27],
+    [0, 1, 2, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 18, 21, 22, 24, 26, 27],
   )
   for (const i of maps.keys()) {
     if (!hasLights(i)) continue

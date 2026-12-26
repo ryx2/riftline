@@ -416,3 +416,30 @@ test('Alpine concrete keeps the height and footprint of every barrier, including
     unload(root)
   }
 })
+
+test('Canopy meshes leave every door and standing sightline clear, with solid sills', () => {
+  for (const phone of [true, false]) {
+    const root = new Group()
+    const place = () => {}
+    place.finish = () => {}
+    root.userData.lamps = []
+    woodlands(root, 18, layout(18), landscape(root, 3, phone), pack, phone, place, () => new Texture())
+    root.updateMatrixWorld(true)
+    const ray = (x, y, z, dx, dz, length) =>
+      new Raycaster(new Vector3(x, y, z), new Vector3(dx, 0, dz), 0, length).intersectObject(root)
+    for (const s of [-1, 1]) {
+      for (const y of [0.21, 1.03, 1.56, 1.89]) {
+        assert.equal(ray(0, y, s * 3, 0, -s, 6).length, 0)
+        for (const offset of [-0.76, 0, 0.76]) {
+          assert.equal(ray(7 * s + offset, y, 4, 0, -1, 8).length, 0)
+          assert.equal(ray(11 * s, y, -1.5 * s + offset, -s, 0, 4).length, 0)
+        }
+      }
+      for (const z of [-1, 0, 1]) {
+        assert.equal(ray(7 * s, 1.56, z, -s, 0, 14).length, 0)
+        assert.ok(ray(7 * s, 1.02, z, -s, 0, 2.5).length)
+      }
+    }
+    unload(root)
+  }
+})
