@@ -430,22 +430,27 @@ export function poseOperator(root, source, index, mobile) {
     const hurry = run * (1 - clamp(braced * 9, 0, 1)) * (1 - reload)
     const kickback = flinch * flinch * (1 - slump)
     const bob = -Math.cos(2 * phase - 2 * pi * contact) * stride
-    hips.rotation.y = heading
+    // Opposite shoulder leads the planted leg. Counter-rotate the head
+    // and gun so the aim stays steady while firing through a stride.
+    const drive = stride * (1 - slump) * (1 - slide)
+    const lead = drive * Math.cos(phase + 0.28)
+    const twist = lead * (0.049 + 0.092 * hurry)
+    const lean = run * 0.115 + hurry * (0.113 - bob * 0.034)
+    hips.rotation.y = heading - lead * (0.043 + 0.108 * run)
     hips.position.set(
-      0.026 * swing * stride,
-      0.882 - 0.492 * low - 0.165 * slide - 0.061 * run + 0.033 * bob - slump * 0.515,
+      -0.021 * drive * Math.cos(phase - pi * contact),
+      0.882 - 0.492 * low - 0.165 * slide - 0.042 * run + (0.022 + 0.022 * run) * bob - slump * 0.515,
       slump * 0.096 + 0.097 * low + 0.054 * slide,
     )
     chest.rotation.set(
-      -0.16 -
-        0.23 * low +
-        0.39 * slide -
-        run * 0.115 +
-        0.012 * breath +
-        kickback * front * 0.18 -
-        slump * 1.05,
-      -0.24 + 0.061 * swing * stride + kickback * side * 0.12 - heading * 0.86,
-      -0.21 * slide - 0.018 * vx - 0.048 - kickback * side * 0.24 + slump * (side * 0.6 + 0.14),
+      -0.16 - 0.23 * low + 0.39 * slide - lean + 0.012 * breath + kickback * front * 0.18 - slump * 1.05,
+      -0.24 + twist + kickback * side * 0.12 - hips.rotation.y + heading * 0.14,
+      -0.21 * slide +
+        0.046 * lead * hurry -
+        0.018 * vx -
+        0.048 -
+        kickback * side * 0.24 +
+        slump * (side * 0.6 + 0.14),
       'YXZ',
     )
     head.rotation.set(
@@ -454,9 +459,10 @@ export function poseOperator(root, source, index, mobile) {
         0.39 * slide +
         kickback * front * high * 0.21 +
         tilt * 0.63 +
-        run * 0.14 -
+        lean +
+        run * 0.021 -
         0.44 * slump,
-      0.24 - heading * 0.14,
+      0.24 - heading * 0.14 - twist,
       -0.159 - (0.075 + high * 0.12) * kickback * side,
     )
     const gun = guns[p.gun]
@@ -465,9 +471,9 @@ export function poseOperator(root, source, index, mobile) {
     weapon.geometry = geo
     weapon.userData.muzzle = -end - 0.062
     weapon.position.set(
-      0.065 + 0.022 * swing * hurry,
-      0.529 + 0.005 * breath - 0.124 * reload - 0.085 * hurry + 0.018 * bob * run,
-      (pistol ? -0.427 : -0.293) + 0.036 * recoil + 0.035 * reload + 0.017 * swing * hurry,
+      0.065 + 0.037 * swing * hurry,
+      0.529 + 0.005 * breath - 0.124 * reload - 0.078 * hurry - 0.019 * bob * run,
+      (pistol ? -0.427 : -0.293) + 0.036 * recoil + 0.035 * reload + 0.023 * lead * hurry,
     )
     weapon.rotation.set(
       0.166 +
@@ -476,11 +482,11 @@ export function poseOperator(root, source, index, mobile) {
         tilt +
         0.086 * recoil +
         0.24 * reload +
-        0.115 * run -
-        0.238 * hurry -
+        lean -
+        (0.301 + 0.047 * swing) * hurry -
         0.61 * slump,
-      0.24 + 0.34 * reload - heading * 0.14 + 0.106 * hurry,
-      -0.68 * reload + 0.167 * hurry,
+      0.24 + 0.34 * reload - heading * 0.14 + (0.324 + 0.072 * swing) * hurry - twist * (1 - hurry),
+      -0.68 * reload + (0.31 + 0.102 * lead) * hurry,
       'YXZ',
     )
     const step = { phase, stride, run, cadence, contact, vx, vz, dx: x, dz: z, slump, low, slide }

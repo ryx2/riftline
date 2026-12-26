@@ -34,12 +34,22 @@ export function footwork() {
     const swing = clamp((t - contact) / (1 - contact), 0, 1)
     const lift = Math.sin(swing * Math.PI)
     const progress = t < contact ? 0.5 - t / contact : smoothstep(swing, 0, 1) - 0.5
+    // Follow through behind the body at toe-off, then bring the ankle
+    // forward under the knee. Ease the arc out of slow and reverse steps.
+    const forward = clamp(-vz / Math.max(1, Math.hypot(vx, vz)), 0, 1)
+    const drive = run * stride * forward
+    const recovery = lift * Math.sin(tau * swing)
     const scale = (progress * stride * tau * contact) / cadence
     const width = sign * (0.173 - 0.034 * stride + 0.048 * low)
     // Resting feet are staggered. Rotate the base toward the movement
     // direction to give the trailing foot room to pass in a strafe.
     const x = width * Math.cos(heading) + vx * scale
-    const z = 0.028 - width * Math.sin(heading) + sign * (0.096 + 0.16 * low) * (1 - stride) + vz * scale
+    const z =
+      0.028 -
+      width * Math.sin(heading) +
+      sign * (0.096 + 0.16 * low) * (1 - stride) +
+      vz * scale +
+      drive * 0.28 * recovery
     const foot = feet[i]
     const anchor = foot.anchor
     const plant = t < contact && stride > 0.54 && slump === 0
@@ -52,22 +62,30 @@ export function footwork() {
       if (Math.hypot(x - anchor.x, z - anchor.z) > 0.18) anchor.set(x, 0, z)
     } else anchor.set(x, 0, z)
     foot.locked = plant || (foot.locked && swing > 0 && swing < 0.23)
-    const pitch = lift * stride * (-0.33 - 0.34 * Math.cos(swing * Math.PI)) - 0.96 * slump
+    // Flex the ankle while the heel rises. Allow for the length of the
+    // outsole when pitching down so the toe clears the floor on push-off.
+    const arc = Math.cos(swing * Math.PI)
+    const pitch = -lift * (stride * (0.27 + 0.43 * arc) + drive * (0.54 + 0.66 * arc)) - 0.96 * slump
+    const clearance = 0.213 * Math.max(0, -Math.sin(pitch)) - 0.095 * (1 - Math.cos(pitch))
+    const height = lift * (stride * (0.127 + 0.081 * run) + 0.154 * drive * (1 + arc))
+
     target.set(
       anchor.x - hips.position.x,
-      0.109 + (0.127 + 0.106 * run) * lift * stride - hips.position.y,
-      anchor.z + slump * 0.32 - 0.097 * low,
+      0.109 + Math.max(height, clearance * (1 - slump)) - hips.position.y,
+      anchor.z - hips.position.z + slump * 0.416 + 0.054 * slide,
     )
     // The lead leg extends along the travel direction. Lift its toe and
     // fold the other knee up so both heels can skim along the ground.
-    target.applyAxisAngle(up, -heading)
+    target.applyAxisAngle(up, -hips.rotation.y)
     if (slide) {
       target.x += (sign * 0.168 - target.x) * slide
       target.y += (0.112 - hips.position.y - target.y) * slide
       target.z += ((i ? -0.386 : -0.835) - target.z) * slide
     }
     pole.set(sign * (0.22 + low * 0.29), slide, -1 + slide * 0.72)
-    rot.setFromEuler(euler.set(pitch + slide * (i ? 0.26 : 1.04), -sign * 0.11, 0, 'YXZ'))
+    rot.setFromEuler(
+      euler.set(pitch + slide * (i ? 0.26 : 1.04), heading - hips.rotation.y - sign * 0.11, 0, 'YXZ'),
+    )
   }
   return { orient, solve }
 }

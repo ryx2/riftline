@@ -71,6 +71,8 @@ Choose **Map & loadout → Classes** to start with a weapon and perk. Friends se
 
 ![All twelve operators in a staged rendering with their default weapons](docs/class-lineup.jpg)
 
+[See the uniform in Redoubt](docs/uniform.jpg) or [watch a sprint across the market](docs/stride.mp4). Both scenes are staged. The silent slow-motion clip uses the mobile renderer in desktop Chrome.
+
 Under **Match**, select an arena photo, tap the preview for a floor plan and choose a game mode. The same 0–7 bot setting applies to practice and private rooms you host. Friends take priority over bots up to eight total players. Select zero to explore alone or to play with just friends.
 
 On the Loadout tab, swipe the weapon to change guns, the perk to change perks, or the preset row to switch saved pairs. On a keyboard, use the left and right arrows for weapons, up and down for perks, and 1 through 9, 0, minus and equals for the 12 classes. Each preset saves locally as you change it. Gun Game overrides your starting weapon.
@@ -156,6 +158,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [impacts.mjs](src/impacts.mjs) matches shot endpoints to nearby surface geometry and draws marks and debris in a single batch. [slices.mjs](src/slices.mjs) adds a separate draw only while fruit pieces are moving, capped at 16 on phones and 32 on desktop.
 - [guest-fire.mjs](src/guest-fire.mjs) tracks pending local shots until the host processes the corresponding input.
 - [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [headgear.mjs](src/headgear.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
+- After changing garment geometry or limb animation, run `node tools/uniform-occlusion.mjs` to refresh [the uniform lighting data](src/uniform-shade.mjs). The script averages visibility across five poses and stores one byte per vertex.
 - [stocks.mjs](tools/stocks.mjs) rebuilds the stocks, magazines and handguards from the previous model set. Run it from a full Git checkout containing commit `e44f41c` with the optional dependencies listed in [remote-weapons.mjs](tools/remote-weapons.mjs). Then run `node tools/weapon-occlusion.mjs` and `node tools/remote-weapons.mjs` to update baked lighting and multiplayer models.
 - [weapon-occlusion.mjs](tools/weapon-occlusion.mjs) bakes visibility from 80 directions into the first-person models and classifies the source colors for [receiver.mjs](src/receiver.mjs). To rebuild a model, install `meshoptimizer@1.3.0` with `npm install --no-save --package-lock=false meshoptimizer@1.3.0` and run `node tools/weapon-occlusion.mjs 0` for Kestrel. Omit the number to process the full set.
 - [remote-weapons.mjs](tools/remote-weapons.mjs) rebuilds the reduced armory from the checked-in weapon models. Optional dependencies are listed at the top of that script.
