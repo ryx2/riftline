@@ -374,7 +374,8 @@ function pellet(g, p, gun, spread, n) {
     }
   }
   g.events.push(e)
-  if (g.events.length > 24) g.events.shift()
+  // Retain a simultaneous volley from eight players between network ticks.
+  if (g.events.length > 128) g.events.shift()
 }
 export function tick(g, dt) {
   activate(g.map)

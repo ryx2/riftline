@@ -1,3 +1,5 @@
+import { playback } from './playback.mjs'
+import { retainEvents } from './stream.mjs'
 import { allies, squads, target, RADIUS, zoneColor } from './relay.mjs'
 import { invitation, inviteCard } from './invites.mjs'
 import { icon, modeIcon } from './insignia.mjs'
@@ -25,7 +27,8 @@ import { room, randomCode, clean, loadPeer } from './room.mjs'
 import { createView } from './view.mjs'
 const $ = (id) => document.getElementById(id),
   touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1150)
-let view,
+let timeline,
+  view,
   game,
   me,
   net,
@@ -233,6 +236,7 @@ function reset() {
 function exit(msg) {
   ++session
   game = me = null
+  timeline = null
   paused = false
   net?.stop()
   net = null
@@ -279,6 +283,8 @@ function begin(g, id) {
   lastLife = me.life
   hintsUntil = 0
   seq = g.serial
+  timeline = net && !net.host ? playback() : null
+  timeline?.push(g, performance.now())
   feed = []
   hitUntil = killUntil = hurtUntil = acc = netTime = 0
   prev = performance.now()
@@ -354,6 +360,8 @@ function receive(g, id) {
     begin(g, id)
     return
   }
+  retainEvents(game, g, seq)
+  timeline.push(g, performance.now())
   let p = g.players.find((p) => p.id === id)
   if (me.life === p.life && p.hp && me.hp && !g.over) {
     if (p.correction === me.correction && dist(me, p) < 2.4) {
@@ -923,7 +931,7 @@ function frame(now) {
     }
   sound?.update(game, me, input)
   ui(now)
-  view.draw(game, me, input, dt)
+  view.draw(game, me, input, dt, timeline?.sample(performance.now()))
   spawnHints(now)
 }
 requestAnimationFrame(frame)
