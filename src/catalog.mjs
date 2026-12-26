@@ -52,6 +52,10 @@ export const perks = [
   ['Ghost', 'Stay off radar when firing from cover. Scans still reveal you.'],
   ['Scavenger', 'Refill your magazine after each elimination.'],
   ['Tracker', 'See enemies within 9 m on radar, even through walls.'],
+  ['Fortify', 'Take 30% less damage from the first hit each life.'],
+  ['Signal', 'Earn a radar scan every two eliminations in one life.'],
+  ['Overdrive', 'Move 25% faster for 4 seconds after a kill.'],
+  ['Reserve', 'Start each life with 25% extra rounds in the magazine.'],
 ].map(([name, detail]) => ({ name, detail }))
 export const modes = [
   { name: 'Free-for-all', limit: 15, time: 300, detail: 'First to 15 eliminations wins.' },
@@ -70,3 +74,19 @@ export const modes = [
   },
 ]
 export const validIndex = (list, n) => (Number.isInteger(n) && n >= 0 && n < list.length ? n : 0)
+
+// Order follows the 4 × 3 portrait atlas. The first three slots retain existing saves.
+export const classes = [
+  ['Assault', 0, 0],
+  ['Runner', 1, 1],
+  ['Sniper', 6, 3],
+  ['Breacher', 4, 8],
+  ['Medic', 7, 2],
+  ['Gunner', 5, 11],
+  ['Ghost', 8, 5],
+  ['Ranger', 2, 7],
+  ['Signals', 21, 9],
+  ['Raider', 18, 10],
+  ['Reaper', 15, 4],
+  ['Alpine', 26, 6],
+].map(([name, gun, perk]) => ({ name, gun, perk }))

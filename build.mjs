@@ -29,6 +29,7 @@ const bundle = esbuild.buildSync({
 const cover = 'data:image/webp;base64,' + readFileSync('src/cover.webp').toString('base64')
 const license = readFileSync(resolve(dirname(require.resolve('three')), '../LICENSE'), 'utf8')
 let html = readFileSync('src/index.html', 'utf8')
+  .replace('/*MENU*/', readFileSync('src/menu.css', 'utf8'))
   .replaceAll('url(COVER)', 'var(--art)')
   .replace(':root{', ':root{--art:url(' + cover + ');')
 html = html.replace(

@@ -55,7 +55,7 @@ export function room(Peer, code, host, profile, ui) {
   }
   function lobby() {
     if (done || started) return
-    nBots = Math.max(0, Math.min(nBots, MAX - game.players.length))
+    nBots = Math.max(0, Math.min(profile.count || 0, MAX - game.players.length))
     let msg = { type: 'lobby', map: game.map, mode: game.mode, names: game.players.map((p) => p.name), nBots }
     ui.lobby(msg)
     for (let c of members.keys()) send(c, msg)
@@ -177,10 +177,6 @@ export function room(Peer, code, host, profile, ui) {
     host,
     code,
     state,
-    changeBots: (n) => {
-      nBots = n
-      lobby()
-    },
     start() {
       if (host && !started) {
         bots(game, nBots)

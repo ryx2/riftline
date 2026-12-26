@@ -8,11 +8,11 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 [Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
-[Aiming, recoil and reload with sound in a staged Redoubt test](docs/handling.mp4)
+[Aiming, recoil and reload in a staged Redoubt test with the previous sound mix](docs/handling.mp4)
 
 ## Quick start
 
-1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 28 weapons and eight perks.
+1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 12 classes, 28 weapons and 12 perks.
 2. Select **Practice with bots** for a solo round. On a phone, rotate to landscape.
 3. For multiplayer, choose **Create room**, then **Copy link**. Friends can open the link or enter the six-character code under **Join room**. The host controls the arena, mode and bot count.
 4. Press **Start match**. Late arrivals can replace bots. Keep the host tab open and in front. Closing it ends the session.
@@ -24,13 +24,19 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 | One Shot | 20 eliminations, any hit is lethal | 5 minutes |
 | Blitz | 30 eliminations with half reload times and instant respawns | 90 seconds |
 
-Every third elimination in a life grants an eight-second radar scan. When time runs out, the highest score wins. Fewer deaths break ties. The next round begins after eight seconds.
+Every third elimination in a life grants an eight-second radar scan. Signal reduces this to two. When time runs out, the highest score wins. Fewer deaths break ties. The next round begins after eight seconds.
 
 Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for the long road, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
 
 ## Loadouts
 
-Open **Map & loadout**. Use **Arena & mode** to change the map or match rules. On the Loadout tab, swipe the weapon to change guns, the perk to change perks, or the preset row to switch saved pairs. On a keyboard, use the left and right arrows for weapons, up and down for perks, and 1–3 for presets. Each preset saves locally as you change it. Gun Game overrides your starting weapon.
+![The twelve classes in the armory](docs/classes.jpg)
+
+Choose **Map & loadout → Classes** to start with a weapon and perk. Portraits identify your saved builds. All players use the same in-match operator model. Choose **Perks** for the full list of bonuses.
+
+Under **Match**, select an arena photo, tap the preview for a floor plan and choose a game mode. The same 0–7 bot setting applies to practice and private rooms you host. Friends take priority over bots up to eight total players. Select zero to explore alone or to play with just friends.
+
+On the Loadout tab, swipe the weapon to change guns, the perk to change perks, or the preset row to switch saved pairs. On a keyboard, use the left and right arrows for weapons, up and down for perks, and 1 through 9, 0, minus and equals for the 12 classes. Each preset saves locally as you change it. Gun Game overrides your starting weapon.
 
 ## Controls
 
