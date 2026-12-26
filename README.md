@@ -49,7 +49,7 @@ Try **Match → Switchback** to play beneath the cable cars. Follow fresh boot p
 
 ![Staged desktop view from the fruit stall with the HUD hidden](docs/night-market.jpg)
 
-Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
+Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Look above the stalls for [the city skyline](docs/skyline.jpg), shown here in a staged desktop view. Each arena draws 42 towers with office windows, rooftop beacons and lit rooflines in one batch per view. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
 
 [Watch four seconds of cover hits](docs/cover-hits.mp4) in a scripted mobile render. Shoot into a basket from above to split the fruit or fire at cement bags to kick up powder. These are local effects based on confirmed shot endpoints. Fruit resets at the start of the next round or when you rejoin. Pieces can differ between devices and never change damage or cover.
 
