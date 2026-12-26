@@ -214,7 +214,7 @@ try {
     // Redoubt and Canopy share one sky. Chrome may reuse its decoded image.
     assert.deepEqual([...new Set(probes)], touch ? ['sunset_jhbcentral', 'kloofendal_38d'] : ['kloofendal_38d'])
     assert.equal(forestTextures, 2)
-    assert.deepEqual(fixtures, touch ? [12] : [])
+    assert.deepEqual(fixtures, touch ? [12] : [26])
     assert.deepEqual(skies, [touch ? 12 : 26, 18])
     assert.deepEqual(errors, [])
     console.log(
