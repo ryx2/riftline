@@ -59,6 +59,7 @@ export function sackGeometry(mobile) {
     geo.setAttribute(key, new T.Float32BufferAttribute(data, size))
   geo.setIndex(indices)
   geo.computeVertexNormals()
+  geo.userData.cement = true
   return geo
 }
 

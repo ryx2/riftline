@@ -381,7 +381,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
   function freight(load) {
     const { x, z, w, d, h } = load
     black(x, h / 2, z, w, h, d, 0xffffff)
-    produce(load, wood, metal, detail, goods, fruit, mobile, rnd() < 0.46, put)
+    produce(load, wood, metal, goods, mobile, rnd() < 0.46, put)
   }
   for (const b of blocks) {
     if (b.type === 'wall') continue
