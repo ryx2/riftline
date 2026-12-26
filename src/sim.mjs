@@ -216,23 +216,95 @@ function closest(p) {
     nav.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b))
   )
 }
-function route(p, q) {
-  const start = closest(p),
-    end = closest(q),
-    queue = [start],
-    prev = new Map([[start, null]])
-  for (let i = 0; i < queue.length; i++) {
-    let n = queue[i]
-    if (n === end) break
-    for (let t of n.near)
-      if (!prev.has(t)) {
-        prev.set(t, n)
-        queue.push(t)
+// Treat a teammate's planned route as a cost rather than a closed door.
+// A bot can still queue behind a friend at the only available entrance.
+function traffic(players, p) {
+  const costs = new Map()
+  const mark = (node, cost) => {
+    if (node) costs.set(node, Math.max(costs.get(node) || 0, cost))
+  }
+  for (const mate of players) {
+    if (mate === p || !mate.hp || mate.away || !allies(mate, p)) continue
+    const tile = closest(mate)
+    mark(tile, 8)
+    for (const n of tile.near) mark(n, 1)
+    if (mate.bot) {
+      for (let i = 0; i < Math.min(10, mate.path.length); i++) mark(mate.path[i], 2)
+    } else {
+      // Let a human line up a shot without walking through the sight.
+      for (let step = 1; step <= 3; step++) {
+        const x = Math.round(mate.x + Math.sin(mate.yaw) * step)
+        const z = Math.round(mate.z - Math.cos(mate.yaw) * step)
+        mark(grid.get(x * 100 + z), 6)
       }
+    }
+  }
+  return costs
+}
+function route(p, q, team) {
+  const start = closest(p)
+  let end = closest(q)
+  const costs = team && traffic(team, p)
+  // A small integer bucket queue. Every edge into the same tile has
+  // the same cost, so the first predecessor to discover it is optimal.
+  const buckets = [[start]],
+    prev = new Map([[start, null]])
+  search: for (let i = 0; i < buckets.length; i++) {
+    if (!buckets[i]) continue
+    for (const n of buckets[i]) {
+      if (n === end || (team && dist(n, q) < RADIUS * 0.65)) {
+        end = n
+        break search
+      }
+      for (const t of n.near)
+        if (!prev.has(t)) {
+          prev.set(t, n)
+          const next = i + 1 + (costs?.get(t) || 0)
+          ;(buckets[next] ??= []).push(t)
+        }
+    }
   }
   const path = []
   for (let n = end; n && n !== start; n = prev.get(n)) path.unshift(n)
   return path
+}
+
+// Keep bots apart during firefights and in the last few steps on a point.
+// Only adjust the bot itself. A person always retains full movement control.
+function squadMove(players, p, dt, stepX, stepZ) {
+  let x = 0,
+    z = 0
+  for (const mate of players) {
+    if (mate === p || !mate.hp || mate.away || !allies(mate, p)) continue
+    const dx = p.x - mate.x,
+      dz = p.z - mate.z
+    if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue
+    const d = Math.hypot(dx, dz)
+    const gap = mate.bot ? 1.13 : 1.48
+    if (d < gap) {
+      const weight = (gap - d) * 5
+      x += weight * (d ? dx / d : 1)
+      z += weight * (d ? dz / d : 0)
+    }
+    if (mate.bot) continue
+    const c = Math.cos(mate.yaw),
+      s = Math.sin(mate.yaw)
+    const depth = dx * s - dz * c,
+      side = dx * c + dz * s
+    if (depth > 0 && depth < 3 && Math.abs(side) < 0.86) {
+      const shift = (side < 0 ? -1 : 1) * (0.86 - Math.abs(side)) * 3
+      x += shift * c
+      z += shift * s
+    }
+  }
+  if (!x && !z) return move(p, stepX, stepZ)
+  const rate = dt * Math.min(1, 3 / Math.hypot(x, z))
+  const vx = stepX + x * rate,
+    vz = stepZ + z * rate
+  // Steering can turn the bot or slow it down without adding sprint speed.
+  const limit = 3.9 * speed(p) * dt
+  const fraction = Math.min(1, limit / Math.max(0.00001, Math.hypot(vx, vz)))
+  move(p, vx * fraction, vz * fraction)
 }
 export function blank() {
   return { a: 0, f: 0, ads: false, crouch: false, run: false, fire: false, reload: false }
@@ -363,6 +435,9 @@ function ai(g, p, dt) {
   p.think -= dt
   const zone = g.relay && target(g.relay)
   const advance = zone && dist(p, zone) > RADIUS * 0.72
+  let dx = 0,
+    dz = 0,
+    next
   if (q) {
     if (p.focus !== q.id) {
       p.focus = q.id
@@ -377,22 +452,28 @@ function ai(g, p, dt) {
     i.fire = Math.abs(delta) < 0.11 && p.aimTime > 0.55 && p.aimTime % 2.1 < 1.65
     const side = Math.sin(g.time * 2 + p.gun) * dt * 2,
       step = clamp(d - (guns[p.gun].pellets > 1 ? 3 : 8), -1, 1) * dt * 2.3 * speed(p)
-    if (!advance) move(p, Math.sin(a) * step + Math.cos(a) * side, -Math.cos(a) * step + Math.sin(a) * side)
+    if (!advance) {
+      dx = Math.sin(a) * step + Math.cos(a) * side
+      dz = -Math.cos(a) * step + Math.sin(a) * side
+    }
   } else p.focus = null
   if (advance || (!zone && !q && targets.length)) {
     if (p.think <= 0) {
-      p.path = route(p, zone || targets[0])
+      p.path = route(p, zone || targets[0], zone && g.players)
       p.think = 0.68
     }
-    let next = p.path[0]
+    next = p.path[0]
     if (next) {
       let a = Math.atan2(next.x - p.x, p.z - next.z)
       if (!q) p.yaw = a
       const step = Math.min(dist(p, next), dt * 3.9 * speed(p))
-      move(p, Math.sin(a) * step, -Math.cos(a) * step)
-      if (dist(p, next) < 0.12) p.path.shift()
+      dx = Math.sin(a) * step
+      dz = -Math.cos(a) * step
     }
   }
+  if (zone) squadMove(g.players, p, dt, dx, dz)
+  else if (dx || dz) move(p, dx, dz)
+  if (next && dist(p, next) < 0.12) p.path.shift()
 }
 export function spread(p, gun, ads) {
   const scatter = gun.pellets > 1
