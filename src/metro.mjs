@@ -1,3 +1,4 @@
+import { produce, orchard } from './produce.mjs'
 import * as T from 'three'
 import { wetStreet } from './wet-street.mjs'
 import { fronts, signs, skyline, halos } from './market-art.mjs'
@@ -34,6 +35,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     wood = pack(arena, true, surfaces.wood)
   const metal = pack(arena, true, surfaces.steel)
   const detail = pack(arena, false)
+  const put = orchard(arena, pack, mobile)
   const occluder = new T.MeshBasicMaterial({ color: 0x030608 })
   const black = pack(mirror, false, occluder)
   const bright = new T.MeshBasicMaterial()
@@ -56,6 +58,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
       )
   }
   arena.userData.disposeMarket = () => {
+    arena.userData.disposeFruit()
     paper.dispose()
     bright.dispose()
     occluder.dispose()
@@ -362,7 +365,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
         wood(px, h + 0.04, az - side * 0.24, 0.65, 0.115, 0.6, 0x986435)
         const color = [0xe34f28, 0xef951c, 0x7eaa50, 0xffbb4b][i % 4]
         for (let n = 0; n < (mobile ? 9 : 15); n++)
-          detail(
+          put(
             px + ((n % 5) - 2) * 0.113,
             h + 0.115 + Math.sin(n * 1.77 + i) * 0.027,
             az - side * (0.11 + Math.floor(n / 5) * 0.14),
@@ -370,36 +373,15 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
             0.14,
             0.16,
             color,
-            fruit,
           )
       }
     }
     glow(x, z, d + 2, '#ff8e3b')
   }
-  function freight({ x, z, w, d, h }) {
+  function freight(load) {
+    const { x, z, w, d, h } = load
     black(x, h / 2, z, w, h, d, 0xffffff)
-    const tile = rnd() < 0.46 ? 0 : 1
-    for (let k = 0; k < 4; k++) {
-      const angle = (k * pi) / 2,
-        t = (k % 2 ? w : d) * 0.5 + 0.028
-      goods(tile, x + Math.sin(angle) * t, h / 2, z + Math.cos(angle) * t, k % 2 ? d : w, h, angle, 0.53)
-    }
-    if (tile === 0) {
-      // Slats and iron bands continue across the lid.
-      for (let j = 0; j < 8; j++)
-        wood(x, h - 0.032, z + ((j - 3.5) * d) / 8, w + 0.045, 0.07, d / 8 - 0.007, 0x946341)
-      for (const s of [-1, 1]) metal(x + s * w * 0.427, h + 0.011, z, 0.103, 0.028, d + 0.055, 0x8a8680)
-    } else {
-      for (let row = 0; row <= 3; row++) metal(x, (row * h) / 3, z, w + 0.069, 0.039, d + 0.069, 0x345278)
-      for (const sx of [-1, 1])
-        for (const sz of [-1, 1]) {
-          const u = x + sx * w * 0.25,
-            v = z + sz * d * 0.25
-          detail(u, h + 0.018, v, w * 0.46, 0.03, d * 0.46, 0x111824)
-          for (let j = -3; j <= 3; j++)
-            detail(u, h + 0.035, v + j * d * 0.057, w * 0.45, 0.015, 0.019, 0x35587a)
-        }
-    }
+    produce(load, wood, metal, detail, goods, fruit, mobile, rnd() < 0.46, put)
   }
   for (const b of blocks) {
     if (b.type === 'wall') continue
@@ -446,6 +428,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     )
   }
   for (const batch of [floor, wood, walls, metal, detail, black, light, reflected, lanterns]) batch.end()
+  put.finish()
   goods.finish()
   front.finish()
   sign.finish()

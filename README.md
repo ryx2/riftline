@@ -37,9 +37,11 @@ Start in **Redoubt**, a sandstone fortress with three passable arches and cylind
 
 Try **Match → Switchback** to play beneath the cable cars. Follow fresh boot prints to find players in the snow. **Whiteout** trades the lift for a dense fir grove and blowing snow. Phones keep the last 144 prints and use fewer particles and a coarser snow surface.
 
-![Staged in-engine view down the market lane with the HUD hidden](docs/night-market.jpg)
+![Staged desktop view from the fruit stall with the HUD hidden](docs/night-market.jpg)
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
+
+[Drydock on desktop](docs/port-desktop.jpg) · [Fruit baskets](docs/produce.jpg) · [Cement bags](docs/port-cover.jpg) · [Steel drums](docs/drums.jpg) — staged views. The last three use the mobile renderer. The five city maps and four port maps use individual pieces on pallets. Movement and line-of-sight tests use the original cover footprint. Small gaps between pieces still block rounds.
 
 [Lanterns at Night Market](docs/market-stalls.jpg) · [Under the Drydock bridge](docs/under-cover.jpg) · [Out on the quay](docs/quay.jpg) — staged views using the mobile renderer. Watch the glint on the rifle change as you walk out from under the roof.
 

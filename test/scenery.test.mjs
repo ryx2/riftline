@@ -1,3 +1,4 @@
+import { metro } from '../src/metro.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -68,5 +69,45 @@ test('Alpine maps keep drifts and forest scenery lighter on phones', () => {
     const desktop = cost(i, false, alpine)
     assert.ok(phone < 150000, 'arena ' + i + ' has ' + phone + ' triangles')
     assert.ok(phone < desktop)
+  }
+})
+
+// Metro paints several canvas textures. Skip the painting but preserve
+// geometry, material setup, reflection scene creation and cleanup.
+function cityCost(i, mobile) {
+  const root = new Group()
+  const texture = () =>
+    new Texture({
+      getContext: () => ({
+        createRadialGradient: () => ({ addColorStop() {} }),
+        fillRect() {},
+      }),
+    })
+  metro(root, i, layout(i), landscape(root, 2, mobile), pack, texture, mobile)
+  let triangles = 0,
+    batches = 0,
+    produce = 0
+  root.traverse((mesh) => {
+    if (!mesh.geometry) return
+    const g = mesh.geometry
+    triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (mesh.count ?? 1)
+    for (const a of Object.values(g.attributes)) assert.ok(a.array.every(Number.isFinite))
+    if (mesh.isInstancedMesh) {
+      assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+      if (g.type === 'SphereGeometry') produce += mesh.count
+    }
+    batches++
+  })
+  unload(root)
+  return { triangles, batches, produce }
+}
+test('all five city layouts batch the fruit and simplify the piles on phones', () => {
+  for (let i = 11; i <= 15; i++) {
+    const phone = cityCost(i, true),
+      desktop = cityCost(i, false)
+    assert.ok(phone.produce >= 100 && phone.produce < desktop.produce)
+    assert.ok(phone.triangles < desktop.triangles)
+    assert.ok(phone.triangles < 150000, maps[i].name + ' geometry ' + phone.triangles)
+    assert.ok(phone.batches <= 16)
   }
 })
