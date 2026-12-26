@@ -61,7 +61,10 @@ export function mill({ wood, steel, wall, log, accent, watch, yard }) {
         else draw(x + u, y, z + v, l, t, b, color, undefined, tilt, 0, brace)
       }
       const sill = type === 'link' ? base + 1.19 : base + 0.21
-      if (type === 'link') beam(wood, 0, base + 0.11, 0, len, 0.22, width, bark)
+      if (type === 'link') {
+        beam(wood, 0, base + 0.19, 0, len, 0.105, width, pine)
+        for (const s of sides) beam(wood, 0, base + 0.11, s * (width / 2 - 0.083), len, 0.22, 0.166, bark)
+      }
       const angle = Math.atan2(h - sill, width / 2),
         run = Math.hypot(width / 2, h - sill)
       for (const s of sides) {

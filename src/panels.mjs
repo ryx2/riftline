@@ -35,7 +35,7 @@ export function siding(root, file, cols = 3, rows = 3, metalness = 0.13, decorat
     w,
     h,
     yaw = 0,
-    { tint = 0xffffff, brightness = 1, folds = 0, rise = 0, tilt = 0 } = {},
+    { tint = 0xffffff, brightness = 1, folds = 0, rise = 0, tilt = 0, rowsHigh = 1, rowOffset = 0 } = {},
   ) {
     const color = new T.Color(tint).multiplyScalar(brightness)
     const sn = Math.sin(yaw),
@@ -56,7 +56,7 @@ export function siding(root, file, cols = 3, rows = 3, metalness = 0.13, decorat
         pos.push(x + cs * dx + sn * dz, py, z - sn * dx + cs * dz)
         uv.push(
           ((tile % cols) + pad + (1 - 2 * pad) * u) / cols,
-          1 - (Math.floor(tile / cols) + 1 - pad - v * (1 - 2 * pad)) / rows,
+          1 - (Math.floor(tile / cols) + rowOffset + rowsHigh - pad - v * (rowsHigh - 2 * pad)) / rows,
         )
         const ao = (py < 0.16 ? 0.61 : 1) * (depth > 0 ? 1.04 : 1)
         colors.push(color.r * ao, color.g * ao, color.b * ao)

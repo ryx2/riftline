@@ -1,3 +1,4 @@
+import { inLodge } from './maps.mjs'
 import { ambience } from './ambience.mjs'
 import { assetURL } from './materials.mjs'
 import { guns, dist, sight } from './sim.mjs'
@@ -185,7 +186,7 @@ export function createSound(ctx) {
     play('impact', e.kill ? 0.39 : 0.25, rate * 0.68, 0, delay + 0.013, 680)
   }
   const takes = new WeakMap()
-  function step(region, p, me, speed, slide = false) {
+  function step(region, p, me, speed, slide = false, map) {
     const own = p === me,
       d = own ? 0 : dist(p, me)
     if (!me.hp || d >= 16 || speed < 0.5 || !buffer || !bus.gain.value) return
@@ -200,21 +201,25 @@ export function createSound(ctx) {
     const index = ((takes.get(mover) ?? 0) + 1 + Math.floor(Math.random() * 3)) % 4
     takes.set(mover, index)
     const cutoff = behindCover ? 870 : 10500 / (1 + 0.12 * d)
+    const boards = inLodge(map, p.x, p.z)
+    const surface = boards ? 'stone' : floor[region]
+    const pan = own ? 0 : direction(p, me, d)
+    const level = volume * fade * (behindCover ? 0.43 : 1)
+    // Layer a low, hollow knock beneath the heel on wooden boards.
+    if (boards) play('clunk', level * 0.49, 0.84 + index * 0.04, pan, d / 343 + 0.005, 600)
     if (slide) {
-      const pan = own ? 0 : direction(p, me, d)
-      const level = volume * fade * (behindCover ? 0.43 : 1)
       play('cloth', level * 1.16, 0.84, pan, d / 343, cutoff)
-      play(floor[region] + index, level * 0.92, 0.76, pan, d / 343, cutoff * 0.64)
-      play(floor[region] + ((index + 1) % 4), level * 0.61, 0.54, pan, d / 343 + 0.13, cutoff * 0.55)
+      play(surface + index, level * 0.92, 0.76, pan, d / 343, cutoff * 0.64)
+      play(surface + ((index + 1) % 4), level * 0.61, 0.54, pan, d / 343 + 0.13, cutoff * 0.55)
       return
     }
     play(
-      floor[region] + index,
-      volume * fade * (behindCover ? 0.43 : 1),
-      0.88 + 0.16 * weight + 0.08 * Math.random(),
-      own ? 0 : direction(p, me, d),
+      surface + index,
+      boards ? level * 0.85 : level,
+      (boards ? 0.78 : 0.88) + 0.16 * weight + 0.08 * Math.random(),
+      pan,
       d / 343,
-      cutoff,
+      boards ? Math.min(cutoff, 3900) : cutoff,
     )
   }
   let previous = 0,

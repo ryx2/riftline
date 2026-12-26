@@ -14,7 +14,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 ## Quick start
 
-1. Enter a player name. Open **Map & loadout** to preview the 28 arenas and choose from 12 classes, 28 weapons and 12 perks. In [Match](docs/woodlands-menu.jpg), tap a region to narrow the gallery. **Shuffle** picks another map in that region. **All 27** restores the full gallery.
+1. Enter a player name. Open **Map & loadout** to preview the 28 arenas and choose from 12 classes, 28 weapons and 12 perks. In [Match](docs/woodlands-menu.jpg), tap a region to narrow the gallery. **Shuffle** picks another map in that region. **All 28** restores the full gallery.
 2. Select **Practice with bots** for a solo round. Phone matches open in landscape. If your browser keeps the screen upright, turn the phone sideways with the top edge on the left.
 3. For multiplayer, choose **Create room**. Friends can scan the QR code, open a shared link or type the six-character code under **Join room**. Use **Share** on supported devices or **Copy link** anywhere online. Scanning an invite opens the game so friends can pick a loadout before joining. The host controls the arena, mode and bot count.
 4. Press **Start match**. If everyone is on the current version, the host waits up to 45 seconds after loading for friends to get ready. A [shared ready screen](docs/staging.jpg) counts down the final three seconds. Late arrivals can replace bots. Keep the host tab open and in front. Closing it ends the session.
@@ -41,11 +41,13 @@ Every third elimination in a life grants an eight-second radar scan. Signal redu
 
 [Winning shot](docs/winning-shot.jpg) shows the last elimination in slow motion when someone reaches the individual score limit. Press Space, click or tap Skip to go to the standings. Each device reconstructs the view from recent player positions and the confirmed impact, including a cinematic move into the sights. No video is recorded or sent. Relay, timer finishes and players without enough continuous history go straight to the standings. The screenshot shows a staged duel on an emulated phone.
 
+[Canopy](src/assets/map18.webp) has two playable ground floors. Enter Dispatch or Rescue through either trail door or the side entrance. Stand at the open windows to watch the bridge crossing, then crouch to reload behind the sill. Listen for the switch from grass to boards when someone enters. [Watch a staged duel between the lodges](docs/canopy.mp4) with the phone renderer and in-game audio. The upper floors and bridge remain closed.
+
 [Mayday](src/assets/map27.webp) starts Relay inside a wrecked cargo plane. Sprint through the torn ends, cross between the cargo doors or flank around the two detached engines. The pallets stop low shots. Stand to fire over them. [Watch a scripted run through the hold](docs/mayday.mp4) using the phone renderer with the HUD hidden and sound off.
 
 Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. The timber gallery and four lanterns mark the center crossing. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for lantern-lit shortcuts through two domed courtyards, **Night Market** for short fights between stalls, **Canopy** for close cover among firs and cabins, or **Drydock** for covered crossings.
 
-Cross the covered ridge on **Ridgeline**, cut beneath the [Firewatch tower](src/assets/map17.webp) or the water tank on **Lookout**, and flank the linked lodges on **Canopy**. Watch for pollen under the [Firewatch tower](docs/forest-air.jpg) and windblown dust below the [Redoubt gate](docs/gate-air.jpg). Sunlight catches the particles as they pass through gaps in cover. Both screenshots are staged desktop views with the HUD hidden.
+Cross the covered ridge on **Ridgeline**, cut beneath the [Firewatch tower](src/assets/map17.webp) or the water tank on **Lookout**, and head into the linked lodges on **Canopy**. Watch for pollen under the [Firewatch tower](docs/forest-air.jpg) and windblown dust below the [Redoubt gate](docs/gate-air.jpg). Sunlight catches the particles as they pass through gaps in cover. Both screenshots are staged desktop views with the HUD hidden.
 
 [Under the arches](docs/gulch.jpg) · [Dry Gulch from the street](docs/gulch-street.jpg) — staged desktop views with the HUD hidden. Run through either pair of arches or enter from the sides. The pillars block shots, and high shots can strike the curved stone overhead. If someone has the old layout with closed buildings, refresh both browsers before creating a room.
 

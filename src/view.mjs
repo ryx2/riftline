@@ -100,7 +100,7 @@ export function world(scene, index, mobile) {
   const region = maps[index].region
   const surfaces = landscape(scene, region, mobile, index === REDOUBT)
   if (region === 0) return alpine(scene, index, blocks, surfaces, pack, mobile, undefined, texture)
-  if (region === 3) return woodlands(scene, index, blocks, surfaces, pack, mobile)
+  if (region === 3) return woodlands(scene, index, blocks, surfaces, pack, mobile, undefined, texture)
   if (region === 2) return metro(scene, index, blocks, surfaces, pack, texture, mobile)
   if (index === MAYDAY) return mayday(scene, blocks, surfaces, pack, mobile)
   if (index === REDOUBT) return redoubt(scene, blocks, surfaces, pack, texture, mobile)
@@ -653,7 +653,7 @@ export function createView(canvas, mobile, onStep) {
     const speed = motionSpeed * (1 - drift),
       phase = stride.phase
     const footsteps = onStep && !g.over && !g.warmup && me.hp
-    if (footsteps && me.slide && !sliding) onStep(maps[g.map].region, me, me, 8, true)
+    if (footsteps && me.slide && !sliding) onStep(maps[g.map].region, me, me, 8, true, g.map)
     if (spray && me.hp && !reset && ((stride.plant && !me.slide) || (me.slide && !sliding))) {
       const width = phase < Math.PI ? -0.14 : 0.14
       const reach = me.slide ? 0.71 : 0.31
@@ -668,7 +668,7 @@ export function createView(canvas, mobile, onStep) {
       )
     }
     sliding = !!me.slide
-    if (footsteps && stride.plant && !sliding) onStep(maps[g.map].region, me, me, stride.plant)
+    if (footsteps && stride.plant && !sliding) onStep(maps[g.map].region, me, me, stride.plant, false, g.map)
     const gun = guns[me.gun]
     const fired = me.hp && pending?.gun === me.gun
     const serial = pending?.n
@@ -730,7 +730,7 @@ export function createView(canvas, mobile, onStep) {
       m.position.y = ground(m.position.x, m.position.z)
       let dragging = false
       if (pose.slide && p.hp && !jump) {
-        if (!m.userData.sliding && footsteps) onStep(maps[g.map].region, m.position, me, 8, true)
+        if (!m.userData.sliding && footsteps) onStep(maps[g.map].region, m.position, me, 8, true, g.map)
         m.userData.drag = (m.userData.drag || 0) + Math.hypot(dx, dz)
         if (m.userData.drag > 0.29 && slide > 0.2) {
           if (spray) dragging = true
@@ -760,7 +760,7 @@ export function createView(canvas, mobile, onStep) {
         )
         const plant = actor.update(g, p, dt, dx, dz, jump, low, slide)
         actor.fade.value = Math.max(fade, actor.fadeOut)
-        if (footsteps && plant && !pose.slide) onStep(maps[g.map].region, m.position, me, plant)
+        if (footsteps && plant && !pose.slide) onStep(maps[g.map].region, m.position, me, plant, false, g.map)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
         actor.gear.visible = !mobile || focus > 0.25 || separation < (actor.gear.visible ? 15 : 13)

@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ground } from '../src/elevation.mjs'
-import { EYE, newGame, move, wall, free } from '../src/sim.mjs'
+import { district, layoutVersions } from '../src/maps.mjs'
+import { eye } from '../src/stance.mjs'
+import { EYE, R, newGame, move, wall, free } from '../src/sim.mjs'
 
 test('a standing player can shoot over the conveyor and log parapet', () => {
   newGame(16)
@@ -33,4 +35,44 @@ test('ridge crossing has a clear run with a roof and solid posts', () => {
   assert.ok(!free(8.23, 0))
   move(p, 0, 12)
   assert.equal(p.z, 12)
+})
+
+test('both Canopy lodges connect three approaches and block movement through their windows', () => {
+  newGame(18)
+  assert.equal(layoutVersions[18], 2)
+  assert.equal(district(18, 0, 0), 'Underbridge')
+  for (const s of [-1, 1]) {
+    assert.equal(district(18, 0, 7 * s), s > 0 ? 'Dispatch' : 'Rescue')
+    for (const offset of [-0.51, 0, 0.51]) {
+      const p = { x: 7 * s + offset, z: 4 * s }
+      move(p, 0, -8 * s)
+      assert.equal(p.z, -4 * s)
+      const q = { x: 11 * s, z: -1.5 * s + offset * 0.75 }
+      move(q, -4 * s, 0)
+      assert.equal(q.x, 7 * s)
+      assert.ok(free(q.x, q.z))
+    }
+    const p = { x: 7 * s, z: 0 }
+    move(p, -12 * s, 0)
+    assert.ok(Math.abs(p.x * s - (4.58 + R)) < 0.00001)
+    assert.ok(free(p.x, p.z))
+    assert.equal(wall(7 * s, EYE, 0, 0, 1, 0), 2.81 - EYE)
+    assert.ok(wall(7 * s, EYE, 4 * s, 0, 0, -s) > 8)
+    assert.ok(wall(7 * s, 2.4, 4 * s, 0, 0, -s) < 1.1)
+    assert.ok(wall(7 * s, 0.8, 1.2 * s, s, 0, 0) < 1.65)
+  }
+})
+
+test('opposite Canopy windows have a standing sightline with cover below it', () => {
+  newGame(18)
+  for (const s of [-1, 1]) {
+    for (const z of [-1, 0, 1]) {
+      const p = { x: s * 7, z, duck: 0 }
+      assert.ok(wall(p.x, eye(p), z, -s, 0, 0) > 14)
+      p.duck = 1
+      assert.ok(Math.abs(wall(p.x, eye(p), z, -s, 0, 0) - 2.42) < 0.001)
+      // Even the top of the crouched hitbox stays covered across the bridge.
+      assert.ok(wall(-p.x, EYE, z, s, (eye(p) + 0.35 - EYE) / 14, 0) < 12)
+    }
+  }
 })
