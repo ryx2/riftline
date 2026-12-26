@@ -58,6 +58,31 @@ function opticGeometry() {
 }
 const hood = opticGeometry()
 const lensGeo = new T.ShapeGeometry(new T.Shape(hoodProfile(0.046, 0.215).getPoints()))
+// Edge falloff and a cool coating on the objective glass. The world behind
+// the lens is still drawn just once, including on touch devices.
+const coating = new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `
+    varying vec2 p;
+    void main(){
+      p=uv*2.-1.;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader: `
+    varying vec2 p;
+    void main(){
+      float d=length(p);
+      float edge=smoothstep(.62,1.,d);
+      float glint=smoothstep(.7,.98,d)*max(0.,dot(p,vec2(-.43,.87)));
+      gl_FragColor=vec4(vec3(.035,.107,.148)+glint*vec3(.12,.29,.37),.034+.56*edge*edge);
+      #include <colorspace_fragment>
+    }`,
+})
+// A depth-only aperture masks the barrel and front sight in the weapon
+// pass. The arena has already been drawn and its depth cleared.
+const aperture = new T.MeshBasicMaterial({ colorWrite: false })
+const ridge = new T.BoxGeometry()
 const socket = new T.CylinderGeometry(0.5, 0.5, 1, 6)
 
 export function weapon(root, index, pack, texture, display = false, flash) {
@@ -196,14 +221,14 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   block(0, 0.062, rear - rail / 2, 0.081, 0.055, rail, black)
   for (let j = 0.012; j < rail; j += 0.026) block(0, 0.094, rear - j, 0.087, 0.015, 0.017, gray)
   // Open tube with rolled rims and a real line of sight through the optic.
-  const radius = scope ? 0.065 : pistol ? 0.036 : 0.043
+  const radius = scope ? 0.054 : pistol ? 0.036 : 0.043
   const depth = scope ? 0.245 : pistol ? 0.05 : 0.073
   const back = scope ? -0.126 : -0.192
   const cy = 0.165,
     cz = back - depth / 2
-  block(0, 0.115, cz, radius * 2.4, 0.032, depth + 0.026, black)
-  block(0, 0.125, cz, radius * 2, 0.031, depth, gray)
   if (!scope) {
+    block(0, 0.115, cz, radius * 2.4, 0.032, depth + 0.026, black)
+    block(0, 0.125, cz, radius * 2, 0.031, depth, gray)
     metal(0, 0, back - depth, 1, 1, depth / 0.052, black, hood)
     const pane = new T.Mesh(lensGeo, glass)
     pane.position.set(0, 0, cz)
@@ -221,21 +246,35 @@ export function weapon(root, index, pack, texture, display = false, flash) {
     }
     block(0, 0.12, back + 0.031, 0.006, 0.003, 0.002, 0x90ad52)
   } else {
-    const tube = new T.Mesh(new T.CylinderGeometry(radius, radius, depth, 48, 1, true), ringMaterial)
+    for (const z of [back - 0.054, back - depth + 0.055]) block(0, 0.093, z, 0.102, 0.026, 0.061, black)
+    const objective = 0.079
+    const tube = new T.Mesh(new T.CylinderGeometry(radius, objective, depth, 48, 1, true), ringMaterial)
     tube.rotation.x = pi / 2
     tube.position.set(0, cy, cz)
     optic.add(tube)
     for (const z of [back, back - 0.014, back - depth]) {
-      const rim = new T.Mesh(new T.TorusGeometry(radius, 0.008, 10, 48), ringMaterial)
+      const rim = new T.Mesh(
+        new T.TorusGeometry(z === back - depth ? objective : radius, 0.006, 10, 48),
+        ringMaterial,
+      )
       rim.position.set(0, cy, z)
       optic.add(rim)
     }
-    const lens = new T.Mesh(new T.CircleGeometry(radius, 48), glass)
-    lens.position.set(0, cy, back - 0.012)
+    const lens = new T.Mesh(new T.CircleGeometry(objective, 48), coating)
+    if (!display) {
+      const stop = new T.Mesh(lens.geometry, aperture)
+      stop.scale.setScalar(0.7)
+      stop.position.set(0, cy, back - 0.067)
+      stop.renderOrder = -1
+      optic.add(stop)
+      lens.scale.copy(stop.scale)
+      lens.position.copy(stop.position)
+      lens.position.z += 0.001
+    } else lens.position.set(0, cy, back - depth + 0.001)
     optic.add(lens)
     for (let j = 0; j < 44; j++) {
       let a = (j * pi) / 22
-      block(
+      metal(
         Math.sin(a) * (radius + 0.003),
         cy + Math.cos(a) * (radius + 0.003),
         back - 0.031,
@@ -243,30 +282,33 @@ export function weapon(root, index, pack, texture, display = false, flash) {
         0.007,
         0.027,
         steel,
+        ridge,
         0,
         0,
         -a,
       )
     }
   }
+  const knob = scope ? 0.067 : 0.058
   for (const s of [-1, 1]) {
-    metal(s * (radius + 0.017), cy, cz, 0.041, 0.04, 0.041, black, body, 0, 0, pi / 2)
-    metal(s * (radius + 0.038), cy, cz, 0.032, 0.005, 0.032, chrome, body, 0, 0, pi / 2)
-    block(s * (radius + 0.041), cy, cz, 0.004, 0.005, 0.018, black, 0.45)
+    metal(s * (knob + 0.017), cy, cz, 0.041, 0.04, 0.041, black, body, 0, 0, pi / 2)
+    metal(s * (knob + 0.038), cy, cz, 0.032, 0.005, 0.032, chrome, body, 0, 0, pi / 2)
+    block(s * (knob + 0.041), cy, cz, 0.004, 0.005, 0.018, black, 0.45)
   }
-  if (scope) metal(0, cy + radius + 0.014, cz, 0.041, 0.031, 0.041, black, body)
-  if (scope) metal(0, cy + radius + 0.03, cz, 0.036, 0.004, 0.036, gray, body)
+  if (scope) metal(0, cy + knob + 0.014, cz, 0.041, 0.031, 0.041, black, body)
+  if (scope) metal(0, cy + knob + 0.03, cz, 0.036, 0.004, 0.036, gray, body)
   if (scope) {
     for (const side of [-1, 1]) {
-      metal(side * 0.022, cy, back - 0.006, 0.032, 0.00076, 0.0007, black, bevel, 0, 0, 0, false)
-      metal(0, cy + side * 0.022, back - 0.006, 0.00076, 0.032, 0.0007, black, bevel, 0, 0, 0, false)
+      metal(side * 0.022, cy, back - 0.006, 0.032, 0.00045, 0.0007, black, ridge, 0, 0, 0, false)
+      metal(0, cy + side * 0.022, back - 0.006, 0.00045, 0.032, 0.0007, black, ridge, 0, 0, 0, false)
       for (let i = 1; i <= 3; i++) {
-        metal(side * i * 0.008, cy, back - 0.006, 0.00082, 0.004, 0.00082, black, bevel, 0, 0, 0, false)
-        metal(0, cy + side * i * 0.008, back - 0.006, 0.004, 0.00082, 0.00082, black, bevel, 0, 0, 0, false)
+        metal(side * i * 0.008, cy, back - 0.006, 0.00056, 0.003, 0.00065, black, ridge, 0, 0, 0, false)
+        metal(0, cy + side * i * 0.008, back - 0.006, 0.003, 0.00056, 0.00065, black, ridge, 0, 0, 0, false)
       }
     }
   }
-  metal(0, cy, back - 0.006, 0.003, 0.003, 0.003, 0xff3215, oval, 0, 0, 0, false)
+  const dot = scope ? 0.00165 : 0.003
+  metal(0, cy, back - 0.006, dot, dot, dot, 0xff3215, oval, 0, 0, 0, false)
   block(0, 0.102, -0.136, 0.079, 0.015, 0.044, black)
   block(0, 0.111, -0.138, 0.028, 0.003, 0.005, c)
   if (!pistol && !scope) {
@@ -306,9 +348,9 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   }
   // Support arm and articulated glove around the fore-end.
   const grip = pistol ? -0.275 : Math.max(-len * 0.69, -0.55)
-  const support = fieldKit(g, grip, pack, texture, machined, body, oval, bevel)
+  const rig = fieldKit(g, grip, pack, texture, machined, body, index)
   metal.end()
   flash.position.set(0, 0.005, -len - 0.295)
   g.add(flash)
-  return { ...model, grip, support }
+  return { ...model, grip, ...rig }
 }

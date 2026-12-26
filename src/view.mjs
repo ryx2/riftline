@@ -1,6 +1,6 @@
 import { apron, harbor } from './harbor.mjs'
 import { metro } from './metro.mjs'
-import { casings, poseWeapon, progress, shoulder } from './handling.mjs'
+import { casings, poseWeapon, progress, shoulder, viewmodelFov } from './handling.mjs'
 import { lighting, sunlight } from './light.mjs'
 import { loadOperators, poseOperator } from './operator.mjs'
 import { observatory } from './observatory.mjs'
@@ -960,6 +960,11 @@ export function createView(canvas, mobile) {
     previousYaw = me.yaw
     phase += speed * dt * (i.run ? 15 : 10)
     const baseFov = innerWidth < innerHeight ? 88 : 73
+    const eyeFov = viewmodelFov(guns[me.gun], focus, camera.aspect)
+    if (cam2.fov !== eyeFov) {
+      cam2.fov = eyeFov
+      cam2.updateProjectionMatrix()
+    }
     camera.fov = baseFov + (guns[me.gun].zoom - 73) * focus + 4 * sprint * (1 - zoom)
     camera.updateProjectionMatrix()
     camera.position.set(me.x, me.hp ? EYE + Math.sin(phase * 2) * speed * 0.02 : 0.54, me.z)

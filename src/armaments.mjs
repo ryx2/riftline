@@ -39,7 +39,6 @@ export async function mount({ g, index, magazine, action, flash }, fallback, dis
     if (parts.some((p) => p.name === 'slide')) action.clear()
     const muzzle = new T.Box3()
     for (const part of parts) {
-      if (part.name === 'stock' && !display) continue
       const mesh = part.clone()
       muzzle.expandByObject(mesh, true)
       const target = part.name === 'feed' ? magazine : part.name === 'slide' ? action : g
