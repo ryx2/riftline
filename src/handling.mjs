@@ -17,7 +17,6 @@ export function poseWeapon(model, t, kick, ammo, motion) {
     box = gun.type === 'LMG'
   const present = ease(0, 0.22, t) - ease(0.78, 1, t)
   const grab = ease(0.03, 0.21, t) - ease(0.73, 0.93, t)
-  const clear = ease(0.21, 0.41, t) - ease(0.48, 0.69, t)
   const release = pulse(0.17, 0.23, 0.31, t)
   const seat = pulse(0.63, 0.695, 0.76, t)
   const rack = pulse(0.75, 0.815, 0.865, t)
@@ -30,16 +29,22 @@ export function poseWeapon(model, t, kick, ammo, motion) {
   g.rotation.y += 0.51 * present - 0.115 * bend
   g.rotation.z -= (pistol ? 1 : 0.79) * present + 0.12 * bend - 0.055 * release + 0.04 * seat
 
-  const pull = tube ? 0 : 0.76 * clear
-  const swing = tube ? 0 : 0.36 * pulse(0.26, 0.46, 0.625, t)
-  magazine.position.set(-swing, -pull, (pistol ? 0.26 : -0.14) * pull + 0.17 * swing)
+  // Draw straight down before breaking the wrist. The empty magazine
+  // leaves below frame. Bring the replacement up at a different angle
+  // and square it up before the seating click.
+  const draw = ease(0.208, 0.316, t) - ease(0.577, 0.688, t)
+  const swap = ease(0.315, 0.414, t) - ease(0.463, 0.562, t)
+  const out = pulse(0.26, 0.35, 0.448, t)
+  const incoming = pulse(0.448, 0.537, 0.606, t)
+  const pull = (pistol ? 0.31 : 0.185) * draw + 0.53 * swap
+  const swing = 0.17 * out + 0.33 * swap + 0.23 * incoming
   const thumb = tube || pistol ? 0 : pulse(0.72, 0.799, 0.905, t)
   const wrap = grab * (1 - thumb)
   const sidearm = pistol ? 1 - grab : 0
   const wide = index === 12 || index === 15 || index === 25 || index === 19
   const tx = wide ? -0.011 : 0.033
-  const ty = pistol ? -0.323 : box ? -0.251 : -0.197
-  const tz = pistol ? -0.095 : -0.271
+  const ty = pistol ? -0.266 : box ? -0.251 : -0.197
+  const tz = pistol ? -0.106 : -0.29
   // Rotate the support palm around the current contact point. The fingers
   // follow the fore-end horizontally, then curl around the vertical magazine.
   support.rotation.set(
@@ -49,10 +54,9 @@ export function poseWeapon(model, t, kick, ammo, motion) {
     'YXZ',
   )
   support.position.set(0, 0, -grip).applyQuaternion(support.quaternion)
-  support.position.x += tx * grab - 0.145 * reach + magazine.position.x - thumb * 0.103 - sidearm * 0.029
-  support.position.y += ty * grab - 0.103 * reach + magazine.position.y + thumb * 0.203 - sidearm * 0.124
-  support.position.z +=
-    grip + (tz - grip) * grab + magazine.position.z + thumb * (0.118 + 0.074 * rack) + sidearm * 0.124
+  support.position.x += tx * grab - 0.145 * reach - thumb * 0.103 - sidearm * 0.029
+  support.position.y += ty * grab - 0.103 * reach + thumb * 0.203 - sidearm * 0.124
+  support.position.z += grip + (tz - grip) * grab + thumb * (0.118 + 0.074 * rack) + sidearm * 0.124
   if (tube) {
     // Move the shell into the loading port, then withdraw the hand.
     const count = Math.max(1, gun.clip - ammo)
@@ -63,6 +67,23 @@ export function poseWeapon(model, t, kick, ammo, motion) {
     magazine.position.set(-0.069 * (1 - insert), -0.173 + 0.099 * insert, -0.18 - 0.117 * insert)
     support.position.y += grab * insert * 0.078
     support.position.z += grab * (0.088 - insert * 0.081)
+  } else {
+    magazine.userData.showRound?.(ammo > 0 || t >= 0.44)
+    magazine.rotation.set(
+      0.19 * out - 0.14 * incoming,
+      -0.29 * out + 0.32 * incoming,
+      0.41 * out - 0.38 * incoming,
+    )
+    // A shared rotation around the contact patch keeps the glove locked
+    // to the magazine while both move in weapon space.
+    magazine.position.set(-tx, -ty, -tz).applyQuaternion(magazine.quaternion)
+    magazine.position.x += tx - swing
+    magazine.position.y += ty - pull
+    magazine.position.z += tz + (pistol ? 0 : -0.14) * pull + 0.17 * swing
+    // Slide up the short pistol magazine as it clears the grip.
+    if (pistol) support.position.y += 0.064 * (ease(0.252, 0.315, t) - ease(0.565, 0.62, t))
+    support.position.applyQuaternion(magazine.quaternion).add(magazine.position)
+    support.quaternion.premultiply(magazine.quaternion)
   }
   model.articulate(reach, kick, motion?.brace ?? 0)
   action.position.z = (pistol ? 0.069 : 0.088) * Math.max(rack, motion?.action ?? kick)

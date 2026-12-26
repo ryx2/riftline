@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { assetURL } from './materials.mjs'
+import { guns } from './catalog.mjs'
 import { receiver } from './receiver.mjs'
 
 // Each file has a receiver, optional stock, detachable feed and moving action.
@@ -16,6 +17,7 @@ function read(index) {
         const parts = []
         scene.traverse((piece) => {
           if (!piece.isMesh) return
+          if (piece.name === 'feed' && guns[index].type === 'Pistol') alignCartridge(piece.geometry)
           piece.material = receiver(piece, index)
           parts.push(piece)
         })
@@ -25,7 +27,43 @@ function read(index) {
   }
   return cache.get(index)
 }
-export async function mount({ g, index, magazine, action, flash }, fallback, display, tube) {
+// The four original pistol feeds were exported with the cartridge
+// standing upright. Rotate only that last island, once at decode time.
+const pistolRound = 972
+export function alignCartridge(geometry) {
+  const {
+    index,
+    attributes: { position, normal },
+  } = geometry
+  const vertices = new Set(index.array.subarray(index.count - pistolRound))
+  const bounds = new T.Box3()
+  const p = new T.Vector3()
+  for (const n of vertices) bounds.expandByPoint(p.fromBufferAttribute(position, n))
+  const pivot = bounds.getCenter(new T.Vector3())
+  for (const n of vertices) {
+    p.fromBufferAttribute(position, n).sub(pivot)
+    position.setXYZ(n, p.x + pivot.x, p.z + pivot.y, pivot.z - p.y)
+    normal.setXYZ(n, normal.getX(n), normal.getZ(n), -normal.getY(n))
+  }
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+}
+
+// The cartridge is the final set of triangles in the feed mesh. Give
+// the first-person model its own draw range while retaining the same GPU
+// buffers as the loadout preview. Enclosed drums have no exposed round.
+export function fitMagazine(magazine, mesh, index, pistol) {
+  if ([12, 15, 25].includes(index)) return
+  const source = mesh.geometry,
+    view = new T.BufferGeometry()
+  for (const [name, attribute] of Object.entries(source.attributes)) view.setAttribute(name, attribute)
+  view.setIndex(source.index)
+  const full = source.index.count
+  const empty = full - (pistol ? pistolRound : 720)
+  mesh.geometry = view
+  magazine.userData.showRound = (loaded) => view.setDrawRange(0, loaded ? full : empty)
+}
+export async function mount({ g, index, magazine, action, flash, pistol }, fallback, display, tube) {
   if (typeof Image === 'undefined') return
   try {
     const parts = await read(index)
@@ -36,6 +74,7 @@ export async function mount({ g, index, magazine, action, flash }, fallback, dis
     const muzzle = new T.Box3()
     for (const part of parts) {
       const mesh = part.clone()
+      if (!display && part.name === 'feed') fitMagazine(magazine, mesh, index, pistol)
       muzzle.expandByObject(mesh, true)
       const target = part.name === 'feed' ? magazine : part.name === 'slide' ? action : g
       target.add(mesh)
