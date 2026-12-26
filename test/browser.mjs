@@ -46,6 +46,16 @@ try {
     page.on('pageerror', (err) => errors.push(err.message))
     await page.addInitScript(() => {
       // Observe each request without letting Chrome lock the cursor.
+      // Observe the real mix after the compressor. Chrome itself is muted.
+      const connect = DynamicsCompressorNode.prototype.connect
+      DynamicsCompressorNode.prototype.connect = function (target) {
+        if (target === this.context.destination) {
+          window.mix = this.context.createAnalyser()
+          window.mix.fftSize = 32768
+          connect.call(this, window.mix)
+        }
+        return connect.apply(this, arguments)
+      }
       window.footfalls = []
       window.rainStarts = window.rainStops = 0
       const stop = AudioBufferSourceNode.prototype.stop
@@ -159,6 +169,13 @@ try {
       await pending
       await route.fallback()
     })
+    // A captive portal may serve a non-audio response on the first load.
+    if (touch)
+      await page.route(
+        '**/assets/field.wav',
+        (route) => route.fulfill({ contentType: 'text/plain', body: 'not audio' }),
+        { times: 1 },
+      )
     await press('#solo')
     await page.waitForSelector('#loading')
     assert.equal(await page.textContent('#briefTitle'), touch ? 'Night Market' : 'Redoubt')
@@ -196,7 +213,19 @@ try {
     await duck()
     await page.waitForSelector('#stance', { state: 'hidden' })
     assert.deepEqual(await attempts(), [])
+    await page.evaluate(async () => {
+      await window.mix.context.suspend()
+      window.peak = 0
+      const samples = new Float32Array(window.mix.fftSize)
+      const timer = setInterval(() => {
+        window.mix.getFloatTimeDomainData(samples)
+        for (const v of samples) window.peak = Math.max(window.peak, Math.abs(v))
+        if (window.peak > 0.01) clearInterval(timer)
+      }, 40)
+    })
     await press(touch ? '#shoot' : '#world')
+    await page.waitForFunction(() => window.mix.context.state === 'running' && window.peak > 0.01)
+    assert.equal(await page.isVisible('#audioRetry'), false)
     await page.waitForFunction(
       (before) => Number(document.querySelector('#ammo b').textContent) < before,
       rounds,
@@ -258,9 +287,11 @@ try {
         [844, 390],
       )
       await press('#resume')
+      await page.waitForFunction(() => window.rainStarts === 2)
       await press('#aim')
       await page.waitForSelector('#cross', { state: 'hidden' })
       await press('#pause')
+      await page.waitForFunction(() => window.rainStops === 2)
     }
     await page.setViewportSize(touch ? { width: 780, height: 360 } : { width: 1120, height: 640 })
     await press('#resume')
@@ -269,8 +300,8 @@ try {
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
     )
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
-    if (touch) await page.waitForFunction(() => window.rainStarts === 2)
-    assert.equal(banks, 1)
+    if (touch) await page.waitForFunction(() => window.rainStarts === 3)
+    assert.equal(banks, touch ? 2 : 1)
     assert.equal(models, 1)
     assert.equal(districtTextures, touch ? 2 : 0)
     // Reuse the active renderer so disposal and the cached phone shadow
@@ -305,7 +336,7 @@ try {
     assert.deepEqual(skies, [touch ? 12 : 26, 18])
     assert.deepEqual(
       await page.evaluate(() => [window.rainStarts, window.rainStops]),
-      touch ? [2, 2] : [0, 0],
+      touch ? [3, 3] : [0, 0],
     )
     assert.deepEqual(errors, [])
     console.log(

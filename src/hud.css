@@ -621,3 +621,14 @@
 .sideways #options #guide span {
   justify-content: center;
 }
+
+#hud #audioRetry {
+  position: absolute;
+  right: calc(var(--edge) + 46px);
+  top: 4%;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--gold);
+  background: #041323da;
+}

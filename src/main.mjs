@@ -206,29 +206,67 @@ function toast(s) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => ($('toast').hidden = true), 4200)
 }
-function soundSetup() {
+let audioFailed = false,
+  failureAt = 0
+function audioFailure() {
+  audioFailed = true
+  failureAt = performance.now()
+  audioUI()
+}
+function soundSetup(check = false) {
   if (muted) return
   try {
-    if (!context) {
-      context = new (window.AudioContext || window.webkitAudioContext)()
-      sound = createSound(context)
+    const fresh = !sound || !context || context.state === 'closed'
+    if (fresh) {
+      const next = new (window.AudioContext || window.webkitAudioContext)()
+      sound = createSound(next)
+      context = next
     }
-    if (context.state === 'suspended') context.resume()
-  } catch {}
+    const current = context
+    const bank = fresh ? sound.ready : sound.load()
+    const resumed = current.state === 'running' ? true : current.resume()
+    Promise.all([bank, resumed])
+      .then(([ok]) => {
+        if (context !== current || muted) return
+        if (!ok || current.state !== 'running') return audioFailure()
+        audioFailed = false
+        audioUI()
+        if (check || fresh) sound.play('click', 0.16)
+      })
+      .catch(() => {
+        if (context === current) audioFailure()
+      })
+  } catch {
+    audioFailure()
+  }
 }
+// Some browsers suspend or interrupt the audio graph on a tab switch,
+// a phone call, or screen lock. The next real gesture may be needed to resume.
+function wakeAudio() {
+  if (muted || !game || document.hidden) return
+  if (audioFailed && performance.now() - failureAt < 3000) return
+  if (audioFailed || context?.state !== 'running') soundSetup()
+}
+for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'pageshow'])
+  window.addEventListener(event, wakeAudio, { capture: true, passive: true })
+document.addEventListener('visibilitychange', wakeAudio)
 function audioUI() {
-  $('waves').setAttribute('d', muted ? 'M17 9l5 6m-5 0 5-6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
-  $('mute').textContent = muted ? 'Sound off' : 'Sound on'
+  const quiet = muted || audioFailed
+  $('waves').setAttribute('d', quiet ? 'M17 9l5 6m-5 0 5-6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
+  $('mute').textContent = muted ? 'Sound off' : audioFailed ? 'Sound unavailable · Mute' : 'Sound on'
+  $('sound').setAttribute('aria-label', muted ? 'Enable sound' : audioFailed ? 'Retry sound' : 'Mute sound')
+  $('audioRetry').hidden = muted || !audioFailed
 }
 muted = read('mute', '0') === '1'
 audioUI()
-$('sound').onclick = $('mute').onclick = () => {
+$('audioRetry').onclick = () => soundSetup(true)
+$('sound').onclick = $('mute').onclick = (e) => {
+  if (e.currentTarget === $('sound') && audioFailed && !muted) return soundSetup(true)
   muted = !muted
   save('mute', +muted)
   audioUI()
-  soundSetup()
   sound?.mute(muted)
-  sound?.play('click', 0.16)
+  if (!muted) soundSetup(true)
 }
 function ensure() {
   soundSetup()
