@@ -200,7 +200,7 @@ test('browser build has embedded cover, script and no unresolved template slots'
   new Function(html.split('<script>')[1].split('</script>')[0])
 })
 
-import { maps, layout, REDOUBT } from '../src/maps.mjs'
+import { maps, layout, layoutVersions, REDOUBT } from '../src/maps.mjs'
 import { modes, perks, classes } from '../src/catalog.mjs'
 test('each arena has distinct cover, connected spawns and safe bot navigation', () => {
   assert.equal(maps.length, 28)
@@ -374,7 +374,8 @@ test('Relay host can pair friends before start and bots populate the other side'
 test('slow peers skip obsolete states and catch up on shots independently of older clients', async (t) => {
   const code = randomCode()
   const common = { fail: assert.fail, lobby() {}, state: assert.fail }
-  const host = room(Peer, code, true, { name: 'Host', gun: 0 }, common)
+  // Drydock still accepts older clients without a layout handshake.
+  const host = room(Peer, code, true, { name: 'Host', gun: 0, map: 21 }, common)
   t.after(() => host.stop())
   await wait()
   const join = async (format) => {
@@ -532,10 +533,12 @@ async function recoveryFixture(t, syncStart = false) {
       replies = []
     const c = p.connect('riftline-v2-' + code)
     c.on('data', (m) => replies.push(m))
-    c.on('open', () => c.send({ type: 'join', name: 'Guest', format: 'frames-1', resume }))
+    c.on('open', () =>
+      c.send({ type: 'join', name: 'Guest', format: 'frames-1', layouts: layoutVersions, resume }),
+    )
     await wait()
     p.destroy()
-    return replies
+    return replies.filter((m) => m.type !== 'layout')
   }
   return { host, guest, pipe, log, request, player: host.game.players[1] }
 }
@@ -654,6 +657,7 @@ test('Dry Gulch galleries connect both axes and use curved stone hit surfaces', 
 })
 
 for (const [map, staleLayouts] of [
+  [0, undefined],
   [6, undefined],
   [13, { 13: 1 }],
 ]) {

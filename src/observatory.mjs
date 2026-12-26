@@ -1,3 +1,4 @@
+import { researchRooms } from './research-rooms.mjs'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { labGlass } from './lab-glass.mjs'
 import { finishTile } from './finishes.mjs'
@@ -132,14 +133,14 @@ export function observatory(scene, pack, texture, batches, place, blocks) {
   }
   let seed = 1302
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  function lab({ x, z, w, d, h }, extension = false) {
+  function lab({ x, z, w, d, h, base }, extension = false) {
     const taller = h > 4
     const steelBlue = x < 0 ? 0x7592a1 : 0x708995
     const radius = Math.min(d, w) * 0.21
     const rise = h - 2.83
     // Assemble a single colored shell per building size. Opposite wings
     // share one geometry and one draw. The windows use their own material.
-    const key = [w, d, h].join()
+    const key = [w, d, h, base].join()
     if (!cladding.has(key)) {
       const parts = []
       function layer(y, hh, offset, tint, scale = 1) {
@@ -153,9 +154,11 @@ export function observatory(scene, pack, texture, batches, place, blocks) {
         g.setAttribute('color', color)
         parts.push(g)
       }
-      layer(0.3, 0.6, 0.14, trim)
-      layer(0.61, 0.054, 0.22, zinc)
-      layer(0.66, 0.06, 0.19, enamel, 0.99)
+      if (!base) {
+        layer(0.3, 0.6, 0.14, trim)
+        layer(0.61, 0.054, 0.22, zinc)
+        layer(0.66, 0.06, 0.19, enamel, 0.99)
+      }
       layer(2.725, 0.055, 0.544, orange, 1.016)
       layer(h + 0.18, 0.079, 1.55, zinc, 1.02)
       layer(h + 0.32, 0.056, 1.51, trim)
@@ -169,7 +172,7 @@ export function observatory(scene, pack, texture, batches, place, blocks) {
       cladding.set(key, facade)
     }
     trimBatch(x, 0, z, 1, 1, 1, 0xffffff, cladding.get(key))
-    glass(x, 1.45, z, 1, 2.34, 1, steelBlue, profile(w, d, radius, 1))
+    if (!base) glass(x, 1.45, z, 1, 2.34, 1, steelBlue, profile(w, d, radius, 1))
     glass(x, 2.84 + rise * 0.5, z, 1, rise, 1, steelBlue, profile(w + 0.61, d + 0.61, radius, 1.07))
     for (const side of [-1, 1]) {
       for (const axis of [0, 1]) {
@@ -185,7 +188,7 @@ export function observatory(scene, pack, texture, batches, place, blocks) {
         const count = Math.ceil((2 * half) / 1.8)
         for (let k = 0; k <= count; k++) {
           const j = half * ((2 * k) / count - 1)
-          strip(j, 1.42, 0.017, 0.068, 2.26, 0.055, trim)
+          if (!base) strip(j, 1.42, 0.017, 0.068, 2.26, 0.055, trim)
           const extend = (depth + 0.305) * 0.07
           // Follow the flared upper glazing instead of hanging a vertical
           // bar in space outside the lower edge.
@@ -205,10 +208,11 @@ export function observatory(scene, pack, texture, batches, place, blocks) {
         }
         strip(0, 2.57, 0.23, length - radius * 1.8, 0.04, 0.05, 0xffefc7, 0, false)
         strip(0, h - 0.03, 0.55, length - radius * 1.75, 0.045, 0.05, 0xe3ffff, 0, false)
-        for (let s of [-1, 1]) {
-          strip(s * half, 1.44, 0.1, 0.28, 2.98, 0.29, enamel, s * 0.24)
-          strip(s * (half - 0.17), 1.44, 0.148, 0.058, 2.97, 0.285, trim, s * 0.24)
-        }
+        if (!base)
+          for (let s of [-1, 1]) {
+            strip(s * half, 1.44, 0.1, 0.28, 2.98, 0.29, enamel, s * 0.24)
+            strip(s * (half - 0.17), 1.44, 0.148, 0.058, 2.97, 0.285, trim, s * 0.24)
+          }
         if (extension) continue
         // A folded sill catches snow above each bank of glazing.
         const cluster = (random() - 0.5) * half * 1.36
@@ -230,9 +234,9 @@ export function observatory(scene, pack, texture, batches, place, blocks) {
             0.05 * random(),
           )
         }
-        strip(0, 2.5, 0.08, 2 * half, 0.092, 0.15, trim)
+        if (!base) strip(0, 2.5, 0.08, 2 * half, 0.092, 0.15, trim)
 
-        if (axis || taller) {
+        if (!base && (axis || taller)) {
           scene.userData.lamps?.push([X(0, 0.49), 2.29, Z(0, 0.49), 0xffcb85, 1.92, 4.15])
           strip(0, 1.34, 0.07, 1.64, 2.43, 0.09, trim)
           for (let s of [-1, 1]) {
@@ -282,6 +286,7 @@ export function observatory(scene, pack, texture, batches, place, blocks) {
     }
   }
   for (const o of blocks.filter((o) => o.type === 'station')) lab(o)
+  researchRooms(scene, blocks, b, glass, profile, texture)
   for (const s of [-1, 1]) {
     // Bridges link the occupied wings above the traversable path.
     if (s === -1) {

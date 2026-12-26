@@ -123,6 +123,16 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
     for (const cue of cues.slice(-2)) assert.ok(cue >= base && cue < base + 1.28)
   }
   cues.length = 0
+  newGame(0)
+  for (const sign of [-1, 1]) {
+    const visitor = { x: 13 * sign, z: 9 * sign, hp: 100 }
+    sound.step(0, visitor, visitor, 5, false, 0)
+    assert.ok(cues.at(-1) >= 18.65 && cues.at(-1) < 19.93)
+    visitor.z += 4 * sign
+    sound.step(0, visitor, visitor, 5, false, 0)
+    assert.ok(cues.at(-1) >= 19.93)
+  }
+  cues.length = 0
   newGame(18)
   for (const s of [-1, 1]) {
     const visitor = { x: 7 * s, z: 0, hp: 100 }

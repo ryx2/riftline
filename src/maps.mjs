@@ -1,3 +1,4 @@
+import { labs, wings, inLab, ceiling } from './summit-plan.mjs'
 import { airstrip } from './airstrip.mjs'
 import { buses, coach } from './bus-plan.mjs'
 import { desertPlan } from './desert-plan.mjs'
@@ -72,6 +73,7 @@ export const maps = [
 // Bump a map's revision when passages or cover move. Unchanged maps
 // still accept guests from before the layout handshake.
 export const layoutVersions = {
+  0: 1,
   1: 1,
   2: 1,
   3: 1,
@@ -157,9 +159,10 @@ export function layout(index) {
       box(-s * 8.95, s * 11.7, 0.54, 0.5, 3.5, 'trunk')
     }
   } else if (index === 0) {
-    for (let s of [-1, 1]) {
+    for (const { x, z, w, d, h, front: s } of wings) {
       const B = (x, z, ...a) => box(x * s, z * s, ...a)
-      B(-13, -9, 7, 6, 5.1, 'station')
+      box(x, z, w, d, h, 'station')
+      blocks.at(-1).base = ceiling
       B(-18, 1, 3, 6, 2.6, 'red')
       B(-11, 4, 5.8, 2.8, 2.6, 'blue')
       B(-13.1, 6.4, 1.5, 1.5, 1.45)
@@ -172,6 +175,7 @@ export function layout(index) {
       B(-7.5, 0, 2, 2, 1.2)
     }
     box(0, 0, 4.6, 3.5, 3.2, 'relay')
+    labs(box, blocks)
   } else if (index < 6) {
     alpinePlan(index, box, blocks)
   } else if (index === 6) {
@@ -285,7 +289,7 @@ export function layout(index) {
 
 const districts = {
   [REDOUBT]: ['North battery', 'Citadel', 'South court'],
-  0: ['Array lab', 'Uplink', 'Operations'],
+  0: ['North apron', 'Uplink', 'South apron'],
   1: ['Lift yard', 'Ice crossing', 'Patrol post'],
   2: ['North lodge', 'Pass road', 'Lower station'],
   3: ['Upper switch', 'Cable run', 'Lower switch'],
@@ -312,6 +316,8 @@ export const inLodge = (index, x, z) =>
   index === 18 && Math.abs(z) <= 3 && Math.abs(x) >= 4.3 && Math.abs(x) <= 9.7
 
 export function district(index, z, x = 0) {
+  if (inLab(index, x, z)) return x < 0 ? 'Array lab' : 'Operations'
+  if (index === 0 && x >= -2.28 && x <= 9.5 && Math.abs(z - 9.5) < 1.355) return 'Skybridge'
   if (index === MAYDAY) {
     if (Math.abs(z) < 3) return x < -8 ? 'Flight deck' : x > 11 ? 'Tail break' : 'Cargo hold'
     if (Math.abs(x) < 7) return z < 0 ? 'North turbine' : 'South turbine'

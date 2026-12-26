@@ -232,7 +232,7 @@ export function alpine(root, index, blocks, surfaces, pack, mobile, place = prop
   const detail = patrol(root, index, { steel, wall, paint, panel, cap, tube, round, accent, marks })
   for (const [n, o] of blocks.slice(4).entries()) {
     const { x, z, w, h, d, type } = o
-    if (detail(o)) continue
+    if (o.lab || detail(o)) continue
     if (type === 'station' || type === 'relay') {
       if (index !== 0) (type === 'station' ? refuge : beacon)(o, n)
     } else if (type === 'tower') tree(x, z, w / 2, h, true)

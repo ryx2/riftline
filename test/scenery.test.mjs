@@ -312,7 +312,13 @@ test('Summit shares curved cladding, batches antenna ribs and releases its lab a
   assert.equal(shells, 4)
   assert.equal(ribs, 1)
   assert.ok(batches <= 48)
-  assert.equal(root.userData.lamps.length, 22)
+  assert.equal(root.userData.lamps.length, 38)
+  for (const s of [-1, 1]) {
+    const inside = root.userData.lamps.filter(
+      ([x, y, z]) => Math.abs(x - s * 13) < 3.5 && Math.abs(z - s * 9) < 3 && y < 2.52,
+    )
+    assert.equal(inside.length, 8)
+  }
   unload(root)
   assert.equal(released, 1)
 })

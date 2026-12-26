@@ -63,7 +63,7 @@ Race through the elevated gates on **Switchback**, peek through the tunnel bays 
 
 ![Staged desktop view from the fruit stall with the HUD hidden](docs/night-market.jpg)
 
-In [Summit Station](docs/summit.jpg), follow the lit bridge to the two research wings. The curved glass shows simulated lab interiors that shift as you move past. The buildings remain solid cover. The screenshot shows a staged match.
+On [Summit Station](docs/summit.jpg), cut through the blue Array lab or amber Operations wing. Each ground floor has two side entrances and a rear door. Crouch under the courtyard window to break sightlines, then stand to fire. In Relay, the lab displays show the active point and a countdown ring. The curved upper floors are scenery. [Watch a staged firefight](docs/summit-labs.mp4) captured with the mobile renderer and HUD hidden.
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Look above the stalls for [the city skyline](docs/skyline.jpg), shown here in a staged desktop view. Each arena draws 42 towers with office windows, rooftop beacons and lit rooflines in one batch per view. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects simplified scenery, lights and nearby players.
 
