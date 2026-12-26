@@ -157,3 +157,26 @@ test('cement punches out a small mark and three expanding dust clouds without sp
   assert.deepEqual(active, [0, 1, 1, 1, 2, 2, 2, 2, 2])
   assert.ok(state.getW(40) < state.getW(41) && state.getW(41) < state.getW(42))
 })
+
+test('fabric throws fibers once per target per volley, only a broken plate sparks', () => {
+  const scene = new T.Scene()
+  const fx = impacts(scene, true)
+  const batch = scene.children[0]
+  const { state } = batch.geometry.attributes
+  const victim = { x: 1, z: 0 }
+  const e = { ...hit, volley: 2, extra: true, hit: 'b' }
+  const kinds = () => Array.from({ length: state.count }, (_, i) => state.getZ(i)).filter(Boolean)
+  assert.equal(fx.fabric(p, e, victim), true)
+  assert.equal(fx.fabric(p, { ...e, n: 4 }, victim), false)
+  assert.deepEqual(kinds(), [1, 2, 2, 2, 2, 2, 2])
+  assert.equal(fx.fabric(p, { ...e, hit: 'c', armor: true }, victim), true)
+  assert.equal(kinds().filter((k) => k === 3).length, 3)
+  assert.ok(batch.instanceMatrix.array.every(Number.isFinite))
+  const first = new T.Matrix4()
+  batch.getMatrixAt(40, first)
+  assert.ok(Math.abs(first.elements[12] - victim.x) < 0.15)
+  fx.advance(0.34)
+  assert.equal(batch.visible, false)
+  fx.clear()
+  assert.equal(fx.fabric(p, e, victim), true)
+})

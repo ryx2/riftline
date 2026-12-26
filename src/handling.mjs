@@ -140,7 +140,35 @@ export function casings(root) {
     profile.map(([x, y]) => new T.Vector2(x, y)),
     12,
   )
-  const brass = new T.MeshStandardMaterial({ color: 0xd7a457, metalness: 0.71, roughness: 0.32 })
+  const short = new T.LatheGeometry(
+    [
+      [0, -0.01],
+      [0.005, -0.01],
+      [0.005, -0.009],
+      [0.004, -0.009],
+      [0.004, -0.008],
+      [0.005, -0.007],
+      [0.0049, 0.01],
+      [0.0043, 0.01],
+      [0.0043, -0.006],
+      [0, -0.006],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    12,
+  )
+  // Darken the empty mouth and groove without adding a material pass.
+  for (const [geo, stride] of [
+    [shell, profile.length],
+    [short, 10],
+  ]) {
+    const colors = []
+    for (let i = 0; i < geo.attributes.position.count; i++) {
+      const j = i % stride
+      const tone = j >= stride - 3 ? 0x291f11 : j === 3 || j === 4 ? 0x695133 : 0xcaa762
+      colors.push(...new T.Color(tone).toArray())
+    }
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  }
+  const brass = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.83, roughness: 0.29 })
   // A spent shotgun hull has a polymer body, brass rim and an open end.
   const hull = new T.LatheGeometry(
     [
@@ -175,12 +203,16 @@ export function casings(root) {
     eject(weapon, type) {
       const c = cases[cursor++ % cases.length]
       const tube = type === 'Shotgun'
-      c.mesh.geometry = tube ? hull : shell
+      const compact = type === 'Pistol' || type === 'SMG'
+      const heavy = type === 'Sniper' || type === 'DMR' || type === 'LMG'
+      c.mesh.geometry = tube ? hull : compact ? short : shell
       c.mesh.material = tube ? plastic : brass
       c.mesh.visible = false
       c.active = true
       c.origin.set(0.074, 0.038, -0.16).applyQuaternion(weapon.quaternion).add(weapon.position)
-      c.mesh.scale.y = type === 'Pistol' || type === 'SMG' ? 0.58 : 1
+      const width = tube ? 0.65 : compact ? 1 : heavy ? 0.5 : 0.4
+      const length = tube ? 0.78 : compact ? 1 : heavy ? 0.79 : 0.67
+      c.mesh.scale.set(width, length, width)
       c.lift = 1.14 + Math.random() * 0.55
       c.spin = 21 + Math.random() * 22
       c.t = tube ? -0.041 : -0.013
@@ -191,7 +223,7 @@ export function casings(root) {
           const { t, mesh, origin } = c
           c.active = alive && t < 0.31
           mesh.visible = c.active && t >= 0
-          mesh.position.set(origin.x + t * 2.36, origin.y + c.lift * t - 4.9 * t * t, origin.z + 0.44 * t)
+          mesh.position.set(origin.x + t * 2.36, origin.y + c.lift * t - 4.9 * t * t, origin.z + 0.12 * t)
           mesh.rotation.set(Math.PI / 2 + t * c.spin, t * 15, t * 24)
           c.t += dt
         }

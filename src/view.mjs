@@ -534,7 +534,8 @@ export function createView(canvas, mobile, onStep) {
   function shot(p, e, mine) {
     if (e.hit) {
       const victim = models.find((slot) => slot.g.userData.id === e.hit)
-      victim?.actor?.react(e.x - p.x, e.z - p.z, e.head)
+      if (victim?.g.visible && strikes.fabric(p, e, victim.g.position))
+        victim.actor?.react(e.x - p.x, e.z - p.z, e.head)
     }
     if (mine && !e.extra && !e.previewed) fire(e.gun, e.n)
     if (!e.hit) strikes.hit(p, e, mine)

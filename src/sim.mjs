@@ -414,6 +414,7 @@ function pellet(g, p, gun, spread, n) {
       g.mode === 2
         ? 0
         : Math.max(0, q.hp - Math.round(gun.dmg * (head ? 2 : 1) * (p.bot ? 0.55 : 1) * (q.armor ? 0.7 : 1)))
+    if (q.armor && g.mode !== 2) e.armor = true
     q.armor = false
     if (!q.hp) {
       q.dead = g.mode === 3 ? 0 : 2.6

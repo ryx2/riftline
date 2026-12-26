@@ -113,12 +113,16 @@ function player([
 }
 function packEvent(e) {
   const row = [e.n, e.volley, e.gun, e.by, milli(e.x), milli(e.y), milli(e.z)]
-  if (e.hit) row.push(e.hit, +!!e.head, e.kill ? e.streak : 0)
+  if (e.hit) {
+    row.push(e.hit, +!!e.head, e.kill ? e.streak : 0)
+    if (e.armor) row.push(1)
+  }
   return row
 }
-function event([n, volley, gun, by, x, y, z, hit, head, streak]) {
+function event([n, volley, gun, by, x, y, z, hit, head, streak, armor]) {
   const e = { n, volley, gun, by, x: seconds(x), y: seconds(y), z: seconds(z), extra: n !== volley }
   if (hit) Object.assign(e, { hit, head: !!head })
+  if (hit && armor === 1) e.armor = true
   if (streak) Object.assign(e, { kill: true, streak })
   return e
 }

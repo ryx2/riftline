@@ -48,6 +48,8 @@ let highlights,
 let input = blank(),
   keys = new Set(),
   feed = [],
+  plateUntil = 0,
+  brokenUntil = 0,
   hitUntil = 0,
   lethalUntil = 0,
   killUntil = 0,
@@ -340,7 +342,7 @@ function begin(g, id) {
   timeline?.push(g, performance.now())
   feed = []
   incoming.clear()
-  lethalUntil = hitUntil = killUntil = hurtUntil = acc = netTime = 0
+  plateUntil = brokenUntil = lethalUntil = hitUntil = killUntil = hurtUntil = acc = netTime = 0
   prev = performance.now()
   preview?.play(false)
   $('home').hidden = true
@@ -750,9 +752,11 @@ function event(e, now) {
   sound?.impact(e, p, me)
   if (q === me) {
     incoming.hit(p, me, now)
+    if (e.armor) brokenUntil = now + 1150
     hurtUntil = now + 210
   }
   if (p === me) {
+    if (e.armor) plateUntil = now + 445
     if (e.kill) lethalUntil = now + 275
     hitUntil = Math.max(lethalUntil, now + 165)
     if (e.kill) {
@@ -857,6 +861,13 @@ function ui(now) {
   else incoming.draw(me.yaw, now)
   $('damage').style.opacity = over ? '0' : now < hurtUntil ? '.76' : me.hp < 35 ? '.32' : '0'
   $('kill').hidden = now >= killUntil || dead || over
+  const plate = $('plate')
+  plate.hidden = now >= plateUntil || dead || over
+  if (!plate.hidden) {
+    const t = (plateUntil - now) / 445
+    plate.style.opacity = String(Math.min(1, t * 2.6))
+    plate.style.transform = 'translateY(-50%) scale(' + (1 + 0.44 * t ** 7) + ')'
+  }
   const hit = $('hit'),
     cross = $('cross')
   hit.hidden = now >= hitUntil || dead || over
@@ -922,13 +933,15 @@ function ui(now) {
     )
   str(
     'intel',
-    me.scan > 0 && !dead
-      ? 'Radar scan • ' + Math.ceil(me.scan) + 's'
-      : me.boost > 0
-        ? 'Overdrive • ' + Math.ceil(me.boost) + 's'
-        : me.armor
-          ? 'Fortify • Ready'
-          : district(game.map, me.z) + ' / ' + perks[me.perk].name,
+    now < brokenUntil && !dead
+      ? 'Fortify • Plate broken'
+      : me.scan > 0 && !dead
+        ? 'Radar scan • ' + Math.ceil(me.scan) + 's'
+        : me.boost > 0
+          ? 'Overdrive • ' + Math.ceil(me.boost) + 's'
+          : me.armor
+            ? 'Fortify • Ready'
+            : district(game.map, me.z) + ' / ' + perks[me.perk].name,
   )
   str('stance', me.slide > 0 ? 'Sliding' : 'Crouched')
   const slideReady = me.slide === 0 && !input.crouch && me.runUp >= 1
@@ -1090,7 +1103,7 @@ function frame(now) {
   if (lastLife !== me.life) {
     lastLife = me.life
     incoming.clear()
-    hitUntil = lethalUntil = hurtUntil = killUntil = 0
+    plateUntil = brokenUntil = hitUntil = lethalUntil = hurtUntil = killUntil = 0
     hintsUntil = 0
     reset()
   }
