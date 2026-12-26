@@ -1,3 +1,5 @@
+import { fieldKit } from './field-kit.mjs'
+import { finish } from './finishes.mjs'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { guns } from './catalog.mjs'
@@ -8,33 +10,8 @@ const oval = new T.SphereGeometry(0.5, 18, 12)
 const chrome = 0x727577,
   steel = 0x353b42,
   black = 0x161a1e,
-  gray = 0x44474a,
-  glove = 0x2e2e2a
-const machined = new T.MeshStandardMaterial({ metalness: 0.58, roughness: 0.44 })
-// Fine grain varies the finish across the receiver without a per-weapon texture.
-machined.onBeforeCompile = (shader) => {
-  shader.vertexShader =
-    'varying vec3 vFinish;\n' +
-    shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
-    #include <begin_vertex>
-    vFinish=(instanceMatrix*vec4(position,1.)).xyz;`,
-    )
-  shader.fragmentShader =
-    'varying vec3 vFinish;\n' +
-    shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `
-    #include <color_fragment>
-    vec3 p=fract(floor(vFinish*2000.)*.1031);
-    p+=dot(p,p.zyx+31.32);
-    float grain=fract((p.x+p.y)*p.z);
-    diffuseColor.rgb*=.78+.5*grain;
-    diffuseColor.rgb+=.004*grain;`,
-    )
-}
-const textile = new T.MeshStandardMaterial({ roughness: 0.97 })
+  gray = 0x44474a
+const machined = finish()
 const glass = new T.MeshPhysicalMaterial({
   color: 0x3a93ab,
   metalness: 0.4,
@@ -50,24 +27,56 @@ const ringMaterial = new T.MeshStandardMaterial({
   roughness: 0.36,
 })
 const pi = Math.PI
+// A continuous rolled hood and recessed lens in place of a rectangular sight.
+function hoodProfile(w, top) {
+  const s = new T.Path()
+  s.moveTo(-w, 0.125)
+  s.lineTo(-w, top - 0.032)
+  s.bezierCurveTo(-w, top - 0.007, -w * 0.73, top, -0.016, top)
+  s.lineTo(0.016, top)
+  s.bezierCurveTo(w * 0.73, top, w, top - 0.007, w, top - 0.032)
+  s.lineTo(w, 0.125)
+  return s
+}
+function opticGeometry() {
+  const outer = hoodProfile(0.054, 0.221)
+  outer.closePath()
+  const shape = new T.Shape(outer.getPoints())
+  const inner = hoodProfile(0.045, 0.212)
+  inner.lineTo(0.045, 0.134)
+  inner.lineTo(-0.045, 0.134)
+  inner.closePath()
+  shape.holes.push(inner)
+  return new T.ExtrudeGeometry(shape, {
+    depth: 0.052,
+    bevelSize: 0.0018,
+    bevelThickness: 0.002,
+    bevelSegments: 3,
+    curveSegments: 12,
+  })
+}
+const hood = opticGeometry()
+const lensGeo = new T.ShapeGeometry(new T.Shape(hoodProfile(0.046, 0.215).getPoints()))
+const socket = new T.CylinderGeometry(0.5, 0.5, 1, 6)
+
 export function weapon(root, index, pack, texture, display = false) {
   const g = new T.Group()
   root.add(g)
   const { type, len, color: c, name } = guns[index]
   const pistol = type === 'Pistol',
     scope = type === 'Sniper' || type === 'DMR'
-  const metal = pack(g, false, machined),
-    fabric = pack(g, false, textile)
+  const metal = pack(g, false, machined)
   const block = (x, y, z, w, h, d, col, rx = 0, ry = 0, rz = 0) =>
     metal(x, y, z, w, h, d, col, bevel, rx, ry, rz)
   const barrel = (y, z, d, r, color) => metal(0, y, z, r, d, r, color, body, pi / 2)
+  const finishColor = [0x81725b, 0x40484a, 0x555d43, 0x2b3235, 0x5c4535, 0x4a5142, 0x969690][index % 7]
   const base = pistol ? 0.097 : 0.13
   barrel(0.005, -len, 0.44, 0.047, black)
   barrel(0.005, -len - 0.21, 0.115, 0.066, steel)
   for (let j = 0; j < 4; j++) barrel(0.005, -len - 0.16 - j * 0.025, 0.011, 0.068, black)
-  block(0, 0.003, -len * 0.6, 0.105, 0.121, len * 0.77, steel)
+  block(0, 0.003, -len * 0.6, 0.105, 0.121, len * 0.77, finishColor)
   block(0, -0.006, -0.172, base, 0.138, 0.36, black)
-  block(0, 0.035, -0.175, base + 0.009, 0.084, 0.38, gray)
+  block(0, 0.035, -0.175, base + 0.009, 0.084, 0.38, finishColor)
   block(0, -0.006, -0.043, base + 0.003, 0.138, 0.105, steel)
   if (!pistol && type !== 'Shotgun') {
     const mag = type === 'SMG' ? 0.093 : 0.126
@@ -107,7 +116,7 @@ export function weapon(root, index, pack, texture, display = false) {
   for (const s of [-1, 1]) {
     block(s * base * 0.52, 0.012, -0.16, 0.012, 0.062, 0.256, steel)
     block(s * base * 0.57, 0.021, -0.11, 0.007, 0.012, 0.108, black)
-    block(s * 0.052, 0.043, -len * 0.71, 0.009, 0.012, len * 0.32, c)
+    block(s * 0.052, 0.043, -len * 0.71, 0.009, 0.008, len * 0.175, black)
     for (let j = 0.35; j < len - 0.03; j += 0.038)
       block(s * 0.053, 0.004, -j, 0.009, 0.041, 0.019, black, -0.3)
     for (let j of [0.05, 0.197, 0.332]) {
@@ -137,14 +146,22 @@ export function weapon(root, index, pack, texture, display = false) {
   block(0, 0.115, cz, radius * 2.4, 0.032, depth + 0.026, black)
   block(0, 0.125, cz, radius * 2, 0.031, depth, gray)
   if (!scope) {
-    for (let side of [-1, 1]) {
-      block(side * 0.048, 0.167, cz, 0.013, 0.096, depth, black)
-      block(side * 0.041, 0.212, cz, 0.014, 0.034, depth, steel, 0, 0, side * 0.54)
-    }
-    block(0, 0.224, cz, 0.074, 0.011, depth, black)
-    const pane = new T.Mesh(new T.PlaneGeometry(0.087, 0.091), glass)
-    pane.position.set(0, 0.171, cz)
+    metal(0, 0, back - depth, 1, 1, depth / 0.052, black, hood)
+    const pane = new T.Mesh(lensGeo, glass)
+    pane.position.set(0, 0, cz)
     g.add(pane)
+    // Rear controls sit below the red dot when aiming.
+    block(0, 0.119, back + 0.009, 0.108, 0.038, 0.037, black)
+    block(0, 0.119, back + 0.028, 0.089, 0.029, 0.005, steel)
+    for (const s of [-1, 1]) {
+      const x = s * 0.024
+      metal(x, 0.119, back + 0.034, 0.022, 0.008, 0.022, black, body, pi / 2)
+      block(x, 0.119, back + 0.0384, 0.011, 0.0018, 0.001, 0xc0bfb5)
+      if (s > 0) block(x, 0.119, back + 0.0385, 0.0018, 0.011, 0.001, 0xc0bfb5)
+      metal(s * 0.046, 0.125, back + 0.029, 0.008, 0.004, 0.008, chrome, body, pi / 2)
+      metal(s * 0.046, 0.125, back + 0.031, 0.005, 0.004, 0.005, black, socket, pi / 2)
+    }
+    block(0, 0.12, back + 0.031, 0.006, 0.003, 0.002, 0x90ad52)
     block(0, 0.108, -len + 0.05, 0.041, 0.03, 0.054, black)
     block(0, 0.132, -len + 0.05, 0.007, 0.033, 0.024, steel)
   } else {
@@ -186,6 +203,21 @@ export function weapon(root, index, pack, texture, display = false) {
   metal(0, cy, back - 0.006, 0.003, 0.003, 0.003, 0xff3215, oval, 0, 0, 0, false)
   block(0, 0.102, -0.136, 0.079, 0.015, 0.044, black)
   block(0, 0.111, -0.138, 0.028, 0.003, 0.005, c)
+  if (!pistol && !scope) {
+    // Folded rear sight assembly with a cross pin and recessed adjuster.
+    block(0, 0.106, -0.064, 0.082, 0.016, 0.082, black)
+    block(0, 0.115, -0.061, 0.04, 0.018, 0.069, steel)
+    for (let s of [-1, 1]) {
+      block(s * 0.029, 0.119, -0.05, 0.017, 0.031, 0.059, black, 0.21)
+      metal(s * 0.039, 0.115, -0.04, 0.024, 0.021, 0.024, steel, body, 0, 0, pi / 2)
+      metal(s * 0.051, 0.115, -0.04, 0.01, 0.005, 0.01, black, socket, 0, 0, pi / 2)
+    }
+    metal(0, 0.124, -0.08, 0.018, 0.08, 0.018, gray, body, 0, 0, pi / 2)
+    metal(0, 0.125, -0.047, 0.024, 0.004, 0.024, black, body)
+    metal(0, 0.127, -0.047, 0.013, 0.004, 0.013, chrome, body)
+    metal(0, 0.129, -0.047, 0.008, 0.004, 0.008, black, socket)
+    for (let i = 0; i < 4; i++) block(0, 0.125, -0.085 - i * 0.006, 0.03, 0.003, 0.002, 0x737478)
+  }
   const label = texture(512, 128, (ctx) => {
     ctx.fillStyle = '#d6d2bc'
     ctx.font = 'bold 58px monospace'
@@ -206,39 +238,8 @@ export function weapon(root, index, pack, texture, display = false) {
   }
   // Support arm and articulated glove around the fore-end.
   const grip = pistol ? -0.275 : Math.max(-len * 0.69, -0.55)
-  // Build the sleeve from wrist to elbow in model space.
-  const wrist = new T.Vector3(-0.119, -0.119, grip + 0.045)
-  const elbow = new T.Vector3(-0.376, -0.342, grip + 0.54)
-  const axis = elbow.clone().sub(wrist)
-  const rot = new T.Euler().setFromQuaternion(
-    new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), axis.clone().normalize()),
-  )
-  function sleeve(t, width, length, col, geo) {
-    const v = wrist.clone().lerp(elbow, t)
-    fabric(v.x, v.y, v.z, width, length, width, col, geo, rot.x, rot.y, rot.z)
-  }
-  sleeve(0.5, 0.15, axis.length(), 0x181d20, body)
-  sleeve(0.08, 0.16, 0.071, black, body)
-  for (let i = 0; i < 7; i++)
-    sleeve(0.19 + i * 0.09, 0.17 + i * 0.005, 0.108, i % 2 ? 0x282b2c : 0x252627, oval)
-  sleeve(0.32, 0.181, 0.089, 0x14161b, body)
-  sleeve(0.4, 0.19, 0.012, 0x5e6259, body)
-  for (let n = 0; n < 6; n++) sleeve(0.11 + n * 0.016, 0.165, 0.004, 0x333637, body)
-  fabric(-0.21, -0.118, grip + 0.197, 0.104, 0.027, 0.096, steel, body, 0.28, 0.19, 0.46)
-  fabric(-0.21, -0.106, grip + 0.197, 0.085, 0.016, 0.085, black, body, 0.28, 0.19, 0.46)
-  fabric(-0.093, -0.079, grip, 0.126, 0.165, 0.215, glove, oval, -0.31)
-  fabric(-0.134, -0.07, grip + 0.023, 0.049, 0.098, 0.134, 0x242524, bevel, -0.2, 0.19)
-  fabric(-0.079, 0.002, grip + 0.027, 0.062, 0.063, 0.178, glove, oval, 0.33)
-  fabric(-0.068, 0.023, grip - 0.031, 0.045, 0.05, 0.088, black, oval)
-  for (let j = 0; j < 4; j++) {
-    const z = grip - 0.076 + j * 0.04
-    fabric(-0.006, -0.09, z, 0.153, 0.063, 0.047, glove, oval, 0, 0, 0.25)
-    fabric(0.056, -0.051, z, 0.047, 0.108, 0.041, black, oval, 0, 0, -0.18)
-    fabric(-0.146, -0.061, z, 0.021, 0.061, 0.028, black, oval, 0.15)
-  }
-  fabric(0.03, -0.153, -0.039, 0.142, 0.179, 0.215, glove, oval, -0.51)
+  fieldKit(g, grip, pack, texture, metal, body, oval, bevel)
   metal.end()
-  fabric.end()
   const flash = new T.Mesh(new T.ConeGeometry(0.09, 0.31, 8), new T.MeshBasicMaterial({ color: 0xffdd88 }))
   flash.position.set(0, 0, -len - 0.37)
   flash.rotation.x = -pi / 2

@@ -4,9 +4,13 @@
 
 Riftline is an original first-person arena shooter for 1–8 players. Run a private room with friends on phones and computers, fill empty slots with bots, or practice solo.
 
+![Redoubt in a live desktop practice match](docs/redoubt.jpg)
+
+[Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg)
+
 ## Quick start
 
-1. Enter a player name. Open **Map & loadout** to preview the 26 arenas and choose from 28 weapons and eight perks.
+1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 28 weapons and eight perks.
 2. Select **Practice with bots** for a solo round. On a phone, rotate to landscape.
 3. For multiplayer, choose **Create room**, then **Copy link**. Friends can open the link or enter the six-character code under **Join room**. The host controls the arena, mode and bot count.
 4. Press **Start match**. Late arrivals can replace bots. Keep the host tab open and in front. Closing it ends the session.
@@ -20,7 +24,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 Every third elimination in a life grants an eight-second radar scan. When time runs out, the highest score wins. Fewer deaths break ties. The next round begins after eight seconds.
 
-Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for the long road, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
+Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for the long road, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
 
 ## Loadouts
 
@@ -29,7 +33,7 @@ Open **Map & loadout**. Use **Arena & mode** to change the map or match rules. O
 ## Controls
 
 - PC — WASD moves, Shift sprints, mouse looks, left click shoots, right click aims, R reloads, Tab shows scores and Esc opens settings. Starting or resuming leaves your cursor free. Left-click the arena to capture it and press Esc to release it. If pointer lock is unavailable, drag while aiming to turn.
-- Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag Fire to shoot and turn. Tap Aim to toggle zoom, Reload for a new magazine, or the score for standings.
+- Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag the cartridge button to shoot and turn. Tap the sight to zoom, the circular arrow to reload, or the score for standings.
 - The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. By default, health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
 
 ## Networking and limitations
@@ -54,7 +58,7 @@ With Chrome installed, run `npm run test:browser` for a headless Playwright chec
 
 For a self-contained offline practice file, run `npm run standalone` and open `Riftline.html`. Multiplayer requires internet access. To deploy on Vercel, import this repository. The included configuration builds and serves `dist`.
 
-- [maps.mjs](src/maps.mjs) defines level geometry shared by rendering, navigation, collision and radar. Cover collision uses bounding boxes, so irregular props may block shots close to their edges.
+- [maps.mjs](src/maps.mjs) defines level geometry shared by rendering, navigation, collision and radar. Watchtowers use cylindrical collision. Other cover uses bounding boxes, so irregular props may block shots close to their edges.
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
 - [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.

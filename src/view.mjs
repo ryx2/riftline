@@ -2,7 +2,8 @@ import { observatory } from './observatory.mjs'
 import { props } from './props.mjs'
 import { weapon } from './weapon.mjs'
 import { landscape, unload } from './materials.mjs'
-import { maps, regions } from './maps.mjs'
+import { redoubt } from './redoubt.mjs'
+import { maps, regions, REDOUBT } from './maps.mjs'
 import * as T from 'three'
 import { blocks, guns, reloadTime, dist, sight, EYE, clamp, angle } from './sim.mjs'
 const steel = 0x253548,
@@ -74,7 +75,8 @@ export function texture(w, h, paint) {
 function world(scene, index, mobile) {
   const region = maps[index].region
   const { trim: red, cargo, roof: ice } = regions[region]
-  const surfaces = landscape(scene, region, mobile)
+  const surfaces = landscape(scene, region, mobile, index === REDOUBT)
+  if (index === REDOUBT) return redoubt(scene, blocks, surfaces, pack, texture, mobile)
   const batches = Object.fromEntries(
     Object.entries(surfaces).map(([key, material]) => [key, pack(scene, true, material)]),
   )
@@ -735,13 +737,16 @@ function ranger(root) {
 export function createView(canvas, mobile) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: !mobile, alpha: false })
   renderer.autoClear = false
-  renderer.shadowMap.enabled = !mobile
+  renderer.shadowMap.enabled = true
+  // Phones refresh the static shadow atlas once per map and after the models arrive.
+  renderer.shadowMap.autoUpdate = !mobile
   renderer.shadowMap.type = T.PCFSoftShadowMap
   let scene = new T.Scene(),
     hands = new T.Scene(),
     camera = new T.PerspectiveCamera(72, 1, 0.035, 160),
     cam2 = new T.PerspectiveCamera(60, 1, 0.02, 5)
-  const sun = light(scene, !mobile)
+  const sun = light(scene, true)
+  if (mobile) sun.shadow.mapSize.set(1024, 1024)
   const key = light(hands, false)
   key.position.set(-2, 4, 3)
   key.intensity = 2.1
@@ -769,10 +774,21 @@ export function createView(canvas, mobile) {
         reveal()
       })
     } else reveal()
+    if (mobile) {
+      renderer.shadowMap.needsUpdate = true
+      loaded.userData.ready?.then(() => {
+        if (loaded === arena) renderer.shadowMap.needsUpdate = true
+      })
+    }
     const region = maps[index].region
     sun.position.set(28, 28, index === 0 ? -17 : 14)
     sun.intensity = [3.6, 3.2, 1.15, 2.45, 3.5][region]
     sun.color.setHex([0xffebd2, 0xffd49c, 0xffbb8e, 0xffedbd, 0xffedd5][region])
+    if (index === REDOUBT) {
+      sun.position.set(-28, 26, 20)
+      sun.intensity = 4.25
+      sun.color.setHex(0xffe2b6)
+    }
     scene.background = arena.background
     scene.environment = hands.environment = arena.userData.reflection
     hands.environmentIntensity = 1.4
@@ -785,6 +801,11 @@ export function createView(canvas, mobile) {
   hands.add(muzzle)
   const models = Array.from({ length: 7 }, () => ranger(scene)),
     weapons = []
+  if (mobile)
+    for (const model of models)
+      model.g.traverse((obj) => {
+        obj.castShadow = false
+      })
   // A fixed-size pool keeps dust impacts allocation-free during sustained fire.
   const puffMap = texture(64, 64, (c) => {
     const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32)
@@ -858,6 +879,7 @@ export function createView(canvas, mobile) {
   }
   function draw(g, me, i, dt) {
     setMap(g.map)
+    if (arena.userData.flags) for (const flag of arena.userData.flags) flag.value += dt
     if (arena.userData.dish)
       arena.userData.dish.rotation.y = 2.48 + Math.sin(performance.now() * 0.00028) * 0.61
     if (dt > 0) {
@@ -931,7 +953,7 @@ export function createView(canvas, mobile) {
       bob = speed * (1 - zoom),
       rl = Math.sin((Math.PI * me.reloading) / reloadTime(g, me))
     w.position.set(
-      (1 - zoom) * Math.min(0.188, 0.255 * camera.aspect) +
+      (1 - zoom) * Math.min(0.203, 0.255 * camera.aspect) +
         Math.cos(phase) * bob * 0.011 +
         sway * 0.3 * (1 - zoom),
       -0.272 +

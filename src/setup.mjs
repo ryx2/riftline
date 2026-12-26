@@ -1,6 +1,6 @@
 import { turntable } from './turntable.mjs'
 import { guns, perks, modes, validIndex } from './catalog.mjs'
-import { maps, regions, layout } from './maps.mjs'
+import { maps, regions, layout, REDOUBT } from './maps.mjs'
 
 const $ = (id) => document.getElementById(id)
 const lists = {
@@ -21,9 +21,12 @@ export function setup(read, save, show) {
       const option = document.createElement('option')
       option.value = String(i)
       option.textContent = item.name + (item.type ? ' · ' + item.type : '')
-      $(id).appendChild(option)
+      if (id === 'map' && i === REDOUBT) $(id).prepend(option)
+      else $(id).appendChild(option)
     })
-    $(id).value = String(validIndex(list, Number(read(id, id === 'count' ? '3' : '0'))))
+    $(id).value = String(
+      validIndex(list, Number(id === 'map' ? read('arena', REDOUBT) : read(id, id === 'count' ? '3' : '0'))),
+    )
     $(id).onchange = refresh
   }
   const touch = matchMedia('(pointer:coarse)').matches
@@ -141,7 +144,7 @@ export function setup(read, save, show) {
   }
   function refresh() {
     const values = selections()
-    for (const [id, n] of Object.entries(values)) save(id, n)
+    for (const [id, n] of Object.entries(values)) save(id === 'map' ? 'arena' : id, n)
     const { map, mode, gun, perk } = values
     const arena = maps[map],
       region = regions[arena.region],
@@ -189,6 +192,7 @@ export function setup(read, save, show) {
     const ctx = $('preview').getContext('2d')
     ctx.clearRect(0, 0, 440, 340)
     for (const b of layout(map)) {
+      if (b.base) continue
       ctx.fillStyle =
         b.type === 'wall'
           ? '#627d93'
@@ -197,7 +201,11 @@ export function setup(read, save, show) {
             : b.type === 'station' || b.type === 'relay'
               ? '#' + region.trim.toString(16).padStart(6, '0')
               : '#bfd7e5'
-      ctx.fillRect(220 + b.l * 9, 170 + b.t * 9, b.w * 9, b.d * 9)
+      if (b.type === 'tower') {
+        ctx.beginPath()
+        ctx.arc(220 + b.x * 9, 170 + b.z * 9, b.w * 4.5, 0, Math.PI * 2)
+        ctx.fill()
+      } else ctx.fillRect(220 + b.l * 9, 170 + b.t * 9, b.w * 9, b.d * 9)
     }
   }
   activateSlot(slot)
