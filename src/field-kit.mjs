@@ -1,3 +1,4 @@
+import { glove } from './gloves.mjs'
 import * as T from 'three'
 import { finish } from './finishes.mjs'
 
@@ -58,19 +59,27 @@ function dial(texture) {
   return watchFace
 }
 const dialGeo = new T.CircleGeometry(0.052, 48)
-export function fieldKit(parent, grip, pack, texture, machined, body, oval, bevel) {
+// Longitudinal centers of each modeled pistol grip, sampled at the palm.
+const handleZ = [
+  -124, -157, -114, -108, -127, -129, -129, -124, -138, -114, -108, -93, -163, -127, -119, -172, -115, -110,
+  -187, -90, -123, -126, -153, -114, -118, -169, -128, -105,
+]
+export function fieldKit(parent, grip, pack, texture, machined, body, index) {
   const g = new T.Group()
   parent.add(g)
-  const metal = pack(g, false, machined)
-  const fabric = pack(g, false, textile)
+  const forearm = new T.Group()
+  g.add(forearm)
+  const metal = pack(forearm, false, machined)
+  const fabric = pack(forearm, false, textile)
   const black = 0x191c1c,
     leather = 0x393730,
-    canvas = 0x88765b,
-    sand = 0xa39477
+    canvas = 0x71624d,
+    sand = 0x918063
   const wrist = vector(-0.112, -0.118, grip + 0.053)
+  forearm.position.copy(wrist)
   const arm = vector(-0.27, -0.239, 0.516)
   const axis = arm.clone().normalize()
-  const along = (t) => wrist.clone().addScaledVector(arm, t)
+  const along = (t) => arm.clone().multiplyScalar(t)
   const orientation = (n) =>
     new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(vector(0, 1, 0), n))
   const rot = orientation(axis)
@@ -78,7 +87,8 @@ export function fieldKit(parent, grip, pack, texture, machined, body, oval, beve
     const v = along(t)
     fabric(v.x, v.y, v.z, w, d, w, col, geo, rot.x, rot.y, rot.z)
   }
-  cuff(0.079, 0.148, 0.16, leather)
+  cuff(0.067, 0.149, 0.128, 0x252522)
+  for (let i = 0; i < 7; i++) cuff(0.003 + i * 0.012, 0.151, 0.005, 0x434139)
   cuff(0.184, 0.16, 0.116, black)
   for (let j = 0; j < 3; j++) cuff(0.106 + j * 0.016, 0.16, 0.005, 0x504c41)
   cuff(0.252, 0.167, 0.054, 0x282927)
@@ -89,12 +99,16 @@ export function fieldKit(parent, grip, pack, texture, machined, body, oval, beve
   // Strap and crown follow the wrist. All bezel teeth share one instanced draw.
   const across = vector(0, 1, 0).cross(axis).normalize()
   const normal = axis.clone().cross(across).normalize().applyAxisAngle(axis, 0.33)
-  const faceCenter = along(0.211).addScaledVector(normal, 0.079)
+  const faceCenter = along(0.19).addScaledVector(normal, 0.079)
   const right = normal.clone().cross(axis)
   const watchRot = orientation(normal)
   function disc(x, y, z, width, height, col) {
-    const v = faceCenter.clone().addScaledVector(right, x).addScaledVector(normal, y).addScaledVector(axis, z)
-    metal(v.x, v.y, v.z, width, height, width, col, body, watchRot.x, watchRot.y, watchRot.z)
+    const v = faceCenter
+      .clone()
+      .addScaledVector(right, x * 0.89)
+      .addScaledVector(normal, y)
+      .addScaledVector(axis, z * 0.89)
+    metal(v.x, v.y, v.z, width * 0.89, height, width * 0.89, col, body, watchRot.x, watchRot.y, watchRot.z)
   }
   disc(0, -0.003, 0, 0.142, 0.028, black)
   disc(0, 0.012, 0, 0.137, 0.008, 0x77766c)
@@ -114,59 +128,62 @@ export function fieldKit(parent, grip, pack, texture, machined, body, oval, beve
     )
   }
   const face = new T.Mesh(dialGeo, dial(texture))
+  face.scale.setScalar(0.89)
   face.position.copy(faceCenter).addScaledVector(normal, 0.0254)
   face.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right, axis.clone().negate(), normal))
-  g.add(face)
-  // Reinforced glove, with independent finger segments curving under the guard.
-  const pad = (x, y, z, w, h, d, c, shape = oval, rx = 0, ry = 0, rz = 0) =>
-    fabric(x, y, grip + z, w, h, d, c, shape, rx, ry, rz)
-  pad(-0.093, -0.076, 0.005, 0.118, 0.154, 0.218, leather, oval, -0.32)
-  pad(-0.119, -0.065, 0.01, 0.081, 0.129, 0.188, canvas, oval, -0.34)
-  pad(-0.146, -0.063, 0.015, 0.036, 0.097, 0.148, black, bevel, -0.235, 0.16, 0.1)
-  pad(-0.155, -0.063, 0.025, 0.026, 0.077, 0.109, 0x494738, bevel, -0.235, 0.16, 0.1)
-  for (let j = 0; j < 5; j++)
-    pad(-0.171, -0.05 - 0.008 * j, 0.047 - 0.015 * j, 0.006, 0.046, 0.005, black, oval, -0.235, 0.16, 0.1)
-  pad(-0.087, -0.009, 0.022, 0.076, 0.077, 0.169, leather, oval, 0.48)
-  pad(-0.093, 0.004, 0.017, 0.073, 0.067, 0.156, canvas, oval, 0.45)
-  pad(-0.071, 0.027, -0.039, 0.052, 0.061, 0.088, black, oval, 0.18)
-  pad(-0.087, 0.041, -0.023, 0.042, 0.033, 0.064, 0x484634, oval, 0.28)
-  for (let j = 0; j < 4; j++) {
-    const z = -0.078 + j * 0.041
-    pad(-0.104, -0.1, z, 0.106, 0.074, 0.046, canvas, oval, 0, 0, 0.48)
-    pad(-0.013, -0.093, z, 0.151, 0.067, 0.045, leather, oval, 0, 0, 0.28)
-    pad(0.055, -0.056, z, 0.047, 0.107, 0.041, black, oval, 0, 0, -0.18)
-    pad(-0.148, -0.087, z, 0.035, 0.073, 0.036, black, oval, 0.16, 0, 0.3)
-    pad(-0.156, -0.089, z, 0.029, 0.044, 0.027, 0x5a5446, oval, 0.16, 0, 0.3)
-  }
+  forearm.add(face)
   metal.end()
   fabric.end()
-  const trigger = pack(parent, false, textile)
-  trigger(0.042, -0.157, -0.027, 0.148, 0.209, 0.203, leather, oval, -0.36)
-  for (let i = 0; i < 3; i++) {
-    trigger(-0.012, -0.142 - i * 0.037, -0.067 + 0.009 * i, 0.126, 0.049, 0.09, black, oval, -0.21, 0, 0.15)
-    trigger(-0.039, -0.138 - i * 0.037, -0.062 + 0.009 * i, 0.081, 0.04, 0.083, leather, oval, -0.21)
-  }
-  trigger(0.035, -0.108, -0.124, 0.045, 0.042, 0.142, leather, oval, 0.045, -0.28)
-  // The firing hand stays attached to the frame as the other hand moves.
-  trigger(0.031, -0.171, 0.034, 0.19, 0.19, 0.17, leather, oval, -0.25)
-  trigger(-0.039, -0.106, -0.005, 0.085, 0.08, 0.178, canvas, oval, -0.23, 0.13, 0.26)
-  trigger(-0.067, -0.091, -0.068, 0.066, 0.063, 0.104, black, oval, 0.17, 0.29)
-  for (let i = 0; i < 3; i++) {
-    trigger(-0.072, -0.139 - i * 0.037, -0.048 + 0.01 * i, 0.043, 0.041, 0.102, leather, oval, -0.16, 0.25)
-    trigger(-0.089, -0.143 - i * 0.037, -0.064 + 0.01 * i, 0.014, 0.026, 0.051, black, oval, -0.22, 0.25)
-  }
+  const left = glove(true),
+    rightGlove = glove(false)
+  left.name = 'Support glove'
+  rightGlove.name = 'Trigger glove'
+  left.position.z = grip
+  g.add(left)
+  const firingHand = new T.Group()
+  firingHand.position.z = ((handleZ[index] ?? -18) + 18) * 0.001
+  rightGlove.position.y = -0.007
+  firingHand.add(rightGlove)
+  parent.add(firingHand)
+  const trigger = pack(firingHand, false, textile)
   const armAxis = vector(0.2, -0.55, 0.49).normalize()
   const elbow = orientation(armAxis)
+  for (let i = 0; i < 9; i++) {
+    const pos = vector(0.042, -0.183, 0.045).addScaledVector(armAxis, 0.032 + 0.012 * i)
+    trigger(
+      pos.x,
+      pos.y,
+      pos.z,
+      0.182,
+      0.005,
+      0.182,
+      i === 8 ? sand : 0x494439,
+      body,
+      elbow.x,
+      elbow.y,
+      elbow.z,
+    )
+  }
   for (const [distance, w, d, col, geo] of [
-    [0.084, 0.179, 0.157, leather, body],
+    [0.084, 0.179, 0.157, 0x2d2f2a, body],
     [0.155, 0.19, 0.076, black, body],
     [0.204, 0.196, 0.054, canvas, body],
     [0.23, 0.207, 0.025, leather, body],
-    [0.47, 1, 0.51, canvas, sleeve],
+    [0.485, 1.16, 0.53, canvas, sleeve],
   ]) {
     const v = vector(0.042, -0.183, 0.045).addScaledVector(armAxis, distance)
     trigger(v.x, v.y, v.z, w, d, w, col, geo, elbow.x, elbow.y, elbow.z)
   }
   trigger.end()
-  return g
+  // Keep the elbow down and out as the gun rolls onto its side.
+  const inverse = new T.Quaternion(),
+    direction = new T.Vector3()
+  function articulate(open, kick) {
+    left.morphTargetInfluences[0] = open
+    rightGlove.morphTargetInfluences[0] = kick
+    inverse.copy(parent.quaternion).multiply(g.quaternion).invert()
+    direction.set(-0.32, -0.31, 0.55).normalize().applyQuaternion(inverse)
+    forearm.quaternion.setFromUnitVectors(axis, direction)
+  }
+  return { support: g, articulate }
 }

@@ -8,7 +8,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 [Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
-[Aiming, recoil and reload in a staged Redoubt test with the previous sound mix](docs/handling.mp4)
+[Watch a staged Drydock shot, reload and scope transition with game audio](docs/handling.mp4)
 
 ## Quick start
 
@@ -55,6 +55,8 @@ Controls appear for five seconds after spawning. Change the keyboard aim key and
 - The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. By default, health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
 
 ## Weapon handling
+
+The support hand opens to reach the magazine and closes around it during reloads. DMR and sniper scopes move toward the camera during aim. The lens uses the main scene already drawn behind the weapon, so aiming adds no second world render.
 
 [Kestrel in the courtyard](docs/kestrel.jpg) · [Comet with a compact sight](docs/comet.jpg)
 

@@ -33,19 +33,26 @@ export function poseWeapon(model, t, kick, ammo) {
   const pull = tube ? 0 : 0.76 * clear
   const swing = tube ? 0 : 0.36 * pulse(0.26, 0.46, 0.625, t)
   magazine.position.set(-swing, -pull, (pistol ? 0.26 : -0.14) * pull + 0.17 * swing)
-  const tx = box ? -0.072 : 0
-  const ty = pistol ? -0.222 : box ? -0.176 : -0.155
-  const tz = pistol ? 0.035 : -0.297
-  support.rotation.set(-grab * 0.19, grab * 0.12, grab * 0.77)
+  const thumb = tube || pistol ? 0 : pulse(0.72, 0.799, 0.905, t)
+  const wrap = grab * (1 - thumb)
+  const sidearm = pistol ? 1 - grab : 0
+  const wide = index === 12 || index === 15 || index === 25 || index === 19
+  const tx = wide ? -0.011 : 0.033
+  const ty = pistol ? -0.323 : box ? -0.251 : -0.197
+  const tz = pistol ? -0.095 : -0.271
+  // Rotate the support palm around the current contact point. The fingers
+  // follow the fore-end horizontally, then curl around the vertical magazine.
+  support.rotation.set(
+    (tube ? 0.18 : 1.15) * wrap + 0.72 * sidearm,
+    0.45 * wrap + 0.32 * sidearm,
+    0.19 * grab - 0.34 * thumb + 0.25 * sidearm,
+    'YXZ',
+  )
   support.position.set(0, 0, -grip).applyQuaternion(support.quaternion)
-  support.position.x += tx * grab - 0.113 * reach + magazine.position.x
-  support.position.y += ty * grab - 0.092 * reach + magazine.position.y
-  support.position.z += grip + (tz - grip) * grab + magazine.position.z
-  if (!tube && !pistol) {
-    const thumb = pulse(0.72, 0.799, 0.905, t)
-    support.position.y += thumb * 0.267
-    support.position.z += thumb * (0.082 + 0.074 * rack)
-  }
+  support.position.x += tx * grab - 0.145 * reach + magazine.position.x - thumb * 0.103 - sidearm * 0.029
+  support.position.y += ty * grab - 0.103 * reach + magazine.position.y + thumb * 0.203 - sidearm * 0.124
+  support.position.z +=
+    grip + (tz - grip) * grab + magazine.position.z + thumb * (0.118 + 0.074 * rack) + sidearm * 0.124
   if (tube) {
     // Move the shell into the loading port, then withdraw the hand.
     const count = Math.max(1, gun.clip - ammo)
@@ -57,7 +64,16 @@ export function poseWeapon(model, t, kick, ammo) {
     support.position.y += grab * insert * 0.078
     support.position.z += grab * (0.088 - insert * 0.081)
   }
+  model.articulate(reach, kick)
   action.position.z = (pistol ? 0.069 : 0.088) * Math.max(rack, kick)
+}
+
+// Enlarge the optic as the eye approaches it. Constrain by the short
+// screen dimension to preserve the aperture on narrow portrait displays.
+export function viewmodelFov(gun, focus, aspect) {
+  const target = gun.type === 'Sniper' ? 19.5 : gun.type === 'DMR' ? 25 : gun.type === 'Pistol' ? 49 : 53
+  const angle = (2 * Math.atan(Math.tan((target * Math.PI) / 360) / Math.min(1, aspect)) * 180) / Math.PI
+  return 60 + (Math.min(60, angle) - 60) * focus
 }
 
 // Keep time linear for reversible input. The stock travels sideways first,
