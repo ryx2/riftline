@@ -1,3 +1,4 @@
+import { newGame, free, EYE, move, wall } from '../src/sim.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -5,7 +6,7 @@ import { Group, Box3, Vector3, Matrix4 } from 'three'
 import { dockLoads } from '../src/freight.mjs'
 import { harbor } from '../src/harbor.mjs'
 import { pack } from '../src/view.mjs'
-import { layout, maps } from '../src/maps.mjs'
+import { layout, maps, district } from '../src/maps.mjs'
 
 const bytes = readFileSync('src/assets/barrel_03.glb')
 const model = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
@@ -86,5 +87,35 @@ test('stacked bags follow the same pallet and cover height on both render paths'
     }
     pile.dispose()
     root.userData.disposeBags()
+  }
+})
+
+test('Freight opens through the crossing and under each container bridge', () => {
+  newGame(22)
+  for (const side of [-1, 1]) {
+    const p = { x: 0, z: side * 3.5 }
+    move(p, 0, -side * 7)
+    assert.equal(p.z, -side * 3.5)
+    assert.ok(wall(0, EYE, 0, side, 0, 0) < 2.3)
+    assert.ok(wall(0, EYE, 0, 0, 0, side) > 5)
+    const x = 3 * side,
+      z = -10 * side
+    assert.ok(free(x, z))
+    assert.equal(wall(x, EYE, z, 0, 1, 0), 2.6 - EYE)
+    assert.equal(district(22, z, x), side > 0 ? 'North siding' : 'Loading bay')
+  }
+})
+test('Pier Nine has an open concourse and two protected ticket windows', () => {
+  newGame(24)
+  const p = { x: 0, z: 8 }
+  move(p, 0, -16)
+  assert.equal(p.z, -8)
+  assert.equal(wall(0, EYE, 0, 0, 1, 0), 4.88 - EYE)
+  for (const side of [-1, 1]) {
+    const range = (y) => wall(6.1 * side, y, 7 * side, 0, 0, -side)
+    assert.ok(range(EYE) > 6)
+    assert.ok(range(1) < 2)
+    assert.ok(range(2.4) < 2)
+    assert.equal(district(24, 4 * side, 6.1 * side), 'Ticket gates')
   }
 })

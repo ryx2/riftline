@@ -10,7 +10,7 @@ export const w = width / 2,
   h = 16,
   spacing = cell * 2
 export const hasLights = (index) =>
-  index === 0 || maps[index].region === 2 || index === 21 || index === 6 || index === REDOUBT
+  index === 0 || maps[index].region === 2 || [21, 22, 24].includes(index) || index === 6 || index === REDOUBT
 export const pixel = (x, z, y) => (Math.floor(y / 4) * d + z) * 4 * w + (y % 4) * w + x
 
 export function fixtures(root, index) {

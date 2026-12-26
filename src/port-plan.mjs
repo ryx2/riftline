@@ -4,6 +4,50 @@ export function portPlan(index, box, blocks) {
   const cargo = (x, z, w, d) => box(x, z, w, d, 2.6, 'blue')
   const stores = (x, z, w, d) => box(x, z, w, d, 4.7, 'station')
   const goods = (x, z, w = 1.85, d = 1.85) => box(x, z, w, d, 1.17)
+  if (index === 22) {
+    // Separate the two halves of the train to make a central cut-through.
+    box(-8.25, 0, 12, 3.04, 3.78, 'engine')
+    box(-5.1, 0, 3.9, 3.04, 4.55, 'cabRoof')
+    blocks.at(-1).base = 3.78
+    box(8.85, 0, 13.2, 2.68, 3.7, 'flatcar')
+    box(5.63, 0, 6.4, 2.52, 6.27, 'stack')
+    blocks.at(-1).base = 3.7
+    for (const s of [-1, 1]) {
+      stores(-14.2 * s, -10.9 * s, 9.3, 4.3)
+      cargo(-3.2 * s, -10 * s, 2.4, 7.2)
+      cargo(10.4 * s, -6.8 * s, 8.5, 2.4)
+      goods(15.8 * s, -11.5 * s)
+      goods(1.4 * s, -6.3 * s, 2.5)
+      goods(-11.2 * s, -5.4 * s)
+      goods(-18 * s, 3.6 * s)
+      // Stacked cargo bridges the outside lane, leaving shelter underneath.
+      box(2.55 * s, -10 * s, 13.4, 2.41, 5.1, 'span')
+      blocks.at(-1).base = 2.6
+      cargo(8.1 * s, -10 * s, 2.4, 2.4)
+    }
+  }
+  if (index === 24) {
+    // Sheltered ferry terminal. Cross the central ticket hall, slip
+    // between counters or go around the exposed outside of the pier.
+    box(0, 0, 18, 10.4, 5.52, 'terminal')
+    blocks.at(-1).base = 4.88
+    for (const s of [-1, 1]) {
+      for (const v of [-1, 1]) {
+        box(s * 8.45, v * 4.68, 0.74, 0.74, 4.88, 'column')
+        box(s * 3.7, v * 4.68, 0.62, 0.62, 4.88, 'column')
+      }
+      box(6.1 * s, 4.68 * s, 4.2, 0.79, 1.13, 'kiosk')
+      box(6.1 * s, 4.68 * s, 4.2, 0.79, 4.88, 'sign')
+      blocks.at(-1).base = 2.24
+      box(3.35 * s, 1.05 * s, 1.35, 3.75, 1.13, 'kiosk')
+      stores(-14.8 * s, 9.7 * s, 7.6, 5.1)
+      cargo(15.8 * s, 4.5 * s, 2.5, 7.3)
+      cargo(4.7 * s, -11.2 * s, 7.5, 2.5)
+      goods(-4 * s, -9.8 * s, 2.4, 1.8)
+      goods(-12 * s, -2.4 * s)
+      goods(-18 * s, -11 * s)
+    }
+  }
   if (index === 23) {
     // High Tide. Ascend the west seawall, push through customs or
     // weave through the reefer stacks beneath the east crane.

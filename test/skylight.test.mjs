@@ -85,8 +85,8 @@ test('cached meshes and late props retain their original shader and use only the
   }
 })
 
-test('the nine arenas with artificial lighting ship compact color volumes', () => {
-  assert.deepEqual([...maps.keys()].filter(hasLights), [0, 6, 11, 12, 13, 14, 15, 21, 26])
+test('the eleven arenas with artificial lighting ship compact color volumes', () => {
+  assert.deepEqual([...maps.keys()].filter(hasLights), [0, 6, 11, 12, 13, 14, 15, 21, 22, 24, 26])
   for (const i of maps.keys()) {
     if (!hasLights(i)) continue
     const data = readFileSync('src/assets/lights' + i + '.webp')

@@ -1,3 +1,4 @@
+import { portLandmarks } from './terminal.mjs'
 import { causeway, reservoir, portal, portSigns } from './quay.mjs'
 import { dockLoads } from './freight.mjs'
 import * as T from 'three'
@@ -25,7 +26,7 @@ const half = Math.PI / 2
 // Port buildings and loads share the simulator's footprints. Two texture
 // sheets cover everything from shipping seals to the quay retaining wall.
 export function harbor(scene, index, blocks, batches, far, mobile, place) {
-  const pipe = index === 25 ? tank : slim
+  const pipe = index === 25 || index === 24 ? tank : slim
   const steel = batches.steel
   const cargo = siding(scene, 'containers.webp', 3, 3, 0.21)
   const panel = siding(
@@ -34,7 +35,7 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     3,
     3,
     0.13,
-    index === 23 || index === 25 ? (image) => portSigns(image, index) : undefined,
+    index !== 21 ? (image) => portSigns(image, index) : undefined,
   )
   let seed = index * 713
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -183,9 +184,11 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     }
     steel(x, h, z, w + 0.12, 0.17, d + 0.12, iron)
   }
+  const landmark = portLandmarks(scene, index, steel, far, pipe, panel, load)
   let n = 0
   for (const o of blocks) {
     if (o.type === 'wall') quay(o)
+    else if (landmark(o)) continue
     else if (o.type === 'tower') reservoir(o, steel, pipe, panel)
     else if (o.type === 'portal') portal(o, steel, pipe, panel)
     else if (o.type === 'support' || o.type === 'cab') continue
@@ -315,6 +318,7 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     }
   // Flat debris at the edges, below the collision envelope.
   for (const o of blocks.slice(4)) {
+    if (o.base) continue
     for (let i = 0; i < 12; i++) {
       const x = o.x + (random() - 0.5) * (o.w + 0.52)
       const z = o.z + (random() < 0.5 ? -1 : 1) * (o.d / 2 + 0.05 + random() ** 2 * 0.72)
