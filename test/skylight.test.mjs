@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
+import { lumberMaterial } from '../src/sawyer.mjs'
 import { panoramas } from '../src/materials.mjs'
 import { maps } from '../src/maps.mjs'
 import { atlasPixel, width, depth, layers, columns, sunPosition } from '../src/sky-grid.mjs'
@@ -117,4 +118,27 @@ test('each sky has a 128-pixel CubeUV probe with all roughness bands', () => {
     checkWebP(image, 384, 512)
     assert.ok(image.length < 64 * 1024, name)
   }
+})
+
+test('woodland sunlight preserves material hooks and isolates sample counts in the program cache', () => {
+  const keys = new Set()
+  const bark = new T.Texture()
+  const source = lumberMaterial(bark)
+  for (const samples of [undefined, 5, 16]) {
+    const root = new T.Group()
+    root.userData.airSamples = samples
+    const mesh = new T.Mesh(new T.CylinderGeometry(), source)
+    root.add(mesh)
+    const refresh = shadeArena(root, new T.Data3DTexture())
+    refresh()
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    mesh.material.onBeforeCompile(shader)
+    keys.add(mesh.material.customProgramCacheKey())
+    assert.equal(shader.uniforms.timber.value, bark)
+    assert.equal(shader.fragmentShader.split('uniform sampler2D timber').length, 2)
+    assert.equal(shader.vertexShader.includes('varying vec3 vSunOrigin'), !!samples)
+    assert.equal(shader.fragmentShader.includes('tapFog<'), !!samples)
+    if (samples) assert.ok(shader.fragmentShader.includes('tapFog<' + samples + ';'))
+  }
+  assert.equal(keys.size, 3)
 })
