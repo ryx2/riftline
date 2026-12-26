@@ -1,3 +1,4 @@
+import { opticLight } from './optics.mjs'
 import * as T from 'three'
 import { weapon } from './weapon.mjs'
 import { pack, texture } from './view.mjs'
@@ -40,6 +41,7 @@ export function turntable(canvas) {
     camera = new T.PerspectiveCamera(27, 1, 0.02, 15)
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
   const cache = new Map()
+  const glass = opticLight()
   const hdr =
     renderer.extensions?.has('EXT_color_buffer_float') ||
     renderer.extensions?.has('EXT_color_buffer_half_float')
@@ -85,6 +87,8 @@ export function turntable(canvas) {
     pivot.rotation.y = Math.PI / 2 + (compact() ? 0.48 * Math.sin(rotation) : rotation)
     pivot.rotation.z = 0.14
     pivot.rotation.x = 0.06
+    camera.updateMatrixWorld()
+    glass.update(camera, scene.environment)
     renderer.render(scene, camera)
   }
   return {
@@ -92,7 +96,7 @@ export function turntable(canvas) {
       if (index === selected) return
       if (prev) prev.visible = false
       if (!cache.has(index)) {
-        const { g, ready } = weapon(pivot, index, pack, texture, true)
+        const { g, ready } = weapon(pivot, index, pack, texture, true, undefined, glass)
         const fit = () => {
           // Fit in local space even while the turntable is rotating.
           g.scale.setScalar(1)

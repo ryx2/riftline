@@ -15,7 +15,7 @@ const chrome = 0x727577,
 const machined = finish()
 const pi = Math.PI
 
-export function weapon(root, index, pack, texture, display = false, flash) {
+export function weapon(root, index, pack, texture, display = false, flash, lighting) {
   const g = new T.Group()
   root.add(g)
   const { type, len, color: c, name } = guns[index]
@@ -152,7 +152,7 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   mark.position.set(-base * 0.57 - 0.005, 0.021, -0.255)
   mark.rotation.y = -pi / 2
   fallback.add(mark)
-  const model = { g, magazine, action, flash, index, pistol, scope, ...sight(g, type, display) }
+  const model = { g, magazine, action, flash, index, pistol, scope, ...sight(g, type, display, lighting) }
   model.ready = mount(model, fallback, display, type === 'Shotgun')
   if (display) {
     return model

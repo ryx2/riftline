@@ -131,7 +131,7 @@ Controls appear for five seconds after spawning. Change the keyboard aim key and
 
 ## Weapon handling
 
-Rifles and machine guns use a ring and dot. Pistols and SMGs have a compact red dot, while shotguns have a wider ring. DMR and sniper scopes use graduated crosshairs. Aim to bring the lens closer and dim the area beyond the scope. Compatible desktops also blur the edges. Both paths use one view of the arena.
+Rifles and machine guns use a ring and dot. Pistols and SMGs have a compact red dot, while shotguns have a wider ring. DMR and sniper scopes use graduated crosshairs. The [rear glass](docs/hip-glass.jpg) reflects the sky as you turn. The view through the tube opens up as you line up behind it. Aim to bring the lens closer and dim the area beyond the scope. Compatible desktops also blur the edges. Both paths use one view of the arena.
 
 [Walking into shadow](docs/crossing.mp4) shows the light moving over the gloves and receiver during a scripted desktop pass through the Redoubt arch.
 
