@@ -125,7 +125,11 @@ async function client(touch) {
         } catch {
           return send.call(this, data)
         }
-        if (arena === 10 && msg.type === 'input') window.pose = { x: msg.x, z: msg.z, yaw: msg.yaw }
+        if (arena === 10 && msg.type === 'input') {
+          const last = window.pose
+          if (last) window.maxStep = Math.max(window.maxStep || 0, Math.hypot(msg.x - last.x, msg.z - last.z))
+          window.pose = { x: msg.x, z: msg.z, yaw: msg.yaw }
+        }
         if (msg.type === 'loaded') window.readyFrames++
         if (msg.type === 'join') {
           window.joins++
@@ -135,6 +139,21 @@ async function client(touch) {
           if (arena === 0) window.objective = msg.relay.zones[msg.relay.index]
           const p = msg.players[1]
           if (p[30] > 0) window.sawSlide = true
+          if (arena === 10) {
+            window.position = [p[9], p[10]]
+            const delay = window.delay
+            if (delay) {
+              // Queue only host state frames. Release them in order after
+              // the guest moves farther than the old 2.4 metre cutoff.
+              if (Math.hypot(p[9] - delay.x, p[10] - delay.z) < 3.2 && delay.frames.length < 90) {
+                delay.frames.push(data)
+                return
+              }
+              window.delayed = delay.frames.length
+              window.delay = null
+              for (const item of delay.frames) send.call(this, item)
+            }
+          }
           window.corrections = p[24]
           window.stats = {
             ...(arena === 10 ? { under: p[31] === 1 } : {}),
@@ -215,6 +234,11 @@ try {
     // Begin a touch in Chrome and steer the stick using the positions
     // reported by the guest. The game controls movement for the entire run.
     const cdp = await guest.context().newCDPSession(guest)
+    if (process.env.RIFT_LAG)
+      await host.evaluate(() => {
+        const [x, z] = window.position
+        window.delay = { x, z, frames: [] }
+      })
     const finger = await guest.evaluate(() => {
       const stick = document.querySelector('#stick')
       stick.addEventListener(
@@ -279,6 +303,13 @@ try {
     await host.waitForFunction(() => window.stats?.under)
     await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Vaults'))
     assert.equal(await host.evaluate(() => window.corrections), corrections)
+    if (process.env.RIFT_LAG) {
+      const delayed = await host.evaluate(() => window.delayed)
+      assert.ok(delayed > 0 && delayed < 90)
+      const step = await guest.evaluate(() => window.maxStep)
+      assert.ok(step <= 1.06, 'largest movement with queued host frames was ' + step + ' metres')
+      console.log('Delivered ' + delayed + ' queued frames, largest guest step ' + step.toFixed(2) + ' m')
+    }
     console.log('Touch guest entered the middle vault without a host correction')
     if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'vault.jpg') })
   }
