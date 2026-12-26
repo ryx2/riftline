@@ -835,5 +835,12 @@ export function createView(canvas, mobile, onStep) {
     }
     return true
   }
-  return { prepare, draw, shot, fire, clearImpacts: strikes.clear }
+  return {
+    prepare,
+    draw,
+    shot,
+    fire,
+    clearImpacts: strikes.clear,
+    halfAngle: () => Math.atan(camera.aspect * Math.tan((camera.fov * Math.PI) / 360)),
+  }
 }

@@ -1,3 +1,4 @@
+import { fieldHUD, feedEntry, elimination, updateMarkup } from './hud.mjs'
 import { eye, startSlide } from './stance.mjs'
 import { warnings, reticle } from './feedback.mjs'
 import { highlight } from './highlight.mjs'
@@ -22,7 +23,6 @@ import {
   angle,
   blank,
   guns,
-  blocks,
   sight,
   MAX,
   activate,
@@ -64,6 +64,7 @@ let input = blank(),
 let context,
   sound,
   muted = false
+const instruments = fieldHUD($)
 const incoming = warnings($('incoming').children)
 const hud = $('hud'),
   canvas = $('world'),
@@ -761,71 +762,12 @@ function event(e, now) {
     hitUntil = Math.max(lethalUntil, now + 165)
     if (e.kill) {
       killUntil = now + 1400
-      $('kill').textContent =
-        (e.head ? 'Headshot' : 'Eliminated') +
-        '  •  ' +
-        clean(q.name) +
-        (e.streak > 1 ? '  /  ' + e.streak + ' streak' : '')
+      $('kill').innerHTML = elimination(q, e)
     }
   }
   // Start loading a potential winner's detailed first-person rig at match point.
   if (e.kill && !game.relay && p.k === modes[game.mode].limit - 1) view.prepare(game.map, p.gun)
-  if (e.kill) feed.unshift({ t: now + 3900, text: clean(p.name) + '  ×  ' + clean(q.name) })
-}
-function radar() {
-  let c = $('radar').getContext('2d')
-  c.setTransform(1, 0, 0, 1, 0, 0)
-  c.clearRect(0, 0, 280, 220)
-  c.fillStyle = '#14212673'
-  c.fillRect(0, 0, 280, 220)
-  c.translate(140, 110)
-  c.scale(6, 6)
-  c.fillStyle = '#c7d3d594'
-  for (let o of blocks) {
-    if (o.base) continue
-    if (o.type === 'tower') {
-      c.beginPath()
-      c.arc(o.x, o.z, o.w / 2, 0, Math.PI * 2)
-      c.fill()
-    } else c.fillRect(o.l, o.t, o.w, o.d)
-  }
-  if (game.relay) {
-    const r = game.relay,
-      zone = target(r)
-    c.beginPath()
-    c.arc(zone.x, zone.z, RADIUS, 0, Math.PI * 2)
-    c.strokeStyle = zoneColor(r.owner, me.team)
-    c.lineWidth = 0.52
-    c.fillStyle = c.strokeStyle + '42'
-    c.fill()
-    c.stroke()
-  }
-  for (let p of game.players) {
-    if (
-      p === me ||
-      !p.hp ||
-      (!allies(me, p) &&
-        !me.scan &&
-        !(me.perk === 7 && dist(me, p) <= 9) &&
-        !sight(me, p) &&
-        (!p.cool || p.perk === 5))
-    )
-      continue
-    c.fillStyle = allies(me, p) ? '#52e3ff' : '#ff6236'
-    c.beginPath()
-    c.arc(p.x, p.z, 0.91, 0, Math.PI * 2)
-    c.fill()
-  }
-  c.translate(me.x, me.z)
-  c.rotate(me.yaw)
-  c.fillStyle = '#fff'
-  c.beginPath()
-  c.moveTo(0, -1.9)
-  c.lineTo(1.3, 1.3)
-  c.lineTo(0, 0.8)
-  c.lineTo(-1.3, 1.3)
-  c.closePath()
-  c.fill()
+  if (e.kill) feed.unshift({ t: now + 3900, html: feedEntry(me, p, q, e) })
 }
 function str(id, s) {
   if ($(id).textContent !== s) $(id).textContent = s
@@ -915,22 +857,8 @@ function ui(now) {
         's' +
         (distance > RADIUS ? '  ·  ' + Math.ceil(distance) + 'm' : ''),
     )
-    str(
-      'scorebar',
-      squads[me.team] + ' ' + relay.score[me.team] + ' – ' + relay.score[1 - me.team] + '   ' + clock,
-    )
-  } else
-    str(
-      'scorebar',
-      me.k +
-        ' / ' +
-        modes[game.mode].limit +
-        '　 ' +
-        clock +
-        '　 ' +
-        Math.max(...game.players.map((p) => p.k)) +
-        ' TOP',
-    )
+  }
+  instruments.score(game, me, clock)
   str(
     'intel',
     now < brokenUntil && !dead
@@ -952,19 +880,7 @@ function ui(now) {
   $('hp').style.width = me.hp + '%'
   $('hp').style.background = me.shield ? '#74eeff' : me.hp < 35 ? '#ff643c' : 'white'
   const rounds = trigger ? trigger.ammo(me) : me.ammo
-  let ammo =
-    '<span>' +
-    gun.name +
-    '　' +
-    gun.type +
-    '</span><b>' +
-    Number(rounds) +
-    '</b> / ' +
-    Math.max(rounds, gun.clip)
-  if ($('ammo').dataset.last !== ammo) {
-    $('ammo').innerHTML = ammo
-    $('ammo').dataset.last = ammo
-  }
+  instruments.equipment(game, me, rounds)
   str(
     'reload',
     dead
@@ -1033,11 +949,10 @@ function ui(now) {
   }
   if (now > radarTime) {
     radarTime = now + 85
-    radar()
+    instruments.radar(game, me, view.halfAngle(), now)
     heading()
     feed = feed.filter((f) => f.t > now).slice(0, 3)
-    $('feed').textContent = feed.map((f) => f.text).join('\n')
-    $('feed').style.whiteSpace = 'pre'
+    updateMarkup($('feed'), feed.map((f) => f.html).join(''))
   }
 }
 $('skipReplay').onclick = () => highlights?.skip()

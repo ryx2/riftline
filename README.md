@@ -6,7 +6,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 ![Redoubt courtyard in a staged desktop duel with the HUD hidden](docs/courtyard.jpg)
 
-[Desktop practice HUD](docs/redoubt.jpg) · [Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
+[Desktop practice HUD](docs/redoubt.jpg) · [Relay on touch in Chrome emulation](docs/field-hud.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
 [Timberline in a staged desktop render](docs/timberline.jpg) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 
@@ -32,6 +32,8 @@ The [loading screen](docs/briefing.jpg) shows your start position and facing, th
 **Play together** by selecting **Match → Relay** and hosting a room. Tap a name in the lobby to change sides. For two friends against two bots, set the bot count to two and put both friends on the same team. Bots fill the smaller side. Each team fits four players. Switching into a full team swaps seats with its last player.
 
 Follow the arrow to the ring. It moves every 30 seconds. Your side scores one point per second while at least one teammate and no opponents are inside. Entering removes spawn protection. Friendly fire is off. Cyan squares are allies and orange diamonds are opponents. Tap the score or hold Tab to see time held. Equal team scores at the buzzer are a draw.
+
+The gold radar cone follows the lens and clips against cover at eye height. Cyan arrows are teammates. Orange diamonds mark detected enemies. Your score is on the left, with the leading opponent or opposing team on the right. Tap the score or hold Tab to see the standings.
 
 Every third elimination in a life grants an eight-second radar scan. Signal reduces this to two. When time runs out, the highest score wins. In individual modes, fewer deaths break ties. The next round begins after eight seconds.
 
