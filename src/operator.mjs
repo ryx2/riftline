@@ -76,11 +76,13 @@ function longarm(type) {
 function uniform(base, index) {
   const m = base.clone()
   m.userData.friendly = { value: 0 }
+  m.userData.lamps = { value: new T.Color(0) }
   m.userData.skyAccess = { value: 1 }
   m.userData.neon = { value: 0 }
   m.userData.dye = { value: new T.Color(dye(index)) }
   m.onBeforeCompile = (shader) => {
     shader.uniforms.friendly = m.userData.friendly
+    shader.uniforms.lamps = m.userData.lamps
     shader.uniforms.skyAccess = m.userData.skyAccess
     shader.uniforms.neon = m.userData.neon
     shader.uniforms.cloth = { value: finishTile() }
@@ -91,7 +93,7 @@ function uniform(base, index) {
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest=position;')
     shader.fragmentShader =
       share +
-      'uniform sampler2D cloth; uniform vec3 dye; uniform float friendly; uniform float neon,skyAccess;\n' +
+      'uniform sampler2D cloth; uniform vec3 dye,lamps; uniform float friendly; uniform float neon,skyAccess;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -129,6 +131,7 @@ function uniform(base, index) {
       `
       #include <aomap_fragment>
       reflectedLight.indirectDiffuse *= mix(.65,1.,skyAccess);
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamps*.83;
       reflectedLight.indirectSpecular *= mix(.58,1.,skyAccess);
       `,
     )

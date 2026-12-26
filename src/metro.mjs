@@ -81,6 +81,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     lanterns(x, y, z, diam, 0.46, diam, color, shade)
     reflected(x, y, z, diam, 0.46, diam, color, fruit)
     for (const s of [-1, 1]) detail(x, y + s * 0.226, z, 0.21, 0.054, 0.21, ink, pipe)
+    arena.userData.lamps?.push([x, y, z, tint, 0.86, 4.5])
     haze(x, y, z, 2.1, tint, 0.62)
   }
   function wire(x, z, dx, dz, y, drop, count, tint) {
@@ -138,6 +139,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     const color = warm ? 0xff9636 : 0x80edff
     const [lx, lz] = point(0, 0.4)
     if (ground !== 3 && ground !== 2) {
+      arena.userData.lamps?.push([lx, 1.62, lz, color, 0.85, 4.1])
       glow(lx, lz, 4, warm ? '#ff7830' : '#47adf9')
       haze(lx, 1.56, lz, 3.4, color, 0.076)
     }
@@ -188,6 +190,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
       const tone = [0xff5422, 0x47dfff, 0xffb658, 0xee4085, 0x4acbff, 0xffc24a][tile % 6]
       part(luminous, u, sy, out + 0.47, 0.062, 2.48, 0.02, new T.Color(tone).multiplyScalar(2))
       haze(px, sy, pz, 3.1, tone, 0.22)
+      arena.userData.lamps?.push([px, sy, pz, tone, 1.7, 4.6])
       glow(px, pz, 4.6, '#' + tone.toString(16))
     }
   }
@@ -350,6 +353,8 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
       }
       goods(4, x, 2.38, z + side * (d * 0.56 + 0.031), 1.31, 0.67, side === 1 ? 0 : pi, 0.92)
       luminous(x, 2.56, az, w * 0.68, 0.034, 0.054, new T.Color(0xffd586).multiplyScalar(4))
+      for (const offset of [-0.28, 0, 0.28])
+        arena.userData.lamps?.push([x + w * offset, 2.4, az, 0xffbc65, 0.66, 3.85])
       haze(x, 2.47, az, 2.9, 0xffbb59, 0.12)
       for (const sx of [-1, 1]) bulb(x + sx * (w / 2 - 0.32), 2.07, az, 0xff5219)
       for (let i = 0; i < Math.floor(w / 0.7); i++) {

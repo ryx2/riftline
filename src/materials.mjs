@@ -140,6 +140,7 @@ export function unload(arena) {
   arena.background.dispose()
   arena.userData.groundContact?.dispose()
   arena.userData.skyLight?.dispose()
+  arena.userData.fixtures?.dispose()
   arena.userData.reflection.dispose()
   for (const m of arena.userData.surfaces) {
     m.map?.dispose()

@@ -15,13 +15,16 @@ try {
     })
     page.setDefaultTimeout(60000)
     const errors = []
-    const skies = []
+    const skies = [],
+      fixtures = []
     let districtTextures = 0,
       forestTextures = 0
     let models = 0,
       banks = 0
     page.on('response', (res) => {
       const atlas = res.url().match(/\/sky(\d+)\.webp$/)
+      const lights = res.url().match(/\/lights(\d+)\.webp$/)
+      if (lights && res.ok()) fixtures.push(Number(lights[1]))
       if (atlas && res.ok()) skies.push(Number(atlas[1]))
       if (/\/(shopfronts|market-goods)\.webp$/.test(res.url()) && res.ok()) districtTextures++
       if (/\/(fir|lodge)\.webp$/.test(res.url()) && res.ok()) forestTextures++
@@ -31,7 +34,7 @@ try {
     page.on('console', (msg) => {
       if (
         msg.type() === 'error' ||
-        /backup character|backup weapon|Model unavailable|Shopfront texture unavailable|Sound bank unavailable|GL_INVALID|Sky grid unavailable/.test(
+        /backup character|backup weapon|Model unavailable|Shopfront texture unavailable|Sound bank unavailable|GL_INVALID|Sky grid unavailable|Fixture lighting unavailable/.test(
           msg.text(),
         )
       )
@@ -189,6 +192,7 @@ try {
         document.getElementById('intel').textContent.includes('lodges'),
     )
     assert.equal(forestTextures, 2)
+    assert.deepEqual(fixtures, touch ? [12] : [])
     assert.deepEqual(skies, [touch ? 12 : 26, 18])
     assert.deepEqual(errors, [])
     console.log(

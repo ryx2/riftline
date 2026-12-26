@@ -26,7 +26,7 @@ async function client(touch) {
   page.setDefaultTimeout(60000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (/GL_INVALID|shader error|Sky grid unavailable/.test(m.text())) errors.push(m.text())
+    if (/GL_INVALID|shader error|Sky grid unavailable|Fixture lighting unavailable/.test(m.text())) errors.push(m.text())
   })
   if (!process.argv[2]) {
     await page.route('https://riftline.test/**', (route) => {
