@@ -218,7 +218,7 @@ export function createSound(ctx) {
     play('impact', e.kill ? 0.39 : 0.25, rate * 0.68, 0, delay + 0.013, 680)
   }
   const takes = new WeakMap()
-  function step(region, p, me, speed, slide = false, map, under = p.under) {
+  function step(region, p, me, speed, slide = false, map, under = p.under, landing = false) {
     const own = p === me,
       d = own ? 0 : dist(p, me)
     if (!me.hp || d >= 16 || speed < 0.5 || !buffer || !bus.gain.value) return
@@ -244,6 +244,16 @@ export function createSound(ctx) {
       // Steel loading plates ring just after the heel strikes.
       play('clunk', level * 0.67, 0.72 + index * 0.045, pan, d / 343, Math.min(cutoff, 2600))
       play('brass', level * 0.22, 0.68 + index * 0.04, pan, d / 343 + 0.014, Math.min(cutoff, 3700), 0.043)
+    }
+    if (landing) {
+      // A low shoulder impact, followed by the vest and a short gear rattle.
+      // Keep them quieter behind cover and use the same surface as footsteps.
+      const start = d / 343
+      play(surface + index, level * 1.8, 0.6, pan, start, cutoff * 0.68)
+      play('impact', level * 1.57, 0.62, pan, start, Math.min(390, cutoff))
+      play('cloth', level * 1.18, 0.88, pan, start + 0.032, cutoff)
+      play('clunk', level * 0.69, 1.08, pan, start + 0.089, Math.min(4300, cutoff))
+      return
     }
     if (slide) {
       play('cloth', level * 1.16, 0.84, pan, d / 343, cutoff)

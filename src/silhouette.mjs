@@ -213,7 +213,10 @@ export function silhouettes(scene) {
     const distance = center.distanceTo(camera.position)
     if (distance > 24) return
     const opacity =
-      lit * Math.min(0.43, sun.intensity * 0.115) * (1 - T.MathUtils.smoothstep(distance, 16, 24))
+      lit *
+      (1 - actor.fadeOut) *
+      Math.min(0.43, sun.intensity * 0.115) *
+      (1 - T.MathUtils.smoothstep(distance, 16, 24))
     projection.set(sun.position.x / sun.position.y, sun.position.z / sun.position.y)
     const floor = floorAt(center.x, center.z, under)
     if (floor) planes.setXYZ(n, floor.gx, floor.gz, topAt(floor, 0, 0))

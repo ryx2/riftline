@@ -28,7 +28,7 @@ export function footwork() {
     return heading
   }
   function solve(i, target, pole, rot, euler, hips, step) {
-    const { phase, stride, run, cadence, contact, vx, vz, dx, dz, slump, low, slide } = step
+    const { phase, stride, run, cadence, contact, vx, vz, dx, dz, low, slide } = step
     const sign = i ? 1 : -1
     const t = (phase / tau + i * 0.5) % 1
     const swing = clamp((t - contact) / (1 - contact), 0, 1)
@@ -52,7 +52,7 @@ export function footwork() {
       drive * 0.28 * recovery
     const foot = feet[i]
     const anchor = foot.anchor
-    const plant = t < contact && stride > 0.54 && slump === 0
+    const plant = t < contact && stride > 0.54
     if (foot.locked) {
       anchor.x -= dx
       anchor.z -= dz
@@ -65,14 +65,14 @@ export function footwork() {
     // Flex the ankle while the heel rises. Allow for the length of the
     // outsole when pitching down so the toe clears the floor on push-off.
     const arc = Math.cos(swing * Math.PI)
-    const pitch = -lift * (stride * (0.27 + 0.43 * arc) + drive * (0.54 + 0.66 * arc)) - 0.96 * slump
+    const pitch = -lift * (stride * (0.27 + 0.43 * arc) + drive * (0.54 + 0.66 * arc))
     const clearance = 0.213 * Math.max(0, -Math.sin(pitch)) - 0.095 * (1 - Math.cos(pitch))
     const height = lift * (stride * (0.127 + 0.081 * run) + 0.154 * drive * (1 + arc))
 
     target.set(
       anchor.x - hips.position.x,
-      0.109 + Math.max(height, clearance * (1 - slump)) - hips.position.y,
-      anchor.z - hips.position.z + slump * 0.416 + 0.054 * slide,
+      0.109 + Math.max(height, clearance) - hips.position.y,
+      anchor.z - hips.position.z + 0.054 * slide,
     )
     // The lead leg extends along the travel direction. Lift its toe and
     // fold the other knee up so both heels can skim along the ground.
@@ -86,7 +86,7 @@ export function footwork() {
     const soleAngle = heading - sign * 0.11
     const incline = gradeX * Math.sin(soleAngle) + gradeZ * Math.cos(soleAngle)
     const bank = gradeX * Math.cos(soleAngle) - gradeZ * Math.sin(soleAngle)
-    target.y += (gradeX * anchor.x + gradeZ * anchor.z) * (1 - slump)
+    target.y += gradeX * anchor.x + gradeZ * anchor.z
     pole.set(sign * (0.22 + low * 0.29), slide, -1 + slide * 0.72)
     rot.setFromEuler(
       euler.set(
