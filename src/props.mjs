@@ -1,3 +1,4 @@
+import { masonry, granite } from './masonry.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { assetURL } from './materials.mjs'
@@ -30,7 +31,12 @@ async function loadModel(name) {
     if (node.material.map) node.material.map.anisotropy = 4
     parts.push({
       geometry: node.geometry,
-      material: node.material,
+      material:
+        file === 'modular_fort_01'
+          ? masonry(node.material)
+          : file === 'namaqualand_boulder_04'
+            ? granite(node.material)
+            : node.material,
       transform: normalize.clone().multiply(node.matrixWorld),
     })
   })
