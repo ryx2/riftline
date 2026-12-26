@@ -1075,6 +1075,7 @@ function frame(now) {
         yaw: me.yaw,
         pitch: me.pitch,
         life: me.life,
+        correction: me.correction || 0,
         fire: input.fire,
         ads: input.ads,
         crouch: input.crouch,
@@ -1087,6 +1088,7 @@ function frame(now) {
     }
   } else {
     me.input = input
+    net?.drain()
     acc += dt
     while (acc >= 1 / 60) {
       tick(game, 1 / 60)
