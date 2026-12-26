@@ -1,3 +1,4 @@
+import { mailCar } from './mail-car.mjs'
 // Shared steel, siding and light batches keep the port landmarks within
 // the same draw budget as the small loading sheds.
 const sides = [-1, 1],
@@ -19,6 +20,8 @@ export function portLandmarks(scene, index, steel, far, pipe, panel, load) {
     // Flush railhead and a weathered bed of sleepers under both cars.
     for (let j = -31; j <= 31; j++) {
       const x = j * 0.704
+      // The wheelsets and underframe hide every sleeper beneath each car.
+      if ((x > -14.25 && x < -2.25) || (x > 2.25 && x < 15.45)) continue
       steel(x, 0.012, 0, 0.24, 0.038, 2.48, 0x564436)
       for (const s of sides) steel(x, 0.041, s * 0.8, 0.165, 0.056, 0.31, iron)
     }
@@ -81,11 +84,7 @@ export function portLandmarks(scene, index, steel, far, pipe, panel, load) {
       steel(x + 5.64, 2.82, z + side * 0.93, 0.69, 0.81, 0.66, iron)
       glow(x + 5.999, 2.84, z + side * 0.93, 0.041, 0.47, 0.44, 0xffdea1, 0.53)
     }
-    if (!engine) {
-      load(x - 3.22, 1.14, z, 6.36, 2.56, 2.53, 2, true)
-      load(x + 3.22, 1.14, z, 6.36, 2.56, 2.53, 0, true)
-      return
-    }
+    if (!engine) return
     steel(x - 2, 2.51, z, 7.95, 2.56, 2.4, blue)
     steel(x + 3.15, 2.8, z, 3.9, 3.34, 3.04, 0x296479)
     steel(x + 3.15, 3.05, z, 3.964, 0.178, 3.21, gold)
@@ -216,9 +215,11 @@ export function portLandmarks(scene, index, steel, far, pipe, panel, load) {
   }
   return (o) => {
     const { x, z, w, d, h, base, type } = o
-    if (type === 'engine' || type === 'flatcar') wagon(o)
-    else if (type === 'span' || type === 'stack')
-      load(x, base, z, w, h - base, d, type === 'stack' ? 1 : 3, true)
+    if (o.mail) {
+      if (type === 'deck' && !o.gz) wagon(o)
+      mailCar(o, steel, glow, pipe, panel)
+    } else if (type === 'engine') wagon(o)
+    else if (type === 'span') load(x, base, z, w, h - base, d, 3, true)
     else if (type === 'cabRoof') return true
     else if (type === 'terminal') terminal(o)
     else if (type === 'column') {

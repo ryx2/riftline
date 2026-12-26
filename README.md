@@ -82,7 +82,9 @@ Four Metro maps have new routes. The previews use the touch renderer with the HU
 
 [Watch four seconds of cover hits](docs/cover-hits.mp4) in a scripted mobile render. Shoot into a basket from above to split the fruit or fire at cement bags to kick up powder. These are local effects based on confirmed shot endpoints. Fruit resets at the start of the next round or when you rejoin. Pieces can differ between devices and never change damage or cover.
 
-On [Freight](src/assets/map22.webp), cross the tracks between the engine and the flatcar, or take either alley beneath the stacked cargo. On [Pier Nine](src/assets/map24.webp), use the clock to find the concourse and the ticket windows to watch the flanks. Both previews show staged views using the phone renderer.
+On [Freight](src/assets/map22.webp), the red R8 mail car connects the north siding to the loading bay. Take either ramp, duck below the six windows and sprint between the [parcel racks](docs/mail-aisle.webp) to the opposite door. The gap in front of the locomotive remains the fastest way across the tracks.
+
+On [Pier Nine](src/assets/map24.webp), use the clock to find the concourse and the ticket windows to watch the flanks. The Freight and Pier Nine previews show staged views using the phone renderer.
 
 Take the high route in **Match → High Tide** or **Breakwater**. Follow the chevrons on the radar to climb the seawall under the crane or cross the causeway overlooking the fuel tanks. Crouch behind the taller plates to reload. Watch both ends of the ramp.
 

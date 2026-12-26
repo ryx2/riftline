@@ -91,7 +91,7 @@ export const layoutVersions = {
   18: 3,
   19: 1,
   20: 1,
-  22: 1,
+  22: 2,
   23: 1,
   24: 1,
   25: 1,
@@ -318,7 +318,7 @@ export function district(index, z, x = 0) {
   if (index === 19 && Math.abs(x - 6) < 2.4 && Math.abs(z) < 11.25) return 'Ridge crossing'
   if (index === 20 && Math.abs(x + 3) < 3 && Math.abs(z - 1) < 3) return 'Water tower'
   if (index === 22) {
-    if (Math.abs(z) < 3.5) return x < -2 ? 'Locomotive' : x > 2 ? 'Flatcar' : 'Rail crossing'
+    if (Math.abs(z) < 3.5) return x < -2 ? 'Locomotive' : x > 2 ? 'Mail car' : 'Rail crossing'
     return z < 0 ? 'North siding' : 'Loading bay'
   }
   if (index === 24) {

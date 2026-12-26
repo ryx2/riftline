@@ -318,8 +318,9 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     }
   // Flat debris at the edges, below the collision envelope.
   for (const o of blocks.slice(4)) {
-    if (o.base) continue
-    for (let i = 0; i < 12; i++) {
+    // Scatter once per carriage, not once per frame and shelf.
+    if (o.base || (o.mail && (o.type !== 'deck' || o.gz))) continue
+    for (let i = 0; i < (mobile && index === 22 ? 5 : 12); i++) {
       const x = o.x + (random() - 0.5) * (o.w + 0.52)
       const z = o.z + (random() < 0.5 ? -1 : 1) * (o.d / 2 + 0.05 + random() ** 2 * 0.72)
       const w = random() ** 3 * 0.141 + 0.026
