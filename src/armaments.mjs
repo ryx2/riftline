@@ -2,14 +2,10 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { assetURL } from './materials.mjs'
-import { finish } from './finishes.mjs'
+import { receiver } from './receiver.mjs'
 
 // Each file has a receiver, optional stock, detachable feed and moving action.
 // The menu and first person rig share the geometry, with independent transforms.
-const surface = finish()
-surface.vertexColors = true
-surface.metalness = 0.49
-surface.roughness = 0.43
 const cache = new Map()
 function read(index) {
   if (!cache.has(index)) {
@@ -20,7 +16,7 @@ function read(index) {
         const parts = []
         scene.traverse((piece) => {
           if (!piece.isMesh) return
-          piece.material = surface
+          piece.material = receiver(piece, index)
           parts.push(piece)
         })
         return parts

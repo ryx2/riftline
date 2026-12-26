@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { panels } from '../src/receiver.mjs'
 import { guns } from '../src/catalog.mjs'
 
 test('every selectable weapon decodes with a receiver and room for the optic', async () => {
@@ -22,10 +23,33 @@ test('every selectable weapon decodes with a receiver and room for the optic', a
     const bounds = new T.Box3().setFromObject(scene, true)
     assert.ok(bounds.min.z < -0.3 && bounds.max.y < 0.09, gun.name)
     assert.ok(scene.children.length <= 4, gun.name)
+    const [z, y, width, depth] = panels[index]
+    const target = gun.type === 'Pistol' ? 'slide' : 'shell'
+    for (const dx of [-0.4, 0, 0.4])
+      for (const dy of [-0.18, 0, 0.18]) {
+        const eye = new T.Vector3(-0.3, (y + width * dy) * 0.001, (z + width * dx) * 0.001)
+        const ray = new T.Raycaster(eye, new T.Vector3(1, 0, 0))
+        const [hit] = ray.intersectObject(scene)
+        assert.equal(hit?.object.name, target, gun.name + ' plate')
+        assert.ok(Math.abs(hit.point.x + depth * 0.001) < 0.0009, gun.name + ' depth')
+      }
+    let low = 1,
+      high = 0
     scene.traverse((piece) => {
       if (!piece.isMesh) return
       for (const attr of ['position', 'color', 'normal'])
         assert.ok(piece.geometry.hasAttribute(attr), gun.name)
+      const surface = piece.geometry.getAttribute('_surface')
+      assert.equal(surface.count, piece.geometry.attributes.position.count)
+      assert.ok(surface.normalized)
+      assert.equal(surface.itemSize, 2)
+      for (let j = 0; j < surface.count; j++) {
+        low = Math.min(low, surface.getX(j))
+        high = Math.max(high, surface.getX(j))
+        const value = Math.round(surface.getY(j) * 255)
+        assert.ok(value === 0 || value === 128 || value === 255)
+      }
     })
+    assert.ok(high - low > 0.4, gun.name + ' shadow range')
   }
 })
