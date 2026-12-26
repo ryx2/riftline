@@ -37,12 +37,7 @@ async function loadModel(name) {
     if (node.material.map) node.material.map.anisotropy = 4
     parts.push({
       geometry: node.geometry,
-      material:
-        file === 'modular_fort_01'
-          ? masonry(node.material)
-          : file === 'namaqualand_boulder_04'
-            ? granite(node.material)
-            : node.material,
+      material: file === 'namaqualand_boulder_04' ? granite(node.material) : node.material,
       transform: normalize.clone().multiply(node.matrixWorld),
     })
   })
@@ -81,7 +76,10 @@ export function props(root, winter = false) {
             if (!root.parent) return
             for (const { geometry, material, transform } of parts) {
               const snow = winter && name.startsWith('namaqualand_')
-              const inst = new T.InstancedMesh(geometry, snow ? frosted(material) : material, list.length)
+              let finish = snow ? frosted(material) : material
+              if (name.startsWith('modular_fort_01#'))
+                finish = masonry(material, root.userData.plaster, name.endsWith('#round'))
+              const inst = new T.InstancedMesh(geometry, finish, list.length)
               list.forEach(({ m, proxy }, i) => {
                 if (proxy) root.remove(proxy)
                 inst.setMatrixAt(i, m.clone().multiply(transform))

@@ -15,6 +15,7 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 
 ## Materials
 
+- [Damaged Plaster](https://polyhaven.com/a/damaged_plaster) — Amal Kumar. Redoubt uses the 1K diffuse and OpenGL normal maps.
 - [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) — Rob Tuytel
 - [Asphalt 02](https://polyhaven.com/a/asphalt_02) — Rob Tuytel
 - [Concrete](https://polyhaven.com/a/concrete) — Rob Tuytel

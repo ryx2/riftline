@@ -1,3 +1,4 @@
+import { masonry } from '../src/masonry.mjs'
 import { metro } from '../src/metro.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -235,4 +236,37 @@ test('desert ridges stay inside the far plane and palms share a single wind cloc
     surfaces[name].addEventListener('dispose', () => disposed.add(name))
   unload(root)
   assert.equal(disposed.size, 3)
+})
+
+test('Redoubt binds different projection shaders for towers, walls and bare trim, then releases its two maps', () => {
+  const root = new Group()
+  const surfaces = landscape(root, 1, true, true)
+  const plaster = root.userData.plaster
+  const source = surfaces.wall
+  source.name = 'modular_fort_01_wall_1'
+  const wall = masonry(source, plaster, false)
+  const tower = masonry(source, plaster, true)
+  source.name = 'modular_fort_01_trim_1'
+  const trim = masonry(source, plaster, true)
+  const keys = new Set([wall, tower, trim].map((m) => m.customProgramCacheKey()))
+  assert.equal(keys.size, 3)
+  for (const material of [wall, tower, trim]) {
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <begin_vertex>',
+      fragmentShader: '#include <color_fragment>\n#include <normal_fragment_maps>',
+    }
+    material.onBeforeCompile(shader)
+    assert.equal(shader.vertexShader.includes('vRadial'), material === tower)
+    assert.equal(shader.uniforms.renderPaint?.value, material === trim ? undefined : plaster.paint)
+    assert.equal(shader.uniforms.renderRelief?.value, material === trim ? undefined : plaster.relief)
+  }
+  let disposed = 0
+  for (const t of [plaster.paint, plaster.relief]) t.addEventListener('dispose', () => disposed++)
+  unload(root)
+  assert.equal(disposed, 2)
+  const other = new Group()
+  landscape(other, 1, true, false)
+  assert.equal(other.userData.plaster, undefined)
+  unload(other)
 })
