@@ -1,3 +1,4 @@
+import { stageFloor, stageUniforms } from './afterglow.mjs'
 import { footSpray } from './foot-spray.mjs'
 import { streetPlayers } from './street-players.mjs'
 import { ripples, shower } from './rain.mjs'
@@ -61,6 +62,7 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
         ${
           index === 14
             ? `
+         ${stageFloor}
          float halo=abs(length(local)-2.55);
          outgoingLight+=vec3(.41,.018,.14)*exp(-halo*7.)+vec3(.78,.034,.21)*(1.-smoothstep(.018,.049,halo));
         `
@@ -83,7 +85,9 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       screenSize: { value: viewport },
       spill: { value: ground },
     })
+    if (arena.userData.stage) Object.assign(shader.uniforms, arena.userData.stage.uniforms)
     shader.fragmentShader =
+      (index === 14 ? stageUniforms : '') +
       'uniform float rainTime;uniform sampler2D streetImage,spill,rainMap;uniform vec2 screenSize;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -116,8 +120,10 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       float dash=(1.-smoothstep(.030,.06,lane.y))*(1.-step(.57,fract(vSite.x*.25)));
       float zebra=(1.-smoothstep(.21,.24,abs(fract(vSite.x*.98)-.5)))*(1.-step(2.58,lane.y))*(1.-step(1.82,abs(lane.x-9.5)));
       float marking=${index === 13 ? 'max(stripe,max(dash,zebra))' : index === 12 ? 'stripe*.55' : 'max(stripe,dash)'};
-      outgoingLight+=marking*(.18+diffuseColor.r)*smoothstep(.005,.063,puddle.r)*vec3(.89,.77,.55);
       ${interior}
+      ${room ? 'else' : ''} {
+        outgoingLight+=marking*(.18+diffuseColor.r)*smoothstep(.005,.063,puddle.r)*vec3(.89,.77,.55);
+      }
       #include <opaque_fragment>
     `,
       )

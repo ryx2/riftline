@@ -1,3 +1,4 @@
+import { stageLighting, mirrorBall } from './afterglow.mjs'
 import { landmarkRenderer } from './transit.mjs'
 import { produce, orchard } from './produce.mjs'
 import * as T from 'three'
@@ -32,6 +33,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const [accent, cloth, levels, start] = districts[index - 11]
   arena.fog = new T.FogExp2(0x23344b, 0.024)
+  if (index === 14) arena.userData.stage = stageLighting()
   const { mirror, glow, contact } = wetStreet(arena, surfaces.floor, mobile, texture, index, blocks)
   const floor = pack(arena, false, surfaces.floor)
   floor(0, -0.255, 0, 56, 0.5, 46, 0x889ab6)
@@ -81,6 +83,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     light(...args)
     reflected(...args)
   }
+  if (index === 14) mirrorBall({ stage: arena.userData.stage, bright, luminous, metal: detail, pipe, mobile })
   const goods = fronts(arena, mirror, 'market-goods.webp')
   const front = fronts(arena, mirror, 'shopfronts.webp'),
     sign = signs(arena, mirror, texture, index)
@@ -428,8 +431,9 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
   }
   const spacing = index === 12 ? 7 : 11
   for (let i = -1; i <= 1; i++) {
-    wire(-22, i * spacing - 2, 44, 4, 6.4, 2.24, 22, index === 12 ? accent : 0)
-    wire(-22, i * spacing - 2.13, 44, 4, 6.54, 2.1, 18, 0)
+    const roof = index === 14 && i === 0
+    wire(-22, i * spacing - 2, 44, 4, 6.4, roof ? 0.72 : 2.24, 22, index === 12 ? accent : 0)
+    wire(-22, i * spacing - 2.13, 44, 4, 6.54, roof ? 0.71 : 2.1, 18, 0)
     wire(i * 12 - 2, -17, 4, 34, 8.1, 2.2, 16, i === 0 ? accent : 0)
   }
   for (const b of blocks) if (!b.base) contact(b)

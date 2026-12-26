@@ -41,6 +41,8 @@ Every third elimination in a life grants an eight-second radar scan. Signal redu
 
 [Winning shot](docs/winning-shot.jpg) shows the last elimination in slow motion when someone reaches the individual score limit. Press Space, click or tap Skip to go to the standings. Each device reconstructs the view from recent player positions and the confirmed impact, including a cinematic move into the sights. No video is recorded or sent. Relay, timer finishes and players without enough continuous history go straight to the standings. The screenshot shows a staged duel on an emulated phone.
 
+[Afterglow](src/assets/map14.webp) puts a dance floor between two streets. Use the mixing desks for crouch cover, shoot through either service window or circle behind the speakers. Six stage lights move across the floor, weapons and uniforms. The rotating mirror ball uses angled tiles with simulated reflections.
+
 [Canopy](src/assets/map18.webp) has two playable ground floors. Enter Dispatch or Rescue through either trail door or the side entrance. Stand at the open windows to watch the bridge crossing, then crouch to reload behind the sill. Listen for the switch from grass to boards when someone enters. [Watch a staged duel between the lodges](docs/canopy.mp4) with the phone renderer and in-game audio. The upper floors and bridge remain closed.
 
 [Mayday](src/assets/map27.webp) starts Relay inside a wrecked cargo plane. Sprint through the torn ends, cross between the cargo doors or flank around the two detached engines. The pallets stop low shots. Stand to fire over them. [Watch a scripted run through the hold](docs/mayday.mp4) using the phone renderer with the HUD hidden and sound off.
