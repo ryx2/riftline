@@ -335,7 +335,6 @@ export function createView(canvas, mobile) {
     // The same player IDs and life counters can appear in the next arena.
     // Do not interpolate their first poses from the previous spawn points.
     for (const { g } of models) g.userData.id = undefined
-    strikes.clear()
     strikes.bind(null)
     world(arena, index, mobile)
     skylight(arena, index)

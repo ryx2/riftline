@@ -75,7 +75,10 @@ export function slices(scene, mobile) {
       piece.spin.set((rnd() - 0.5) * 32, (rnd() - 0.5) * 22, 8 + rnd() * 13)
       piece.color.copy(color)
     }
+    // The scene renders before its next physics tick. Upload only active
+    // wedges now so the first frame never shows unused slots at the origin.
     mesh.visible = true
+    advance(0)
   }
   function clear() {
     for (const piece of active) piece.age = 2
