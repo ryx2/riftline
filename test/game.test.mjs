@@ -181,11 +181,11 @@ test('browser build has embedded cover, script and no unresolved template slots'
   new Function(html.split('<script>')[1].split('</script>')[0])
 })
 
-import { maps, layout } from '../src/maps.mjs'
+import { maps, layout, REDOUBT } from '../src/maps.mjs'
 import { modes, perks } from '../src/catalog.mjs'
 test('each arena has distinct cover, connected spawns and safe bot navigation', () => {
-  assert.equal(maps.length, 26)
-  assert.equal(new Set(maps.map((_, i) => JSON.stringify(layout(i)))).size, 26)
+  assert.equal(maps.length, 27)
+  assert.equal(new Set(maps.map((_, i) => JSON.stringify(layout(i)))).size, 27)
   maps.forEach((map, i) => {
     const g = S.newGame(i)
     assert.ok(S.connectedSpawns(), map.name)
@@ -262,4 +262,20 @@ test('a guest tap survives a release packet delivered before the next host tick'
   assert.equal(p.ammo, 0)
   step(g, 120)
   assert.equal(p.shots, 1)
+})
+
+test('Redoubt archways admit players, intercept high shots and match tower sightlines', () => {
+  const match = S.newGame(REDOUBT)
+  const p = S.add(match, 'p', 'Runner')
+  assert.ok(S.free(p.x, p.z))
+  for (let offset = -2; offset <= 2; offset += 0.1) {
+    assert.ok(S.free(0, offset))
+    for (const x of [-14.2, 14.2]) assert.ok(S.free(x + offset, 0))
+  }
+  assert.ok(S.wall(0, S.EYE, 5, 0, 0, -1) > 10)
+  assert.ok(S.wall(0, 4.6, 5, 0, 0, -1) < 5)
+  assert.ok(S.wall(6.86, S.EYE, 5, 0, 0, -1) < 2)
+  assert.ok(S.free(6.86 + 3, 3))
+  assert.ok(!S.free(6.86 + 2, 2))
+  assert.ok(S.wall(6.86 + 3, S.EYE, 5, 0, 0, -1) > 3)
 })

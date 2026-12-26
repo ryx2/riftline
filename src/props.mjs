@@ -3,9 +3,21 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { assetURL } from './materials.mjs'
 
 const cache = new Map()
+// Share one transfer and one texture set across all pieces of a modular kit.
+const kits = new Map()
 // Normalize each model once. Instances in different arenas share geometry and maps.
 async function loadModel(name) {
-  const { scene } = await new GLTFLoader().loadAsync(assetURL(name + '.glb'))
+  const [file, part] = name.split('#')
+  if (!kits.has(file))
+    kits.set(
+      file,
+      new GLTFLoader().loadAsync(assetURL(file + '.glb')).catch((e) => {
+        kits.delete(file)
+        throw e
+      }),
+    )
+  const { scene: kit } = await kits.get(file)
+  const scene = part ? kit.getObjectByName(part) : kit
   const box = new T.Box3().setFromObject(scene)
   const size = box.getSize(new T.Vector3()),
     center = box.getCenter(new T.Vector3())

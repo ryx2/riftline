@@ -103,7 +103,7 @@ for (let touch of [false, true])
     if (!touch) {
       for (let j = 0; j < 28; j++) {
         $('edit').click()
-        $('map').value = String(j % 26)
+        $('map').value = String(j % 27)
         $('gun').value = String(j)
         $('perk').value = String(j % 8)
         $('gun').onchange()

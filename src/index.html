@@ -82,11 +82,11 @@ article button{width:100%}
 table{width:100%;border-collapse:collapse;text-align:left;margin-top:8px}
 td,th{padding:7px;border-top:1px solid #fff3;font-size:13px}
 th{color:#b8c6d7}
-#touch button,#stick,#nub{position:absolute;border-radius:100%;background:#06142355;border:2px solid #fffc;color:white}
+#touch button,#stick,#nub{position:absolute;border-radius:100%;background:#06142355;border:1px solid #fffb;color:white;box-shadow:inset 0 0 15px #01071344,0 1px 4px #0003}
 #stick{width:122px;height:122px;bottom:14%;left:max(7%,env(safe-area-inset-left));pointer-events:auto}
-#nub{width:52px;height:52px;left:33px;top:33px;background:#fffa;border:0}
+#nub{width:52px;height:52px;left:33px;top:33px;background:#fff4;border:1px solid #fffc}
 #touch button{width:58px;height:58px;font-size:11px}
-#touch #shoot{width:86px;height:86px;right:max(6%,env(safe-area-inset-right));bottom:19%;background:#e44c29aa;font-size:14px}
+#touch #shoot{width:86px;height:86px;right:max(6%,env(safe-area-inset-right));bottom:19%;background:#4c281778;border:2px solid #ffab70dc}
 #aim{right:calc(6% + 98px);bottom:17%}
 #mag{right:max(4%,env(safe-area-inset-right));bottom:calc(19% + 102px)}
 #touch #aim.on{background:#f56823}
@@ -237,13 +237,17 @@ th{color:#b8c6d7}
  #health{font-size:10px;min-width:112px;bottom:2%}#intel{font-size:9px}
 }
 @media(max-aspect-ratio:1/1){#compass{top:4%;width:60vw}#intel{top:7%}#scorebar{top:calc(12% + var(--mapW)*.79)}}
+#touch button svg{width:53%;height:53%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;pointer-events:none;filter:drop-shadow(0 1px 3px #0008)}
+#touch button{display:grid;place-items:center}
+#touch #shoot:active{background:#f8692da6}
+#stick:before{content:"";position:absolute;width:11px;height:11px;left:calc(50% - 6px);top:8%;border-top:2px solid #fffe;border-right:2px solid #fffe;transform:rotate(-45deg)}
 </style>
 </head>
 <body>
 <canvas id="world"></canvas>
 <main id="home">
 <header>
-<div class="flex brand"><svg viewBox="0 0 56 36" width="47" fill="#ff6429"><path d="M0 35 21 0l5 9L11 35zm17 0L34 6l22 29H43L34 22l-7 13z"/></svg><span class="small" id="arenaName">Summit Station</span></div>
+<div class="flex brand"><svg viewBox="0 0 56 36" width="47" fill="#ff6429"><path d="M0 35 21 0l5 9L11 35zm17 0L34 6l22 29H43L34 22l-7 13z"/></svg><span class="small" id="arenaName">Redoubt</span></div>
 <div class="flex">
 <button id="help" class="square" aria-label="Controls and settings" title="Controls and settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M7 4v4h4V4zM14 10v4h4v-4zM13 16v4h4v-4z"/></svg></button>
 <button id="sound" class="square" aria-label="Toggle audio" title="Toggle audio"><svg viewBox="0 0 24 24"><path d="m3 9 4 0 6-5v16l-6-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button></div>
@@ -268,7 +272,13 @@ th{color:#b8c6d7}
 <button id="pause" aria-label="Match menu">Ⅱ</button>
 <div id="health"><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
 <div id="cross"></div><div id="hit" hidden></div><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
-<div id="touch" hidden><div id="stick"><div id="nub"></div></div><button id="aim">Aim</button><button id="mag">Reload</button><button id="shoot">Fire</button></div>
+<div id="touch" hidden>
+<div id="stick"><div id="nub"></div></div>
+<button id="aim" aria-label="Aim"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/><circle cx="16" cy="16" r=".9"/></svg></button>
+<button id="mag" aria-label="Reload"><svg viewBox="0 0 32 32"><path d="M24.5 7A12 12 0 1 0 28 17M25 2v7h-7"/><path d="M14 22V13l2-4 2 4v9zm0-3h4"/></svg></button>
+<button id="shoot" aria-label="Fire"><svg viewBox="0 0 36 36"><g transform="rotate(34 18 18)"><path fill="currentColor" stroke="none" d="M8 26V12l2-5 2 5v14zm8 0V10l2-6 2 6v16zm8 0V12l2-5 2 5v14z"/><path d="M8 29h4m4 0h4m4 0h4"/></g></svg></button>
+</div>
+
 </section>
 <div id="menu" hidden>
 <article id="armory" hidden>
@@ -289,7 +299,7 @@ th{color:#b8c6d7}
 <select id="gun" hidden aria-label="Selected weapon"></select><select id="perk" hidden aria-label="Selected perk"></select>
 </section>
 <section id="arenas" class="columns" hidden>
-<div class="stack"><label>Arena <span class="count">/ 26</span><select id="map"></select></label>
+<div class="stack"><label>Arena <span class="count">/ 27</span><select id="map"></select></label>
 <div class="plan"><canvas id="preview" width="440" height="340"></canvas><span class="meta" id="biome"></span></div></div>
 <div class="stack"><label>Mode<select id="mode"></select></label><p id="objective"></p>
 <label>Practice bots<select id="count"></select></label>

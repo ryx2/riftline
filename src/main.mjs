@@ -67,7 +67,7 @@ $('sens').value = read('sens', '100')
 $('sens').oninput = () => save('sens', $('sens').value)
 if (touch) $('hint').textContent = 'Drag to move and aim • Landscape recommended'
 $('guide').textContent = touch
-  ? 'Move with the left stick. Drag the right side to look. Drag Fire to shoot and aim together. Tap Aim to zoom. Push the stick to its edge to sprint. Tap the score for standings.'
+  ? 'Move with the left stick. Drag the right side to look. Drag the cartridge button to fire and turn. Tap the sight to zoom and the circular arrow to reload. Push the stick to its edge to sprint. Tap the score for standings.'
   : 'WASD to move, Shift to sprint. Move the mouse to look, or drag if mouse lock is unavailable. Hold left click to shoot and right click to aim. R reloads. Hold Tab for scores. Click the arena to capture the mouse. Esc releases it and opens the menu.'
 function profile() {
   let name = clean($('name').value)
@@ -505,7 +505,14 @@ function radar() {
   c.translate(140, 110)
   c.scale(6, 6)
   c.fillStyle = '#c7d3d594'
-  for (let o of blocks) c.fillRect(o.l, o.t, o.w, o.d)
+  for (let o of blocks) {
+    if (o.base) continue
+    if (o.type === 'tower') {
+      c.beginPath()
+      c.arc(o.x, o.z, o.w / 2, 0, Math.PI * 2)
+      c.fill()
+    } else c.fillRect(o.l, o.t, o.w, o.d)
+  }
   for (let p of game.players) {
     if (
       p === me ||

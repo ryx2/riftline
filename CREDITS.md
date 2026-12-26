@@ -12,6 +12,7 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 
 ## Materials
 
+- [Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) — Rob Tuytel
 - [Asphalt 02](https://polyhaven.com/a/asphalt_02) — Rob Tuytel
 - [Concrete](https://polyhaven.com/a/concrete) — Rob Tuytel
 - [Concrete Floor Damaged 01](https://polyhaven.com/a/concrete_floor_damaged_01) — Rob Tuytel
@@ -35,3 +36,8 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 - [Rollershutter Door](https://polyhaven.com/a/rollershutter_door) — MP
 - [Shrub 02](https://polyhaven.com/a/shrub_02) — Rico Cilliers
 - [Wooden Military Crate](https://polyhaven.com/a/wooden_military_crate) — Prabhjinder Singh
+- [Large Castle Door](https://polyhaven.com/a/large_castle_door) — Tina
+- [Modular Fort 01](https://polyhaven.com/a/modular_fort_01) — Rico Cilliers
+- [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) — Jenelle van Heerden, Rico Cilliers
+- [Namaqualand Stones 01](https://polyhaven.com/a/namaqualand_stones_01) — Greg Zaal, Jenelle van Heerden
+- [Quiver Tree 01](https://polyhaven.com/a/quiver_tree_01) — James Ray Cock, Dario Barresi, Rico Cilliers

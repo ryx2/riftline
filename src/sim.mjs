@@ -1,5 +1,5 @@
 import { guns, modes, perks, validIndex } from './catalog.mjs'
-import { maps, layout } from './maps.mjs'
+import { maps, layout, REDOUBT } from './maps.mjs'
 export { guns }
 export const LIMIT = 15,
   ROUND = 300,
@@ -11,7 +11,13 @@ export const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export let blocks
 export const free = (x, z, r = R) =>
-  !blocks.some((o) => x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r)
+  !blocks.some((o) =>
+    o.base
+      ? false
+      : o.type === 'tower'
+        ? (x - o.x) ** 2 + (z - o.z) ** 2 < (o.w / 2 + r) ** 2
+        : x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r,
+  )
 export function move(p, dx, dz) {
   if (free(p.x + dx, p.z)) p.x += dx
   if (free(p.x, p.z + dz)) p.z += dz
@@ -29,11 +35,25 @@ export function wall(x, y, z, dx, dy, dz) {
   dz = dz || 1e-10
   dy = dy || 1e-10
   for (const o of blocks) {
+    if (o.type === 'tower') {
+      const a = dx * dx + dz * dz,
+        b = (x - o.x) * dx + (z - o.z) * dz
+      const c = (x - o.x) ** 2 + (z - o.z) ** 2 - (o.w / 2) ** 2
+      const det = b * b - a * c
+      if (det >= 0) {
+        const offset = Math.sqrt(det)
+        const low = -y / dy,
+          high = (o.h - y) / dy
+        const start = Math.max(0, (-b - offset) / a, Math.min(low, high))
+        if (start <= Math.min((-b + offset) / a, Math.max(low, high))) best = Math.min(start, best)
+      }
+      continue
+    }
     const ax = (o.l - x) / dx,
       bx = (o.r - x) / dx,
       az = (o.t - z) / dz,
       bz = (o.b - z) / dz,
-      ay = -y / dy,
+      ay = ((o.base || 0) - y) / dy,
       by = (o.h - y) / dy
     const a = Math.max(Math.min(ax, bx), Math.min(az, bz), Math.min(ay, by), 0)
     if (a < best && a <= Math.min(Math.max(ax, bx), Math.max(az, bz), Math.max(ay, by))) best = a
@@ -153,6 +173,8 @@ function spawn(g, p) {
       spot = pos
     }
   }
+  const courtyardStart = !others.length && g.map === REDOUBT && p.life === 0
+  if (courtyardStart) spot = { x: -0.36, z: 12.3 }
   if (!others.length && g.map === 0 && p.life === 0) spot = { x: 0, z: -11.5 }
   Object.assign(p, spot, {
     hp: 100,
@@ -166,7 +188,7 @@ function spawn(g, p) {
     scan: 0,
     life: p.life + 1,
     yaw: Math.atan2(-spot.x, spot.z),
-    pitch: 0,
+    pitch: courtyardStart ? 0.063 : 0,
     input: blank(),
     path: [],
     think: 0,

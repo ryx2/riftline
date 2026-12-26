@@ -32,6 +32,7 @@ export const regions = [
     roof: 0xc6d3dd,
   },
 ]
+export const REDOUBT = 26
 export const maps = [
   ['Summit Station', 0],
   ['Icebreaker', 0, '.-..c..-. .S.|.|.S. .c.|.|.c. ..-...-.. .c.|.|.c. .S.|.|.S. .-..c..-.'],
@@ -59,6 +60,7 @@ export const maps = [
   ['High Tide', 4, '...|.|... .-.|.|.-. .c.....c. S..---..S .c.....c. .-.|.|.-. ...|.|...'],
   ['Pier Nine', 4, '.S.c.c.S. ......... .|.|.|.|. .|.|R|.|. .|.|.|.|. ......... .S.c.c.S.'],
   ['Breakwater', 4, '..-...-.. .|.c.c.|. .|..-..|. ...|.|... .-..S..-. ..c...c.. .S..-..S.'],
+  ['Redoubt', 1],
 ].map(([name, region, plan]) => ({ name, region, plan }))
 const shapes = {
   S: [3.3, 3.2, 5.1, 'station'],
@@ -76,7 +78,34 @@ export function layout(index) {
   box(23, 0, 2, 38, 3, 'wall')
   box(0, -18, 44, 2, 3, 'wall')
   box(0, 18, 44, 2, 3, 'wall')
-  if (index === 0) {
+  if (index === REDOUBT) {
+    // Overhead stonework only obstructs high shots.
+    function lintel(x, z, w, d, h) {
+      box(x, z, w, d, h, 'lintel')
+      blocks.at(-1).base = h * 0.59
+    }
+    lintel(0, 0, 3.32, 1.92, 6.4)
+    // Center passage and two side gates. The arch lintels are above walking height.
+    for (const s of [-1, 1]) {
+      const B = (x, z, ...a) => box(x * s, z * s, ...a)
+      lintel(14.2 * s, 0, 1.92, 3.32, 5.6)
+      B(2.68, 0, 2.06, 1.92, 6.4, 'jamb')
+      B(6.86, 0, 6.62, 6.62, 8.4, 'tower')
+      B(14.2, 2.68, 1.92, 2.06, 5.6, 'jamb')
+      B(14.2, -2.68, 1.92, 2.06, 5.6, 'jamb')
+      B(14.2, 6.7, 1.78, 6, 4.4, 'rampart')
+      B(18, 4.4, 2.9, 2.7, 2.3, 'rock')
+      B(18.3, -7, 3.1, 2.3, 1.36, 'supply')
+      B(11.2, -10.4, 5.6, 1.8, 3.75, 'parapet')
+      B(7.9, -6.1, 2.2, 1.5, 1.21, 'supply')
+      B(3.95, -8.5, 2.5, 4.4, 2.54, 'rock')
+      B(-4.7, -10.2, 1.68, 5.6, 4.3, 'rampart')
+      B(-4.7, -6.2, 1.7, 1.6, 1.21, 'supply')
+      B(-9.4, -12.2, 3.7, 2.95, 2.25, 'rock')
+      B(-16, -12.9, 2.6, 2.1, 1.35, 'supply')
+      B(0.85, -13.8, 2.7, 1.04, 1.12, 'barrier')
+    }
+  } else if (index === 0) {
     for (let s of [-1, 1]) {
       const B = (x, z, ...a) => box(x * s, z * s, ...a)
       B(-13, -9, 7, 6, 5.1, 'station')
@@ -146,6 +175,7 @@ export function layout(index) {
 }
 
 const districts = {
+  [REDOUBT]: ['North battery', 'Citadel', 'South court'],
   0: ['Array lab', 'Uplink', 'Operations'],
   6: ['Fuel yard', 'Main road', 'Service cut'],
   12: ['Silk row', 'Lantern square', 'Tea houses'],

@@ -13,7 +13,7 @@ function load(name, color = true, onLoad) {
   t.anisotropy = 4
   return t
 }
-export function landscape(arena, region, mobile) {
+export function landscape(arena, region, mobile, fortress = false) {
   // Prefilter a small copy for reflections instead of the full panorama.
   const reflection = new T.Texture()
   reflection.colorSpace = T.SRGBColorSpace
@@ -75,17 +75,22 @@ export function landscape(arena, region, mobile) {
     return mat
   }
   return {
-    floor: surface(floors[region], region === 0 ? 4.2 : 6, 1.2),
+    floor: fortress
+      ? surface('dry_ground_rocks', 5.1, 0.87)
+      : surface(floors[region], region === 0 ? 4.2 : 6, 1.2),
     wall: surface('concrete', 4, 0.94, 0, true),
-    cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true),
-    wood: surface('wood_planks_grey', 2, 0.75, 0, true),
+    ...(!fortress && {
+      cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true),
+      wood: surface('wood_planks_grey', 2, 0.75, 0, true),
+    }),
     steel: surface('metal_plate_02', 2.2, 0.7, 0.38, true),
   }
 }
 export function unload(arena) {
-  arena.userData.bagGeo.dispose()
-  arena.userData.bagMat.dispose()
+  arena.userData.bagGeo?.dispose()
+  arena.userData.bagMat?.dispose()
   arena.background.dispose()
+  arena.userData.groundContact?.dispose()
   arena.userData.reflection.dispose()
   for (const m of arena.userData.surfaces) {
     m.map.dispose()
