@@ -17,7 +17,7 @@ import { lighting, sunlight, scopeShade } from './light.mjs'
 import { loadOperators, poseOperator } from './operator.mjs'
 import { alpine } from './alpine.mjs'
 import { weapon } from './weapon.mjs'
-import { landscape, unload } from './materials.mjs'
+import { landscape, unload, panorama } from './materials.mjs'
 import { redoubt } from './redoubt.mjs'
 import { maps, REDOUBT } from './maps.mjs'
 import * as T from 'three'
@@ -308,6 +308,7 @@ export function createView(canvas, mobile) {
     hands = new T.Scene(),
     camera = new T.PerspectiveCamera(72, 1, 0.035, 160),
     cam2 = new T.PerspectiveCamera(60, 1, 0.02, 5)
+  const setSky = panorama(scene)
   const strikes = impacts(scene, mobile)
   const updateZone = beacon(scene)
   const compose = lighting(renderer, mobile, camera)
@@ -322,8 +323,14 @@ export function createView(canvas, mobile) {
   let environment = 1.4
   key.position.set(-2, 4, 3)
   key.intensity = 2.1
-  let arena
-  function setMap(index) {
+  let arena,
+    loading = false
+  function prepare(index, gun) {
+    weapons[gun] ??= weapon(hands, gun, pack, texture, false, muzzleFlash())
+    setMap(index, weapons[gun].ready)
+    return !loading
+  }
+  function setMap(index, weaponReady) {
     if (arena?.name === String(index)) return
     if (arena) {
       scene.remove(arena)
@@ -339,22 +346,26 @@ export function createView(canvas, mobile) {
     world(arena, index, mobile)
     skylight(arena, index)
     const loaded = arena
-    const curtain = document.getElementById('loading')
-    curtain.textContent = 'Deploying  /  ' + maps[index].name
-    curtain.hidden = false
-    const reveal = () => {
-      if (loaded === arena) {
+    // Rendering placeholder geometry before the probe arrives used to
+    // compile an entire second set of shaders behind the loading screen.
+    loading = typeof Image !== 'undefined'
+    if (loading) {
+      const reveal = () => {
+        if (loaded !== arena) return
+        loading = false
         sunWeight = -1
-        curtain.hidden = true
       }
-    }
-    if (arena.userData.ready) {
       const timeout = setTimeout(reveal, 7000)
-      Promise.all([arena.userData.ready, models.ready]).then(() => {
+      Promise.allSettled([
+        arena.userData.ready,
+        arena.userData.texturesReady,
+        models.ready,
+        weaponReady,
+      ]).then(() => {
         clearTimeout(timeout)
         reveal()
       })
-    } else reveal()
+    }
     if (mobile) {
       renderer.shadowMap.needsUpdate = true
       loaded.userData.ready?.then(() => {
@@ -372,8 +383,7 @@ export function createView(canvas, mobile) {
       sun.intensity = 4.25
       sun.color.setHex(0xffe2b6)
     }
-    scene.background = arena.background
-    scene.environment = hands.environment = arena.userData.reflection
+    scene.environment = hands.environment = null
     environment = 1.4
     scene.environmentIntensity = 0.43
     // Match the direction of the photographed sun to the shadow cast by the key.
@@ -433,6 +443,7 @@ export function createView(canvas, mobile) {
       environment = 0.68
     }
     scene.fog = arena.fog
+    setSky(arena.background)
   }
   const bounce = new T.PointLight(0xff7f42, 0, 3)
   bounce.position.set(-0.51, 0.48, -0.94)
@@ -518,7 +529,9 @@ export function createView(canvas, mobile) {
   }
   let round
   function draw(g, me, i, dt, poses) {
-    setMap(g.map)
+    if (!prepare(g.map, me.gun)) return false
+    if (!scene.environment && arena.userData.reflection.image)
+      scene.environment = hands.environment = arena.userData.reflection
     if (round !== g.round) {
       strikes.clear()
       round = g.round
@@ -653,7 +666,6 @@ export function createView(canvas, mobile) {
       }
     arena.userData.reflect?.(renderer, camera, dt)
     bounce.intensity = arena.userData.reflect ? 1.7 + 0.72 * Math.cos(me.x * 0.57 + me.z * 0.41) : 0
-    weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, muzzleFlash())
     const { scope, scopeRatio } = weapons[me.gun]
     const dim = scope && me.hp ? T.MathUtils.smoothstep(zoom, 0.79, 1) : 0
     const radius = cam2.projectionMatrix.elements[5] * scopeRatio
@@ -729,6 +741,7 @@ export function createView(canvas, mobile) {
       renderer.clearDepth()
       renderer.render(hands, cam2)
     }
+    return true
   }
-  return { draw, shot, fire, clearImpacts: strikes.clear }
+  return { prepare, draw, shot, fire, clearImpacts: strikes.clear }
 }

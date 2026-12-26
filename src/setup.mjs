@@ -1,3 +1,4 @@
+import { RADIUS } from './relay.mjs'
 import { assetURL } from './materials.mjs'
 import { icon, modeIcon, perkIcon } from './insignia.mjs'
 import { turntable } from './turntable.mjs'
@@ -267,24 +268,105 @@ export function setup(read, save, show) {
       .join('')
     const ctx = $('preview').getContext('2d')
     ctx.clearRect(0, 0, 440, 340)
-    for (const b of layout(map)) {
-      if (b.base) continue
-      ctx.fillStyle =
-        b.type === 'wall'
-          ? '#627d93'
-          : b.type === 'crate'
-            ? '#8093a2'
-            : b.type === 'station' || b.type === 'relay'
-              ? '#' + region.trim.toString(16).padStart(6, '0')
-              : '#bfd7e5'
-      if (b.type === 'tower') {
-        ctx.beginPath()
-        ctx.arc(220 + b.x * 9, 170 + b.z * 9, b.w * 4.5, 0, Math.PI * 2)
-        ctx.fill()
-      } else ctx.fillRect(220 + b.l * 9, 170 + b.t * 9, b.w * 9, b.d * 9)
-    }
+    ctx.save()
+    ctx.translate(220, 170)
+    ctx.scale(9, 9)
+    floorPlan(ctx, map)
+    ctx.restore()
   }
   activateSlot(slot)
   display?.play(true)
   return display
+}
+
+function floorPlan(ctx, map) {
+  const region = regions[maps[map].region]
+  for (const b of layout(map)) {
+    if (b.base) {
+      // A covered passage keeps its open floor. Outline the canopy to
+      // distinguish a roof from cover at eye height.
+      if (b.type !== 'arch') {
+        ctx.setLineDash([0.45, 0.25])
+        ctx.lineWidth = 0.11
+        ctx.strokeStyle = '#9accdfa6'
+        ctx.strokeRect(b.l, b.t, b.w, b.d)
+        ctx.setLineDash([])
+      }
+      continue
+    }
+    const accent = b.type === 'station' || b.type === 'relay'
+    ctx.fillStyle = b.type === 'wall' ? '#496077' : b.h < 1.6 ? '#6e8b9e' : accent ? '#eef0e7' : '#acc4d5'
+    if (b.type === 'tower') {
+      ctx.beginPath()
+      ctx.arc(b.x, b.z, b.w / 2, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(b.x, b.z, b.w / 2 - 0.47, 0, Math.PI * 2)
+      ctx.lineWidth = 0.13
+      ctx.strokeStyle = '#577487'
+      ctx.stroke()
+    } else {
+      ctx.fillRect(b.l, b.t, b.w, b.d)
+      if (b.type !== 'wall' && Math.min(b.w, b.d) > 1.15) {
+        ctx.strokeStyle = '#27455e99'
+        ctx.lineWidth = 0.1
+        ctx.strokeRect(b.l + 0.22, b.t + 0.22, b.w - 0.44, b.d - 0.44)
+        if (accent) {
+          ctx.fillStyle = '#' + region.trim.toString(16).padStart(6, '0')
+          ctx.fillRect(b.l, b.t, 0.33, b.d)
+        }
+      }
+    }
+  }
+}
+
+export function briefing(game, me) {
+  const { map, mode, relay } = game
+  $('loading').style.setProperty('--briefImage', mapImage(map))
+  $('briefMode').innerHTML = modeIcon(mode) + regions[maps[map].region].name + '<i></i>' + modes[mode].name
+  $('briefTitle').textContent = maps[map].name
+  $('briefGoal').textContent = modes[mode].detail
+  $('briefKey').innerHTML = '<span>Your position</span>' + (relay ? '<span>Capture zone</span>' : '')
+  const ctx = $('briefChart').getContext('2d')
+  ctx.clearRect(0, 0, 624, 504)
+  ctx.save()
+  ctx.translate(312, 252)
+  ctx.scale(12, 12)
+  ctx.strokeStyle = '#c8eeff22'
+  ctx.lineWidth = 0.08
+  ctx.beginPath()
+  for (let i = -24; i <= 24; i += 4) {
+    ctx.moveTo(i, -20)
+    ctx.lineTo(i, 20)
+    if (Math.abs(i) <= 20) {
+      ctx.moveTo(-25, i)
+      ctx.lineTo(25, i)
+    }
+  }
+  ctx.stroke()
+  floorPlan(ctx, map)
+  if (relay) {
+    const zone = relay.zones[relay.index]
+    ctx.beginPath()
+    ctx.arc(zone.x, zone.z, RADIUS, 0, Math.PI * 2)
+    ctx.fillStyle = '#ff842766'
+    ctx.fill()
+    ctx.strokeStyle = '#ffad4f'
+    ctx.lineWidth = 0.37
+    ctx.stroke()
+  }
+  ctx.translate(me.x, me.z)
+  ctx.rotate(me.yaw)
+  ctx.beginPath()
+  ctx.moveTo(0, -2)
+  ctx.lineTo(1.5, 1.4)
+  ctx.lineTo(0, 0.9)
+  ctx.lineTo(-1.5, 1.4)
+  ctx.closePath()
+  ctx.strokeStyle = '#061922'
+  ctx.lineWidth = 0.46
+  ctx.stroke()
+  ctx.fillStyle = '#61f0fa'
+  ctx.fill()
+  ctx.restore()
 }

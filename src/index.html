@@ -221,9 +221,6 @@ th{color:#b8c6d7}
 #stageMap{font-size:10px;color:#dee6ed}
 #stageTrack{height:3px;width:134px;background:#fff3;margin:12px auto 0}
 #stageProgress{height:100%;background:var(--orange);transform-origin:left;transition:transform .21s}
-#loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#04101ed4,#04101ed4),var(--art) center/cover;font-weight:800;letter-spacing:.17em;z-index:3}
-#loading:after{content:"";position:absolute;top:55%;width:120px;height:3px;background:var(--orange);animation:charge .9s ease-in-out infinite alternate}
-@keyframes charge{from{transform:scaleX(.18)}to{transform:scaleX(1)}}
 #hud{--mapW:clamp(106px,13vw,165px);--inset:max(3vw,env(safe-area-inset-left));font-family:Arial,sans-serif;text-shadow:0 1px 3px #000,0 0 10px #000b}
 #compass{position:absolute;width:min(38vw,365px);top:2%;left:50%;transform:translateX(-50%);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 #intel{top:calc(2% + min(3.15vw,31px));background:none;color:#ffdf9b;font-size:10px;letter-spacing:.14em}
@@ -283,7 +280,10 @@ th{color:#b8c6d7}
 </div></section>
 <footer><span id="hint" class="meta">WASD &nbsp; Move &nbsp; / &nbsp; Mouse &nbsp; Aim &nbsp; / &nbsp; R &nbsp; Reload</span><span class="small" id="rules"></span></footer>
 </main>
-<section id="hud" hidden><div id="loading" hidden></div>
+<section id="hud" hidden><div id="loading" hidden role="status">
+<div id="briefInfo"><div id="briefMode"></div><strong id="briefTitle"></strong><p id="briefGoal"></p></div>
+<div id="briefPlan"><canvas id="briefChart" width="624" height="504" aria-label="Overhead view of the arena and your start position"></canvas><div id="briefKey"></div></div>
+<div id="briefControls"></div><div id="briefStatus">Loading arena</div></div>
 <div id="staging" role="status" hidden><div id="stageTitle"></div><strong id="stageValue"></strong><div id="stageMap"></div><div id="stageTrack"><div id="stageProgress"></div></div></div>
 <div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
 <button id="pause" aria-label="Match menu">Ⅱ</button>

@@ -5,7 +5,7 @@ import { allies, squads, target, RADIUS, zoneColor } from './relay.mjs'
 import { invitation, inviteCard } from './invites.mjs'
 import { icon, modeIcon } from './insignia.mjs'
 import { createSound } from './audio.mjs'
-import { setup, selections, mapImage } from './setup.mjs'
+import { setup, selections, mapImage, briefing } from './setup.mjs'
 import { modes, perks } from './catalog.mjs'
 import { maps, district } from './maps.mjs'
 import {
@@ -146,6 +146,14 @@ function describeAim() {
         ['Tab', 'Standings'],
         ['Esc', 'Unlock & pause'],
       ]
+  $('briefControls').innerHTML = hints
+    .filter((_, n) => (touch ? n < 5 : [0, 1, 2, 4, 5].includes(n)))
+    .map(([id, label, tip]) =>
+      touch
+        ? '<span>' + icon(id) + (id === 'run' ? 'Move' : label) + '</span>'
+        : '<span><kbd>' + id + '</kbd>' + label + '</span>',
+    )
+    .join('')
   $('guide').innerHTML = hints
     .map(([id, label, tip]) =>
       touch
@@ -304,6 +312,8 @@ function begin(g, id) {
   activate(g.map)
   game = g
   me = g.players.find((p) => p.id === id)
+  $('loading').hidden = view.prepare(g.map, me.gun)
+  if (!$('loading').hidden) briefing(g, me)
   $('staging').hidden = true
   lastLife = me.life
   hintsUntil = 0
@@ -540,7 +550,7 @@ window.addEventListener('keydown', (e) => {
     } else if (game) options()
     return
   }
-  if (!game || paused) return
+  if (!game || paused || !$('loading').hidden) return
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault()
   if (e.code === $('aimKey').value && !e.repeat && me.hp) {
     keyAim = $('aimMode').value === 'hold' || !keyAim
@@ -942,6 +952,16 @@ function frame(now) {
   }
   const dt = clamp((now - prev) / 1000, 0, 0.09)
   prev = now
+  // Keep the briefing up through the first real draw. Practice bots and
+  // the solo clock wait too. A connecting guest never pauses the host.
+  if (!$('loading').hidden && (!net?.host || game.warmup)) {
+    if (!view.draw(game, me, blank(), dt)) return
+    $('loading').hidden = true
+    ui(performance.now())
+    prev = performance.now()
+    net?.staging(true)
+    return
+  }
   if (lastLife !== me.life) {
     lastLife = me.life
     hintsUntil = 0
@@ -1019,7 +1039,8 @@ function frame(now) {
     }
   sound?.update(game, me, input)
   ui(now)
-  view.draw(game, me, input, dt, timeline?.sample(performance.now()))
+  const rendered = view.draw(game, me, input, dt, timeline?.sample(performance.now()))
+  if (rendered && !$('loading').hidden) $('loading').hidden = true
   if (net && !net.host) net.staging($('loading').hidden)
   spawnHints(now)
 }
