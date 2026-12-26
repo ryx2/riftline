@@ -366,6 +366,7 @@ function spawn(g, p) {
     duck: 0,
     slide: 0,
     runUp: 0,
+    travel: 0.52,
     slideYaw: 0,
     ammo: Math.ceil(guns[p.gun].clip * (p.perk === 11 ? 1.25 : 1)),
     armor: p.perk === 8,
@@ -636,26 +637,38 @@ export function snapshot(g) {
     round: g.round,
     serial: g.serial,
     events: g.events.slice(-24),
-    players: g.players.map(({ path, input, think, aimTime, focus, remote, runUp, slideYaw, ...p }) => p),
+    players: g.players.map(
+      ({ path, input, think, aimTime, focus, remote, runUp, slideYaw, travel, ...p }) => p,
+    ),
   }
 }
 // A rejected pose increments a correction counter so the client knows to resync.
 export function accept(p, m, elapsed) {
   if (!p || !p.hp || m.life !== p.life || ![m.x, m.z, m.yaw, m.pitch].every(Number.isFinite)) return
   const d = dist(p, m)
+  // Reliable inputs can arrive back-to-back after a busy frame. Share the
+  // last 400 ms of unused movement across the batch instead of granting
+  // each message its own allowance. Keep the budget in unboosted metres.
+  const earned = 9 * clamp(elapsed, 0, 0.4)
+  const travel = Math.min(3.7, p.travel + earned)
+  const cost = d / speed(p)
+  // A regular update can include one 90 ms frame plus just under 1/30 s
+  // accumulated since the previous send, at 8.5 m/s sprint speed.
   if (
-    d <= Math.max(0.52, Math.min(0.4, elapsed) * 9 * speed(p) + 0.1) &&
+    cost <= Math.min(travel, Math.max(1.06, earned + 0.1)) &&
     Math.abs(m.x) < 22 &&
     Math.abs(m.z) < 17 &&
     free(m.x, m.z) &&
     (!d || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d, true) > d)
   ) {
     if (m.sliding === true && m.crouch === true && !p.input.crouch) startSlide(p)
-    const forward = (m.x - p.x) * Math.sin(p.yaw) - (m.z - p.z) * Math.cos(p.yaw)
+    p.travel = travel - cost
+    const forward = (m.x - p.x) * Math.sin(m.yaw) - (m.z - p.z) * Math.cos(m.yaw)
     runUp(p, m.run === true && !m.crouch && !m.ads && !m.fire, forward)
     p.x = m.x
     p.z = m.z
   } else {
+    p.travel = 0
     p.runUp = 0
     p.correction = (p.correction || 0) + 1
   }

@@ -51,3 +51,20 @@ test('all spawn lanes stay inside the perimeter even across a stalled frame', ()
       }
   }
 })
+
+test('extra input messages cannot create travel time or spend an idle interval on a teleport', () => {
+  const g = newGame(26)
+  const p = add(g, 'g', 'Guest')
+  Object.assign(p, { x: 0, z: 10 })
+  const send = (step, seconds) => accept(p, { ...p, z: p.z - step, travel: 100 }, seconds)
+  send(0, 10)
+  send(2.4, 0)
+  assert.equal(p.z, 10)
+  send(0, 10)
+  for (let i = 0; i < 30; i++) send(0.25, 0)
+  assert.ok(10 - p.z <= 3.7)
+  assert.ok(p.correction > 1)
+  const before = p.z
+  send(0.25, 1 / 30)
+  assert.equal(p.z, before - 0.25)
+})

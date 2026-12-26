@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newGame, add, blank, walk, accept, tick, sight } from '../src/sim.mjs'
+import { maps } from '../src/maps.mjs'
+import { RELAY } from '../src/relay.mjs'
+import { spawns, newGame, add, blank, walk, accept, tick, sight, snapshot } from '../src/sim.mjs'
 import { eye, pace, EYE, DROP, startSlide, SLIDE, skid } from '../src/stance.mjs'
 import { encodeFrame, packet, decodeFrame } from '../src/stream.mjs'
 import { playback } from '../src/playback.mjs'
@@ -144,6 +146,8 @@ test('guest slides require sprint travel and play once on the host, then reset o
   assert.equal(skid(frame), 1)
   assert.equal(frame.slideYaw, undefined)
   assert.equal(frame.runUp, undefined)
+  assert.equal(frame.travel, undefined)
+  assert.equal(snapshot(g).players[0].travel, undefined)
   assert.ok(Math.abs(frame.slide - a.slide) < 0.001)
   send(command)
   assert.ok(a.slide < SLIDE)
@@ -152,4 +156,51 @@ test('guest slides require sprint travel and play once on the host, then reset o
   advance(g, 1)
   assert.equal(a.slide, 0)
   assert.equal(a.runUp, 0)
+  assert.equal(a.travel, 0.52)
+})
+
+// In Redoubt, sprinting from (21,-7) toward the first zone rounds a
+// crate just as a slide begins. Previously the host rejected that step
+// if a 90 ms frame arrived in the same batch as the preceding sprint.
+test('batched sprint and slide frames stay in sync from every Relay spawn', () => {
+  for (const [map, site] of maps.entries()) {
+    const g = newGame(map, RELAY)
+    const target = g.relay.zones[0]
+    const guest = add(g, 'guest', 'Guest')
+    for (const [x, z] of spawns)
+      for (const dt of [1 / 30, 1 / 16, 0.09])
+        for (const perk of [0, 1]) {
+          const host = { ...guest, x, z, perk, yaw: Math.atan2(target.x - x, z - target.z), input: blank() }
+          const predicted = structuredClone(host)
+          let sliding = false
+          const label = [site.name, x, z, dt, perk].join(' ')
+          for (let i = 0; i < 14; i++) {
+            if (!sliding && predicted.runUp >= 1) sliding = startSlide(predicted)
+            const input = sliding ? low : sprint
+            walk(predicted, input, dt)
+            const frame = {
+              ...input,
+              x: predicted.x,
+              z: predicted.z,
+              life: host.life,
+              yaw: predicted.yaw,
+              pitch: 0,
+              sliding: !!predicted.slide,
+            }
+            accept(host, frame, i % 3 === 0 ? 3 * dt : 0)
+            assert.equal(host.correction ?? 0, 0, label)
+            assert.equal(host.x, predicted.x, label)
+            assert.equal(host.z, predicted.z, label)
+            if (predicted.slide) assert.ok(host.slide, label)
+          }
+        }
+  }
+})
+
+test('an ordered turn and sprint use the current direction when building slide momentum', () => {
+  const { a } = duel()
+  a.yaw = Math.PI
+  for (let i = 0; i < 4; i++) accept(a, { ...a, yaw: 0, run: true, z: a.z - 0.26 }, 1 / 30)
+  accept(a, { ...a, crouch: true, sliding: true, yaw: 0 }, 1 / 30)
+  assert.equal(a.slide, SLIDE)
 })

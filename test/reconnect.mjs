@@ -80,6 +80,7 @@ async function client(touch) {
         if (msg.type === 'frames-1' && msg.players.length === 2) {
           const p = msg.players[1]
           if (p[30] > 0) window.sawSlide = true
+          window.corrections = p[24]
           window.stats = {
             map: msg.map,
             kills: p[6],
@@ -138,6 +139,7 @@ try {
         type: touchPoints.length ? 'touchStart' : 'touchEnd',
         touchPoints,
       })
+    const corrections = await host.evaluate(() => window.corrections)
     await touch(run)
     await guest.waitForSelector('#crouch[aria-label="Slide"]', { timeout: 8000 })
     await touch(run, slide)
@@ -146,7 +148,12 @@ try {
     await guest.waitForSelector('#crouch[aria-label="Stand"]')
     await guest.tap('#crouch')
     await host.waitForFunction(() => window.stats?.duck === 0)
-    console.log('Host confirmed two-thumb guest slide and return to standing')
+    assert.equal(
+      await host.evaluate(() => window.corrections),
+      corrections,
+      'host corrected guest during slide',
+    )
+    console.log('Host confirmed two-thumb guest slide and return to standing without a position correction')
   }
   await guest.tap('#shoot')
   await host.waitForFunction(() => window.stats?.shots > 0)
