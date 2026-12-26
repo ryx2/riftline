@@ -153,6 +153,7 @@ function spawn(g, p) {
       spot = pos
     }
   }
+  if (!others.length && g.map === 0 && p.life === 0) spot = { x: 0, z: -11.5 }
   Object.assign(p, spot, {
     hp: 100,
     ammo: guns[p.gun].clip,
