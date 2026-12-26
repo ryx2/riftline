@@ -1,9 +1,8 @@
+import { desertPlan } from './desert-plan.mjs'
 import { forestPlan } from './forest-plan.mjs'
 import { alpinePlan } from './alpine-plan.mjs'
 import { portPlan } from './port-plan.mjs'
 import { cityPlan } from './lanes.mjs'
-// The compact fallback plans are nine columns by seven rows. Empty lanes between cells
-// leave enough clearance for the one-metre navigation grid.
 export const regions = [
   {
     name: 'Alpine',
@@ -45,10 +44,10 @@ export const maps = [
   ['Avalanche', 0],
   ['Whiteout', 0],
   ['Dry Gulch', 1],
-  ['Kiln', 1, '.S.....S. ...---... .|..c..|. .|.cRc.|. .|..c..|. ...---... .S.....S.'],
-  ['Scorpion', 1, '...-.-... .|.....|. .S.c.c.S. ....|.... ..-.|.-.. .c..|..c. ....R....'],
-  ['Sun Dial', 1, '.c..|..c. ..S.|.S.. ...c..... .--.R.--. .....c... ..S.|.S.. .c..|..c.'],
-  ['Dust Bowl', 1, '..-...-.. .S..c..S. |..c.c..| ..c...c.. |..c.c..| .S..c..S. ..-...-..'],
+  ['Kiln', 1],
+  ['Scorpion', 1],
+  ['Sun Dial', 1],
+  ['Dust Bowl', 1],
   ['Skyline', 2],
   ['Night Market', 2],
   ['Crosswalk', 2],
@@ -65,15 +64,7 @@ export const maps = [
   ['Pier Nine', 4],
   ['Breakwater', 4],
   ['Redoubt', 1],
-].map(([name, region, plan]) => ({ name, region, plan }))
-const shapes = {
-  S: [3.3, 3.2, 5.1, 'station'],
-  R: [3.2, 3, 3.2, 'relay'],
-  '|': [1.65, 3.3, 2.6, 'red'],
-  '-': [3.45, 1.7, 2.6, 'blue'],
-  T: [1.18, 1.18, 16, 'tower'],
-  c: [1.85, 1.85, 1.17, 'crate'],
-}
+].map(([name, region]) => ({ name, region }))
 // Bump a map's revision when passages or cover move. Unchanged maps
 // still accept guests from before the layout handshake.
 export const layoutVersions = {
@@ -83,10 +74,10 @@ export const layoutVersions = {
   4: 1,
   5: 1,
   6: 2,
-  7: 1,
-  8: 1,
-  9: 1,
-  10: 1,
+  7: 2,
+  8: 2,
+  9: 2,
+  10: 2,
   11: 1,
   13: 1,
   14: 1,
@@ -104,7 +95,8 @@ export const layoutVersions = {
 }
 
 export function canopy(index, side) {
-  return { x: side * [12, 10, 7, 10, 9][index - 6], z: side * [11.6, 6, 7, -8, -5][index - 6] }
+  if (index === 10) return { x: side * 12, z: 9.2 }
+  return { x: side * [12, 10, 10.6, 11][index - 6], z: side * [11.6, 6, 7, -8][index - 6] }
 }
 
 export function layout(index) {
@@ -188,21 +180,8 @@ export function layout(index) {
       B(0.8, -12, 1.9, 1.9, 1.22)
       B(-17, 11.6, 2.2, 2.3, 1.4)
     }
-    function arch(x, z, w, d) {
-      box(x, z, w, d, 3.8, 'arch')
-      blocks.at(-1).base = 2
-    }
-    for (const { x, z } of blocks.filter((o) => o.type === 'gallery')) {
-      for (const s of [-1, 1]) {
-        const line = z + s * 1.95
-        box(x, line, 0.7, 1.1, 3.8, 'pier')
-        for (const side of [-1, 1]) {
-          box(x + side * 3.575, line, 0.85, 1.1, 3.8, 'pier')
-          arch(x + side * 1.75, line, 2.8, 1.1)
-        }
-        arch(x + s * 3.575, z, 0.85, 2.8)
-      }
-    }
+  } else if (index < 11) {
+    desertPlan(index, box, blocks)
   } else if (index === 12) {
     // Night Market. Two offset covered lanes feed a central square.
     for (const s of [-1, 1]) {
@@ -238,14 +217,23 @@ export function layout(index) {
     box(0, 0, 3.7, 3.7, 3.2, 'relay')
   } else if (maps[index].region === 4) {
     portPlan(index, box, blocks)
-  } else {
-    maps[index].plan.split(' ').forEach((row, i) =>
-      [...row].forEach((symbol, j) => {
-        if (symbol !== '.') box((j - 4) * 4.5, (i - 3) * 4.4, ...shapes[symbol])
-      }),
-    )
   }
   if (maps[index].region === 1 && index !== REDOUBT) {
+    function arch(x, z, w, d) {
+      box(x, z, w, d, 3.8, 'arch')
+      blocks.at(-1).base = 2
+    }
+    for (const { x, z } of blocks.filter((o) => o.type === 'gallery')) {
+      for (const s of [-1, 1]) {
+        const line = z + s * 1.95
+        box(x, line, 0.7, 1.1, 3.8, 'pier')
+        for (const side of [-1, 1]) {
+          box(x + side * 3.575, line, 0.85, 1.1, 3.8, 'pier')
+          arch(x + side * 1.75, line, 2.8, 1.1)
+        }
+        arch(x + s * 3.575, z, 0.85, 2.8)
+      }
+    }
     for (const side of [-1, 1]) {
       const { x, z } = canopy(index, side)
       const roof = Math.max(
@@ -298,6 +286,12 @@ export function district(index, z, x = 0) {
   if (index === 3 && Math.abs(z - 6) < 2.13 && Math.abs(x) < 14) return 'Slalom'
   if (index === 4 && Math.abs(x) < 6 && Math.abs(z) < 5) return 'Snowcat'
   if (index === 5 && Math.abs(z + 2.5) < 3.4) return x < -4 ? 'Radar dome' : x > 4 ? 'Lab' : 'Link bridge'
+  if (index === 7 && Math.abs(x) < 8 && Math.abs(z) < 3) return 'Furnaces'
+  if (index === 8 && Math.abs(x) < 10 && Math.abs(z) > 2 && Math.abs(z) < 7.2 && x * z < 0)
+    return z < 0 ? 'East arcade' : 'West arcade'
+  if (index === 9 && Math.abs(x) < 5 && Math.abs(Math.abs(z) - 7.3) < 1.83)
+    return z < 0 ? 'North portico' : 'South portico'
+  if (index === 10 && Math.abs(z + 7) < 2.4 && Math.abs(x) < 13.3) return 'Grandstand'
   if (index === 16 && Math.abs(x) < 7 && Math.abs(z) < 4) return 'Sawmill'
   if (index === 17 && Math.abs(x) < 3.1 && Math.abs(z) < 3.1) return 'Fire tower'
   if (index === 19 && Math.abs(x - 6) < 2.4 && Math.abs(z) < 11.25) return 'Ridge crossing'
