@@ -1,3 +1,4 @@
+import { inLab } from './summit-plan.mjs'
 import { floorAt } from './elevation.mjs'
 import { eye } from './stance.mjs'
 import { inLodge } from './maps.mjs'
@@ -232,7 +233,7 @@ export function createSound(ctx) {
     takes.set(mover, index)
     const cutoff = behindCover ? 870 : 10500 / (1 + 0.12 * d)
     const boards = inLodge(map, p.x, p.z)
-    const surface = boards ? 'stone' : floor[region]
+    const surface = boards || inLab(map, p.x, p.z) ? 'stone' : floor[region]
     const pan = own ? 0 : direction(p, me, d)
     const level = volume * fade * (behindCover ? 0.43 : 1)
     // Layer a low, hollow knock beneath the heel on wooden boards.

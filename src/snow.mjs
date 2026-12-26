@@ -1,3 +1,4 @@
+import { inLab } from './summit-plan.mjs'
 import { powder } from './powder.mjs'
 import { floorAt } from './elevation.mjs'
 import * as T from 'three'
@@ -5,7 +6,7 @@ import { finishTile } from './finishes.mjs'
 
 // Snow piles against the base of cover, while the center of each lane
 // remains flat for foot placement, shots and the capture ring.
-function driftField(root, blocks, floor, pack, mobile) {
+function driftField(root, blocks, floor, pack, mobile, index) {
   const n = mobile ? 112 : 192
   const geo = new T.PlaneGeometry(52, 42, n, Math.round(n * 0.81)).rotateX(-Math.PI / 2)
   const p = geo.attributes.position,
@@ -26,7 +27,7 @@ function driftField(root, blocks, floor, pack, mobile) {
       0.18 * Math.cos(z * 2.36 - x * 0.66) +
       0.11 * Math.sin(x * 5.7 + z * 6.1)
     const drift = Math.max(0, 0.055 + 0.48 * gust) * Math.exp(-d * (2 + gust * 3))
-    p.setY(i, drift - 0.015)
+    p.setY(i, inLab(index, x, z, 0.48) ? -0.015 : drift - 0.015)
     const contact = 1 - 0.49 * Math.exp(-d * 2.4) - 0.16 * Math.exp(-d * 0.35)
     colors.push(0.91 * contact, 0.96 * contact, contact)
   }
@@ -74,7 +75,8 @@ function driftField(root, blocks, floor, pack, mobile) {
   return geo
 }
 
-export function footprints(root, mobile) {
+export function footprints(root, mobile, index) {
+  const bare = (x, z) => floorAt(x, z) || inLab(index, x, z)
   const limit = mobile ? 144 : 288
   const spray = powder(root, mobile)
   const material = new T.MeshBasicMaterial({
@@ -128,7 +130,7 @@ export function footprints(root, mobile) {
   const heel = new T.Vector3()
   let replay = false
   function stamp(x, z, a, drag = 0, slot) {
-    if (floorAt(x, z)) return
+    if (bare(x, z)) return
     transform.makeRotationY(a).setPosition(x, -0.006, z)
     if (drag) {
       transform.elements[5] = 2
@@ -205,7 +207,8 @@ export function footprints(root, mobile) {
         // player turns to look across the slide.
         heel.set(0, -0.094, 0.032).applyMatrix4(boots[i].boot.matrixWorld)
         const track = last[i] ?? (last[i] = {})
-        if (!last.sliding || floorAt(heel.x, heel.z) || heel.y > 0.18) {
+        // Start a fresh groove outside, even when a slide began indoors.
+        if (!last.sliding || bare(heel.x, heel.z) || bare(track.x, track.z) || heel.y > 0.18) {
           track.x = heel.x
           track.z = heel.z
           track.slot = undefined
@@ -239,7 +242,7 @@ export function footprints(root, mobile) {
       last.sliding = false
       const boot = boots[actor.contact.planted].boot.matrixWorld
       heel.set(0, -0.101, -0.05).applyMatrix4(boot)
-      if (heel.y > 0.115 || floorAt(heel.x, heel.z)) return
+      if (heel.y > 0.115 || bare(heel.x, heel.z)) return
       stamp(heel.x, heel.z, Math.atan2(boot.elements[8], boot.elements[10]))
       if (plant > 2.7) spray.kick(heel.x, heel.z, dx, dz, Math.min(0.85, plant * 0.11))
     }
@@ -253,8 +256,8 @@ export function footprints(root, mobile) {
 }
 
 export function snow(root, blocks, index, surfaces, pack, mobile) {
-  const ground = driftField(root, blocks, surfaces.floor, pack, mobile)
-  const step = footprints(root, mobile)
+  const ground = driftField(root, blocks, surfaces.floor, pack, mobile, index)
+  const step = footprints(root, mobile, index)
   const falling = index === 5 || index === 2 || index === 4
   let flakes
   if (falling) {

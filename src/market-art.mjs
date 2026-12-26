@@ -48,7 +48,7 @@ export function panels(arena, mirror, map, cols, rows) {
     map.anisotropy = 4
     const mesh = new T.Mesh(geo, material)
     arena.add(mesh)
-    mirror.add(mesh.clone())
+    mirror?.add(mesh.clone())
   }
   return add
 }

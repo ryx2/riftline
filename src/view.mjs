@@ -613,6 +613,7 @@ export function createView(canvas, mobile, onStep) {
     arena.userData.stage?.update(-g.time, g.relay, me.team)
     arena.userData.lift?.(-g.time)
     arena.userData.express?.(remaining)
+    arena.userData.consoleUpdate?.(g)
     arena.userData.airborne?.(-g.time)
     if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time
     arena.userData.snow?.(g, !!models.body, dt)

@@ -62,6 +62,28 @@ async function client(touch) {
         perk3: 0,
       }))
         localStorage.setItem('rift-' + key, value)
+      if (arena === 0) {
+        // Observe the actual site plan shader on each device, including the
+        // guest that reconstructs Relay state from network frames.
+        const gl = WebGL2RenderingContext.prototype
+        const find = gl.getUniformLocation,
+          upload = gl.uniform4f
+        const signals = new WeakSet()
+        gl.getUniformLocation = function (program, name) {
+          const location = find.call(this, program, name)
+          if (location && name === 'signal') signals.add(location)
+          return location
+        }
+        gl.uniform4f = function (location, time, x, z, remaining) {
+          if (signals.has(location) && remaining > 0 && remaining <= 1) {
+            const previous = window.sitePlan
+            if (previous && previous.x === x && previous.z === z && remaining < previous.remaining)
+              window.tracked = { x, z }
+            window.sitePlan = { x, z, remaining }
+          }
+          return upload.call(this, location, time, x, z, remaining)
+        }
+      }
       if (arena === 11) {
         // Observe the actual GPU clock and decoded train cue on both pages.
         const gl = WebGL2RenderingContext.prototype
@@ -108,6 +130,7 @@ async function client(touch) {
           window.drop = () => this.close()
         }
         if (msg.type === 'frames-1' && msg.players.length === 2) {
+          if (arena === 0) window.objective = msg.relay.zones[msg.relay.index]
           const p = msg.players[1]
           if (p[30] > 0) window.sawSlide = true
           window.corrections = p[24]
@@ -206,6 +229,16 @@ try {
   assert.equal(before.team, 0)
   assert.equal(before.kit, 3)
   console.log('Host confirmed guest shot')
+  if (arena === 0) {
+    const objective = await host.evaluate(() => window.objective)
+    for (const page of [host, guest]) {
+      await page.waitForFunction(
+        (point) => window.tracked?.x === point.x && window.tracked?.z === point.z,
+        objective,
+      )
+    }
+    console.log('Both lab displays tracked the current Relay point and countdown on host and guest')
+  }
   if (arena === 11) {
     await Promise.all(
       [host, guest].map((p) => p.waitForFunction(() => Object.values(window.rail).every(Boolean))),
