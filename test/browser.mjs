@@ -15,16 +15,20 @@ try {
     })
     page.setDefaultTimeout(60000)
     const errors = []
+    let districtTextures = 0
     let models = 0,
       banks = 0
     page.on('response', (res) => {
+      if (/\/(shopfronts|market-goods)\.webp$/.test(res.url()) && res.ok()) districtTextures++
       if (res.url().endsWith('/field.wav') && res.ok()) banks++
       if (res.url().endsWith('/operator.glb') && res.ok()) models++
     })
     page.on('console', (msg) => {
       if (
         msg.type() === 'error' ||
-        /backup character|backup weapon|Model unavailable|Sound bank unavailable/.test(msg.text())
+        /backup character|backup weapon|Model unavailable|Shopfront texture unavailable|Sound bank unavailable/.test(
+          msg.text(),
+        )
       )
         errors.push(msg.text())
     })
@@ -87,7 +91,7 @@ try {
     assert.equal(await page.inputValue('#mode'), '3')
     await press('#edit')
     await press('#tabMap')
-    await press('#mapGrid [data-index="26"]')
+    await press(touch ? '#mapGrid [data-index="12"]' : '#mapGrid [data-index="26"]')
     await press('#modeGrid [data-index="0"]')
     await press('#botGrid [data-index="4"]')
     await press('#tabClasses')
@@ -152,6 +156,7 @@ try {
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
     assert.equal(banks, 1)
     assert.equal(models, 1)
+    assert.equal(districtTextures, touch ? 2 : 0)
     assert.deepEqual(errors, [])
     console.log(
       touch ? 'Touch' : 'Desktop',

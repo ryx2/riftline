@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { assetURL } from './materials.mjs'
+import { maps } from './maps.mjs'
 import { finishTile } from './finishes.mjs'
 import { clamp, guns, reloadTime } from './sim.mjs'
 
@@ -69,7 +70,9 @@ function longarm(type) {
 // The pattern stays attached to the cloth when elbows and knees flex.
 function uniform(base, index) {
   const m = base.clone()
+  m.userData.neon = { value: 0 }
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.neon = m.userData.neon
     shader.uniforms.cloth = { value: finishTile() }
     shader.uniforms.dye = { value: new T.Color(kitColors[index % kitColors.length]) }
     const share = 'varying vec3 vRest;\n'
@@ -78,7 +81,7 @@ function uniform(base, index) {
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest=position;')
     shader.fragmentShader =
       share +
-      'uniform sampler2D cloth; uniform vec3 dye;\n' +
+      'uniform sampler2D cloth; uniform vec3 dye; uniform float neon;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -100,6 +103,15 @@ function uniform(base, index) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.154,.029)*detail*(.7+.56*noise),tape);
     `,
       )
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      // Cool skylight on the silhouette and warm bounce from the stalls.
+      float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+      outgoingLight+=neon*(vec3(.13,.35,.5)*rim+diffuseColor.rgb*vec3(.66,.32,.18)+vec3(.42,.068,.01)*tape);
+      #include <opaque_fragment>
+    `,
+    )
   }
   return m
 }
@@ -182,6 +194,7 @@ export function poseOperator(root, source, index, mobile) {
     health = 100,
     fall = 0
   function update(game, p, dt, dx, dz, reset) {
+    skin.material.userData.neon.value = maps[game.map]?.region === 2 ? 1 : 0
     const k = 1 - Math.exp(-14 * dt)
     if (reset) {
       vx = vz = stride = recoil = 0

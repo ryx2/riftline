@@ -62,3 +62,7 @@ The twelve class portraits in operators.webp were generated for Riftline with Op
 ## Weapon art
 
 The 28 arm*.glb files are adaptations of the [Mega Weapon Pack](https://3dassets.dev/packs/mega-weapon-pack) by 3DAssets.dev under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The models were rescaled, fitted for the first-person camera and sight mounts, given vertex colors, grouped by moving part and compressed with meshoptimizer. The game adds optics, surface wear, reload and firing motion.
+
+## Metro district
+
+The shopfronts and market-goods texture atlases were generated for this game using OpenAI ImageGen. The signs, paper lanterns, skyline, stall structures, lighting and rain ripples are generated in Three.js. Storefront lettering is decorative.

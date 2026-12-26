@@ -88,7 +88,7 @@ export function setup(read, save, show) {
     map: maps.map(({ name }, i) => {
       const b = tile('mapGrid', i, '<span>' + name + '</span>', () => choose('map', i))
       b.style.backgroundImage = mapImage(i)
-      if (i === REDOUBT) $('mapGrid').prepend(b)
+      if (i === REDOUBT || i === 12) $('mapGrid').prepend(b)
       return b
     }),
     perk: perks.map(({ name, detail }, i) =>
