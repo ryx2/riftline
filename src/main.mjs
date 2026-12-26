@@ -1,3 +1,4 @@
+import { warnings, reticle } from './feedback.mjs'
 import { highlight } from './highlight.mjs'
 import { guestFire } from './guest-fire.mjs'
 import { playback } from './playback.mjs'
@@ -47,6 +48,7 @@ let input = blank(),
   keys = new Set(),
   feed = [],
   hitUntil = 0,
+  lethalUntil = 0,
   killUntil = 0,
   hurtUntil = 0,
   radarTime = 0,
@@ -59,6 +61,7 @@ let input = blank(),
 let context,
   sound,
   muted = false
+const incoming = warnings($('incoming').children)
 const hud = $('hud'),
   canvas = $('world'),
   menu = $('menu')
@@ -327,7 +330,8 @@ function begin(g, id) {
   trigger = timeline ? guestFire(me) : null
   timeline?.push(g, performance.now())
   feed = []
-  hitUntil = killUntil = hurtUntil = acc = netTime = 0
+  incoming.clear()
+  lethalUntil = hitUntil = killUntil = hurtUntil = acc = netTime = 0
   prev = performance.now()
   preview?.play(false)
   $('home').hidden = true
@@ -707,11 +711,12 @@ function event(e, now) {
   if (!q) return
   sound?.impact(e, p, me)
   if (q === me) {
+    incoming.hit(p, me, now)
     hurtUntil = now + 210
   }
   if (p === me) {
-    hitUntil = now + 145
-    $('hit').style.color = e.kill ? '#ff5522' : 'white'
+    if (e.kill) lethalUntil = now + 275
+    hitUntil = Math.max(lethalUntil, now + 165)
     if (e.kill) {
       killUntil = now + 1400
       $('kill').textContent =
@@ -810,10 +815,27 @@ function ui(now) {
     t = Math.ceil(game.time),
     dead = !me.hp,
     over = game.over > 0
-  $('damage').style.opacity = now < hurtUntil ? '.76' : me.hp < 35 ? '.32' : '0'
+  if (over || dead) incoming.clear()
+  else incoming.draw(me.yaw, now)
+  $('damage').style.opacity = over ? '0' : now < hurtUntil ? '.76' : me.hp < 35 ? '.32' : '0'
   $('kill').hidden = now >= killUntil || dead || over
-  $('hit').hidden = now >= hitUntil || over
-  $('cross').hidden = dead || over || input.ads
+  const hit = $('hit'),
+    cross = $('cross')
+  hit.hidden = now >= hitUntil || dead || over
+  if (!hit.hidden) {
+    const lethal = now < lethalUntil
+    const t = (hitUntil - now) / (lethal ? 275 : 165)
+    hit.style.color = lethal ? '#ff542f' : 'white'
+    hit.style.opacity = String(Math.min(1, t * 2.6))
+    hit.style.transform =
+      'translate(-50%,-50%) rotate(45deg) scale(' + ((lethal ? 1.28 : 1) + 0.39 * t * t * t) + ')'
+  }
+  cross.hidden = dead || over || input.ads
+  if (!cross.hidden) {
+    cross.classList.toggle('confirmed', !hit.hidden)
+    const diameter = (reticle(me, gun, innerWidth, innerHeight) + 6) * 2 + 'px'
+    if (cross.style.width !== diameter) cross.style.width = cross.style.height = diameter
+  }
   const clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
   const relay = game.relay
   $('waypoint').hidden = !relay || over
@@ -1011,6 +1033,8 @@ function frame(now) {
   }
   if (lastLife !== me.life) {
     lastLife = me.life
+    incoming.clear()
+    hitUntil = lethalUntil = hurtUntil = killUntil = 0
     hintsUntil = 0
     reset()
   }
