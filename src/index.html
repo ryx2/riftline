@@ -66,24 +66,14 @@ article button{width:100%}
 #incoming i:before,#incoming i:after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from -24deg,transparent,#f62c0a 15deg,#ff5016 24deg,#f62c0a 33deg,transparent 48deg);mask-image:radial-gradient(closest-side,transparent 91%,black 93% 99%,transparent)}
 #incoming i:after{inset:-4%;background:#ffe3bf;border-radius:0;clip-path:polygon(47.5% 4%,52.5% 4%,50% 0);mask-image:none}
 #scorebar,#kill,#board,#reload,#center{left:50%;transform:translateX(-50%);text-align:center}
-#scorebar{top:4%;width:max-content;padding:9px 15px;background:#061423c9;border-bottom:2px solid var(--orange);font-size:15px}
 #pause{top:4%;right:max(3vw,env(safe-area-inset-right));height:38px;width:42px}
-#radar{width:clamp(100px,15vw,174px);left:max(3vw,env(safe-area-inset-left));top:4%;border:var(--border)}
-#feed{right:3%;top:calc(4% + 49px);text-align:right;font-size:12px;line-height:1.85}
-#health,#ammo{bottom:6%;background:#061423c9;padding:12px 16px}
-#health{left:4%;min-width:150px}
-#health div{height:5px;background:#576676;margin-top:6px}
 #hp{display:block;background:#fff;height:100%}
-#ammo{right:4%;text-align:right}
-#ammo b{font-size:25px;letter-spacing:0}
 #cross,#hit{top:50%;left:50%;transform:translate(-50%,-50%);width:25px;height:25px;filter:drop-shadow(0px 1px 1px #000)}
 #cross{background:radial-gradient(circle,#fff 0 1.5px,transparent 2px),linear-gradient(white,white) center/100% 2px no-repeat,linear-gradient(white,white) center/2px 100% no-repeat;mask-image:radial-gradient(circle closest-side,black 2px, transparent 2px calc(100% - 6px),black calc(100% - 6px))}
 #cross.confirmed{background:radial-gradient(circle,#fff 0 1.5px,transparent 2px)}
 #plate{position:absolute;top:50%;left:calc(50% + 24px);width:19px;height:21px;color:#80edff;filter:drop-shadow(0 1px 2px #051726)}
 #hit{transform:translate(-50%,-50%) rotate(45deg);color:white;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;mask-image:radial-gradient(circle,transparent 5px,black 5px)}
-#kill{top:60%;font-size:15px;color:#ffdb9e;background:#08121da6;padding:8px 14px}
 #center{top:38%;font-size:clamp(18px,3vw,36px);width:100%}
-#reload{bottom:22%;font-size:12px}
 #board{top:50%;transform:translate(-50%,-50%);width:min(440px,86vw);background:#061423ee;max-height:95%;overflow:auto;border-top:3px solid var(--orange);padding:20px;pointer-events:auto}
 table{width:100%;border-collapse:collapse;text-align:left;margin-top:8px}
 td,th{padding:7px;border-top:1px solid #fff3;font-size:13px}
@@ -99,9 +89,6 @@ th{color:#b8c6d7}
 #stance{position:absolute;bottom:calc(100% + 2px);left:0;letter-spacing:.12em;font-size:10px;color:#ffc274}
 #touch #crouch.on,#touch #aim.on{background:#f56823}
 @media(pointer:coarse),(max-height:560px){
- #health,#ammo{padding:5px 10px;bottom:3%;font-size:11px}
- #health{min-width:110px}#ammo b{font-size:16px}
- #radar{width:90px}#scorebar{font-size:12px}#feed{font-size:10px}
  #board{padding:10px}td,th{padding:4px}
 }
 @media(max-aspect-ratio:1/1){
@@ -109,7 +96,6 @@ th{color:#b8c6d7}
  #intro{top:auto;bottom:9%;left:7%;width:min(86%,480px);transform:none}
  #intro .mode{margin-bottom:22px}
  footer{bottom:3%}footer .meta,.brand span{display:none}
- #feed{top:13%;font-size:10px}#radar{top:12%}
  #stick{width:105px;height:105px;left:4%}#nub{top:25px;left:25px}
 }
 @media(max-height:640px) and (orientation:landscape){
@@ -229,25 +215,12 @@ th{color:#b8c6d7}
 #stageMap{font-size:10px;color:#dee6ed}
 #stageTrack{height:3px;width:134px;background:#fff3;margin:12px auto 0}
 #stageProgress{height:100%;background:var(--orange);transform-origin:left;transition:transform .21s}
-#hud{--mapW:clamp(106px,13vw,165px);--inset:max(3vw,env(safe-area-inset-left));font-family:Arial,sans-serif;text-shadow:0 1px 3px #000,0 0 10px #000b}
+#hud{--inset:max(3vw,env(safe-area-inset-left));font-family:Arial,sans-serif;text-shadow:0 1px 3px #000,0 0 10px #000b}
 #compass{position:absolute;width:min(38vw,365px);top:2%;left:50%;transform:translateX(-50%);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 #intel{top:calc(2% + min(3.15vw,31px));background:none;color:#ffdf9b;font-size:10px;letter-spacing:.14em}
-#scorebar,#health,#ammo{background:linear-gradient(0deg,#020b1644,transparent);border:0}
-#radar{width:var(--mapW);left:var(--inset);border:1px solid #fff5;box-shadow:0 3px 25px #0002}
-#scorebar{left:var(--inset);top:calc(4% + var(--mapW)*.79);transform:none;font-size:12px;letter-spacing:.04em;padding:8px 3px;border-bottom:1px solid #ffffff6b}
-#ammo{font-size:14px;right:4%;bottom:5%;padding:6px 0;min-width:118px;border-bottom:2px solid #ffbe75}
-#ammo span{display:block;font-size:10px;letter-spacing:.12em}
-#ammo b{font-size:32px;font-weight:500}
-#health{padding:6px 0;font-size:12px;min-width:154px}
-#health div{height:4px}
 #cross{opacity:.91}
 #pause{border:none;background:#10192355}
-@media(pointer:coarse),(max-height:560px){
- #hud{--mapW:89px}#scorebar{font-size:10px;padding:5px 2px}
- #ammo{min-width:85px;bottom:3%;font-size:11px;padding:2px 0}#ammo b{font-size:19px}#ammo span{font-size:9px}
- #health{font-size:10px;min-width:112px;bottom:2%}#intel{font-size:9px}
-}
-@media(max-aspect-ratio:1/1){#compass{top:4%;width:60vw}#intel{top:7%}#scorebar{top:calc(12% + var(--mapW)*.79)}}
+@media(max-aspect-ratio:1/1){#compass{top:4%;width:60vw}#intel{top:7%}}
 #touch button svg{width:53%;height:53%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;pointer-events:none;filter:drop-shadow(0 1px 3px #0008)}
 #touch button{display:grid;place-items:center}
 #touch #shoot:active{background:#f8692da6}
@@ -275,6 +248,7 @@ th{color:#b8c6d7}
 #touch.labels:before{content:'Drag to look';position:absolute;bottom:7%;left:50%;transform:translateX(-50%);font-size:10px}
 @media(max-width:960px){#reminder{bottom:16%;flex-wrap:wrap;width:80%}}
 /*MENU*/
+/*HUD*/
 </style>
 </head>
 <body>
@@ -307,9 +281,9 @@ th{color:#b8c6d7}
 <div id="briefControls"></div><div id="briefStatus">Loading arena</div></div>
 <div id="highlight" hidden><div id="replayTitle"></div><div id="replayInfo"><div id="replayName"></div><div id="replayDetail"></div></div><button id="skipReplay" aria-label="Skip replay"></button><div id="replayLine"></div></div>
 <div id="staging" role="status" hidden><div id="stageTitle"></div><strong id="stageValue"></strong><div id="stageMap"></div><div id="stageTrack"><div id="stageProgress"></div></div></div>
-<div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><div id="incoming" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
+<div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><div id="incoming" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="420" height="330"></canvas><button id="scorebar" aria-controls="board" title="Standings"></button><div id="feed"></div>
 <button id="pause" aria-label="Match menu">Ⅱ</button>
-<div id="health"><span id="stance" hidden>Crouched</span><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
+<div id="health"><span id="idPhoto"></span><span><span id="stance" hidden>Crouched</span><span id="hptext"></span><span class="life"><span id="hp"></span></span></span></div><div id="ammo"></div>
 <div id="cross"></div><div id="hit" hidden></div>
 <span id="plate" role="img" aria-label="Armor broken" hidden><svg viewBox="0 0 22 24" fill="currentColor"><path d="M1 4 11 1 6 10 10 11 6 20Q1 16 1 11Z"/><path d="M15 2 21 4V11Q21 18 10 23L15 12 10 10Z"/></svg></span><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
 <div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd id="crouchHint">C</kbd> Crouch / slide</span><span><kbd>Esc</kbd> Menu</span></div>

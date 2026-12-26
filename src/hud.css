@@ -1,0 +1,317 @@
+#hud {
+  --mapW: clamp(158px, 13vw, 186px);
+  --mapTop: 4%;
+  --cyan: #80ebff;
+  --red: #ff8c66;
+  --gold: #ffdc87;
+  --edge: max(3vw, env(safe-area-inset-right));
+}
+#compass {
+  background: linear-gradient(#08162740, transparent);
+}
+#radar,
+#scorebar {
+  width: var(--mapW);
+  left: var(--inset);
+  border-radius: 0;
+  box-shadow: 0 3px 16px #01081438;
+}
+#radar {
+  top: var(--mapTop);
+  border: 1px solid #ffffff75;
+  opacity: 0.93;
+}
+#scorebar {
+  top: calc(var(--mapTop) + var(--mapW) * 0.79);
+  transform: none;
+  height: 44px;
+  border: 0;
+  background: #07111ee6;
+  display: flex;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-shadow: inherit;
+}
+#scorebar span {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+}
+#scorebar span:first-child,
+.ally {
+  color: var(--cyan);
+}
+#scorebar span:last-child,
+.hostile {
+  color: var(--red);
+}
+#scorebar span:nth-child(2) {
+  font-size: 14px;
+}
+#scorebar small {
+  color: #c2ceda;
+  font-size: 9px;
+}
+#scorebar strong {
+  font-size: 17px;
+  line-height: 1;
+}
+#scorebar span[style]:after,
+#ammo:after,
+#reload.busy:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(to right, currentColor var(--progress), #ffffff30 var(--progress));
+}
+#scorebar span:last-child:after {
+  transform: scaleX(-1);
+}
+#health,
+#ammo {
+  bottom: 5%;
+  font-size: 12px;
+  height: 50px;
+}
+#health {
+  left: var(--inset);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: linear-gradient(90deg, #09121dd6, transparent);
+  padding-right: 24px;
+}
+#health > span:last-child {
+  width: 128px;
+}
+#idPhoto {
+  height: 100%;
+  border-left: 2px solid var(--gold);
+  clip-path: polygon(0 0, 100% 0, 100% 80%, 80% 100%, 0 100%);
+}
+.life {
+  display: block;
+  margin-top: 6px;
+  background: #020916aa;
+  height: 6px;
+  mask: repeating-linear-gradient(to right, #000 0 calc(20% - 2px), transparent calc(20% - 2px) 20%);
+}
+#ammo {
+  right: var(--edge);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  text-align: right;
+  line-height: 1;
+  column-gap: 10px;
+  background: linear-gradient(270deg, #09121db0, transparent);
+  padding: 0 6px 5px 0;
+}
+#ammo:after {
+  color: var(--gold);
+}
+#ammo b {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+}
+#ammo em {
+  font-style: normal;
+}
+#ammo.low b,
+#ammo.low:after {
+  color: var(--red);
+}
+#ammo > span:first-of-type {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.category {
+  color: #ced7e2;
+}
+.weaponMark {
+  display: inline-block;
+  width: 100px;
+  aspect-ratio: 256/88;
+  background-image: var(--weapons);
+  background-size: 400% 700%;
+  filter: drop-shadow(0 1px 2px #000a);
+}
+#ammo .weaponMark {
+  grid-row: span 2;
+}
+#reload {
+  bottom: 23%;
+  font-size: 12px;
+}
+#reload:not(:empty) {
+  padding: 5px 10px;
+  color: var(--gold);
+  background: #04101dbc;
+}
+#feed {
+  right: var(--edge);
+  top: calc(4% + 47px);
+  font-size: 12px;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+#feed div,
+#kill,
+#kill strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#feed div {
+  background: linear-gradient(270deg, #08131d99, #08131d66 80%, transparent);
+  padding: 2px 6px 2px 16px;
+}
+#feed span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: min(16vw, 17ch);
+}
+#feed .weaponMark {
+  width: 49px;
+  transform: scaleX(-1);
+}
+#feed .self,
+#kill strong {
+  color: var(--gold);
+}
+#hud .sigil {
+  width: 1.3em;
+  height: 1.3em;
+}
+#kill {
+  top: 60%;
+  height: 44px;
+  font-size: 14px;
+  background: linear-gradient(95deg, #0d1b28f2, #08121db8);
+  border-left: 3px solid var(--red);
+  padding-right: 14px;
+  text-align: left;
+}
+#kill small {
+  display: block;
+  font-size: 10px;
+  color: var(--gold);
+  margin-bottom: 2px;
+}
+#kill strong {
+  gap: 0;
+  border-left: 1px solid #fff6;
+  padding-left: 6px;
+}
+@media (max-width: 1100px) {
+  #reminder {
+    bottom: 16%;
+  }
+}
+@media (pointer: coarse), (max-height: 560px) {
+  #hud {
+    --mapW: 116px;
+  }
+  #intel {
+    font-size: 9px;
+  }
+  #scorebar {
+    height: 35px;
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+  #scorebar span:nth-child(2) {
+    font-size: 12px;
+  }
+  #scorebar strong {
+    font-size: 14px;
+  }
+  #scorebar small {
+    font-size: 8px;
+  }
+  #health,
+  #ammo {
+    bottom: max(2%, env(safe-area-inset-bottom));
+    height: 33px;
+    gap: 6px;
+    font-size: 10px;
+  }
+  #health > span:last-child {
+    width: 88px;
+  }
+  .life {
+    height: 4px;
+    margin-top: 4px;
+  }
+  #ammo {
+    column-gap: 6px;
+    row-gap: 0;
+    padding: 0 4px 4px 0;
+  }
+  #ammo .weaponMark {
+    width: 68px;
+  }
+  #ammo > span:first-of-type {
+    font-size: 9px;
+  }
+  #ammo b {
+    font-size: 19px;
+  }
+  .category {
+    display: none;
+  }
+  #feed {
+    font-size: 9px;
+    top: calc(4% + 41px);
+  }
+  #feed div {
+    gap: 5px;
+  }
+  #feed .weaponMark {
+    width: 38px;
+  }
+  #kill {
+    height: 32px;
+    font-size: 11px;
+    top: 59%;
+  }
+  #kill small {
+    font-size: 8px;
+  }
+  #reload {
+    bottom: 21%;
+    font-size: 10px;
+  }
+}
+@media (max-height: 350px) {
+  #hud {
+    --mapW: 102px;
+    --mapTop: 2%;
+  }
+  #feed {
+    top: 15%;
+  }
+  #stance {
+    left: 100%;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #hud {
+    --mapTop: 12%;
+  }
+  #feed {
+    top: 13%;
+  }
+  #feed span {
+    max-width: 18vw;
+  }
+}

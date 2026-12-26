@@ -69,15 +69,6 @@ export function setup(read, save, show) {
       },
     ),
   )
-  function portrait(i) {
-    return (
-      '<span class="portrait" style="background-position:' +
-      ((i % 4) * 100) / 3 +
-      '% ' +
-      Math.floor(i / 4) * 50 +
-      '%"></span>'
-    )
-  }
   const strip = [-1, 0, 1].map((d) => tile('presets', d, '', () => activateSlot(slot + d)))
   function choose(id, i) {
     $(id).value = String(i)
@@ -279,7 +270,7 @@ export function setup(read, save, show) {
   return display
 }
 
-function floorPlan(ctx, map) {
+export function floorPlan(ctx, map) {
   const region = regions[maps[map].region]
   for (const b of layout(map)) {
     if (b.base) {
@@ -369,4 +360,14 @@ export function briefing(game, me) {
   ctx.fillStyle = '#61f0fa'
   ctx.fill()
   ctx.restore()
+}
+
+export function portrait(i) {
+  return (
+    '<span class="portrait" style="background-position:' +
+    ((i % 4) * 100) / 3 +
+    '% ' +
+    Math.floor(i / 4) * 50 +
+    '%"></span>'
+  )
 }
