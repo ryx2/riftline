@@ -1,3 +1,4 @@
+import { contacts } from './contact.mjs'
 import { apron, harbor } from './harbor.mjs'
 import { metro } from './metro.mjs'
 import { casings, poseWeapon, progress, shoulder, viewmodelFov } from './handling.mjs'
@@ -725,7 +726,7 @@ function opponents(scene, mobile, puffMap, flare) {
     const glow = flashSprite(flare)
     glow.visible = false
     g.add(tag, contact)
-    return { g, tag, glow }
+    return { g, tag, glow, contact }
   })
   const fallback = () => {
     for (const slot of slots) {
@@ -744,6 +745,7 @@ function opponents(scene, mobile, puffMap, flare) {
     slots.ready = loading.then(
       (source) => {
         slots.forEach((slot, i) => {
+          slot.contact.visible = false
           slot.actor = poseOperator(slot.g, source, i, mobile)
           slot.actor.weapon.add(slot.glow)
         })
@@ -783,6 +785,9 @@ export function createView(canvas, mobile) {
     sunWeight = -1
     arena = group(scene)
     arena.name = String(index)
+    // The same player IDs and life counters can appear in the next arena.
+    // Do not interpolate their first poses from the previous spawn points.
+    for (const { g } of models) g.userData.id = undefined
     world(arena, index, mobile)
     const loaded = arena
     const curtain = document.getElementById('loading')
@@ -853,6 +858,7 @@ export function createView(canvas, mobile) {
   })
   const flare = flareTexture()
   const models = opponents(scene, mobile, puffMap, flare)
+  const feet = contacts(scene, mobile)
   const impacts = Array.from({ length: mobile ? 8 : 18 }, () => {
     const sprite = new T.Sprite(
       new T.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false, color: 0xe3d6be }),
@@ -898,6 +904,10 @@ export function createView(canvas, mobile) {
     previousYaw = 0,
     kick = 0
   function shot(p, e, mine) {
+    if (e.hit) {
+      const victim = models.find((slot) => slot.g.userData.id === e.hit)
+      victim?.actor?.react(e.x - p.x, e.z - p.z, e.head)
+    }
     if (mine && !e.extra) {
       kick = 1
       if (weapons[e.gun]) brass.eject(weapons[e.gun].g, guns[e.gun].type)
@@ -982,6 +992,10 @@ export function createView(canvas, mobile) {
       m.visible = p.hp > 0 || (!!actor && !actor.fallen && !jump)
       if (actor && m.visible) {
         actor.update(g, p, dt, dx, dz, jump)
+        // Skip small equipment on distant mobile silhouettes. Magnified
+        // views and close-range fights always get the full mesh.
+        actor.gear.visible = !mobile || focus > 0.25 || dist(me, m.position) < (actor.gear.visible ? 15 : 13)
+        feet.add(actor, sun, !mobile || sunlight(m.position.x, m.position.z, sun))
         glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
       } else if (simple) {
         const moving = Math.hypot(dx, dz) > 0.008
@@ -1004,6 +1018,7 @@ export function createView(canvas, mobile) {
       m.userData.id = p.id
       m.userData.life = p.life
     }
+    feet.finish()
     while (j < models.length) models[j++].g.visible = false
     for (const puff of impacts)
       if (puff.visible) {

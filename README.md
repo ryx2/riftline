@@ -8,7 +8,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 [Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
-[Watch a staged Drydock shot, reload and scope transition with game audio](docs/handling.mp4)
+[Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 
 ## Quick start
 
@@ -64,6 +64,10 @@ The rotating preview and first-person view share 28 compressed models. Each weap
 
 Each weapon class has its own aim speed. The camera follows the raised optic and eases back as the weapon lowers. The support hand swaps magazines or loads shells on the match clock, including Quickdraw and Blitz. Nearby shots are panned relative to your view. Distant shots lose volume and high frequencies.
 
+## Opponents
+
+Other players carry simplified versions of all 28 weapons. The game loads them together in one 525 KiB file. Helmet fittings, headsets, pouches and boots move with the skeleton. On phones, the renderer skips small equipment details at distance and restores them when you aim. Shadows follow the boots and limbs without refreshing the full mobile shadow map.
+
 ## Networking and limitations
 
 The game loads PeerJS 1.5.5 from jsDelivr on the first multiplayer action. The public PeerJS service handles signaling. WebRTC carries game messages between the host and each guest. There is no dedicated relay or persistent server. Some cellular, VPN and restrictive NAT networks may fail to connect. Try another network or a different host. Peer connections can reveal network addresses. Share room links only with trusted friends. Rooms have no accounts or anti-cheat.
@@ -90,7 +94,8 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs), [armaments.mjs](src/armaments.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
 - [light.mjs](src/light.mjs) applies filmic tone mapping and tests weapon lighting against cover. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path.
-- [operator.mjs](src/operator.mjs) animates a shared skinned character mesh. Arm and leg positions follow weapon pose, player speed and travel direction.
+- [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
+- [remote-weapons.mjs](tools/remote-weapons.mjs) rebuilds the reduced armory from the checked-in weapon models. Optional dependencies are listed at the top of that script.
 - [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.
 
 ## Credits
