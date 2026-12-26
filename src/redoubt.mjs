@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishTile } from './finishes.mjs'
 import { props } from './props.mjs'
 
 const pi = Math.PI
@@ -35,18 +36,34 @@ function courtyard(root, blocks, floor, pack) {
   floor.customProgramCacheKey = () => 'courtyard'
   floor.onBeforeCompile = (shader) => {
     compile(shader)
+    shader.uniforms.dirt = { value: finishTile() }
     shader.uniforms.groundAO = { value: ao }
     shader.fragmentShader =
-      'uniform sampler2D groundAO;\n' +
+      'uniform sampler2D groundAO; uniform sampler2D dirt;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
      #include <color_fragment>
      float contact=texture2D(groundAO,vSite.xz/64.+.5).r;
      vec3 grit=texture2D(map,mat2(.61,-.79,.79,.61)*vMapUv*.43).rgb;
-     float tracks=smoothstep(.1,.45,grit.r);
-     diffuseColor.rgb=mix(diffuseColor.rgb,grit*.75,tracks*.42);
-     diffuseColor.rgb*=contact*vec3(1.,.95,.84);
+     vec2 road=vSite.xz;
+     vec4 spread=texture2D(dirt,road*.062);
+     float coverageMix=smoothstep(.34,.62,spread.b);
+     diffuseColor.rgb=mix(diffuseColor.rgb,grit*.81,coverageMix*.68);
+     diffuseColor.rgb*=mix(vec3(.54,.49,.42),vec3(1.07,1.,.94),coverageMix);
+     // A winding pair of worn tracks. Keep the center and shoulders rough.
+     float center=1.21*sin(road.y*.26)+.14*sin(road.y*.57);
+     float lane=abs(road.x-center);
+     float path=abs(lane-.83)+.083*(spread.r-.5);
+     float wear=1.-smoothstep(.08,.29,path);
+     float silt=1.-smoothstep(.48,1.42,lane);
+     float tread=abs(fract(road.y*6.4+abs(lane-.83)*2.2)-.5);
+     float print=(1.-smoothstep(.14,.235,tread))*(1.-smoothstep(.112,.14,path));
+     float worn=smoothstep(.3,.57,spread.b*.63+spread.r*.37);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.204,.114),silt*.23+wear*.2);
+     diffuseColor.rgb*=1.-.24*wear-.25*print*worn;
+     float vault=smoothstep(.08,2.8,abs(road.y))+smoothstep(1.85,3.4,abs(road.x));
+     diffuseColor.rgb*=contact*mix(.39,1.,min(1.,vault));
    `,
       )
   }
@@ -70,10 +87,30 @@ function shade(root, x, z, w, d, height, tint) {
     p.setXYZ(i, p.getX(i) * (1 - 0.075 * (1 - t * t)), y, p.getY(i) * (1 - 0.14 * (1 - u * u)))
   }
   geo.computeVertexNormals()
-  const canvas = new T.Mesh(
-    geo,
-    new T.MeshStandardMaterial({ color: tint, side: T.DoubleSide, roughness: 0.96 }),
-  )
+  const sail = new T.MeshStandardMaterial({ color: tint, roughness: 0.96, side: T.DoubleSide })
+  sail.onBeforeCompile = (shader) => {
+    shader.uniforms.weave = { value: finishTile() }
+    shader.vertexShader =
+      'varying vec2 vCloth;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth=uv;')
+    shader.fragmentShader =
+      'varying vec2 vCloth; uniform sampler2D weave;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec2 edge=min(vCloth,1.-vCloth);
+      float hem=min(edge.x,edge.y);
+      float seam=abs(fract(vCloth.x*7.)-.5);
+      vec4 thread=texture2D(weave,vCloth*vec2(3.,2.));
+      diffuseColor.rgb*=.65+thread.b*.62+thread.a*.39;
+      diffuseColor.rgb*=.53+.47*smoothstep(.009,.01,hem);
+      diffuseColor.rgb*=.76+.24*smoothstep(.006,.016,seam);
+      totalEmissiveRadiance+=diffuseColor.rgb*(.18+.56*thread.b);
+    `,
+      )
+  }
+  const canvas = new T.Mesh(geo, sail)
   canvas.position.set(x, height, z)
   canvas.castShadow = canvas.receiveShadow = true
   root.add(canvas)
@@ -181,7 +218,7 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
       last = q
     }
   }
-  root.fog = new T.FogExp2(0xffdfb4, 0.019)
+  root.fog = new T.FogExp2(0xffdfb4, 0.014)
   courtyard(root, blocks, surfaces.floor, pack)
   fort('gate', 0, -0.29, 0, 2.15, 6.69, 7.88, pi2)
   for (const s of [-1, 1]) {
@@ -323,6 +360,47 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile) {
     for (let j = 0; j < 9; j++) {
       const size = 1.6 + random() * 2.05
       rock(s * (23.29 + random()), -15 + j * 3.7, size, 1.8 + random() * 2, size)
+    }
+  }
+  // The heavy grate is raised clear of the arch's playable opening.
+  for (let j = -6; j <= 6; j++) {
+    const bottom = 3.96 - 0.014 * j * j
+    const x = j * 0.227
+    steel(x, (bottom + 5.52) / 2, 0, 0.052, 5.52 - bottom, 0.063, 0x39312b)
+    wire(v(x, bottom - 0.09, 0), v(x, bottom + 0.035, 0), 0.074, 0x281e19)
+  }
+  for (let i = 0; i < 4; i++) {
+    const y = 4.13 + i * 0.246
+    steel(0, y, 0, 3.22, 0.056, 0.094, 0x2f2820)
+    for (let j = -6; j <= 6; j += 2) wire(v(j * 0.227, y, -0.057), v(j * 0.227, y, 0.057), 0.031, 0x966239)
+  }
+  for (const s of [-1, 1]) {
+    // Suspended industrial lamps trace the center crossing.
+    const a = v(-5.6, 6.42, s * 3.35),
+      b = v(5.6, 6.18, s * 3.35)
+    lead(a, b, 0.83)
+    for (let i = 2; i < 16; i += 3) {
+      const p = a.clone().lerp(b, i / 16)
+      p.y -= 0.83 * Math.sin((i * pi) / 16)
+      const drop = 0.22 + Math.sin(i * 17) * 0.092
+      wire(p, p.clone().add(v(0, -drop, 0)), 0.018)
+      steel(p.x, p.y - drop, p.z, 0.084, 0.122, 0.084, 0x39322e, cable)
+      steel(p.x, p.y - drop - 0.06, p.z, 0.32, 0.04, 0.32, 0x3e3934, cable)
+      steel(p.x, p.y - drop - 0.127, p.z, 0.089, 0.108, 0.089, 0xffe5ae, cable, 0, 0, 0, false)
+      for (let j of [-1, 1])
+        wire(
+          p.clone().add(v(0.078 * j, -drop - 0.062, 0)),
+          p.clone().add(v(0.042 * j, -drop - 0.19, 0)),
+          0.011,
+        )
+    }
+    // Dry brush and gravel collect at the edge of the narrow approach.
+    for (let i = 0; i < 4; i++) {
+      const x = s * (2.94 + 0.32 * i),
+        z = s * (6.9 + 0.74 * i)
+      place('grass_medium_01', x, -0.063, z, 0.61 + i * 0.17, 0.62 + i * 0.066, 0.52 + i * 0.16, random() * 6)
+      bush(x + 0.24 * s, z, 0.44 + 0.58 * random())
+      place('namaqualand_stones_01', x, -0.032, z, 0.97, 0.153, 0.68, random() * 6)
     }
   }
   // Invisible walls outside the playable area backstop the door openings.
