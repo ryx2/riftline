@@ -1,24 +1,29 @@
-// Opt-in test. Real PeerJS signaling and WebRTC with two headless profiles.
+// Opt-in test. Real PeerJS signaling and WebRTC with two headless browsers.
 // A host observes only the public state sent to the guest. Never log tickets.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
 const origin = process.argv[2] || 'https://riftline.test/'
 const arena = Number(process.env.RIFT_ARENA ?? 21)
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: [
-    '--mute-audio',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
-    '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding',
-  ],
-})
+const launch = () =>
+  chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args: [
+      '--mute-audio',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+    ],
+  })
+// Separate GPU processes keep the software-rendered host from starving
+// shader compilation in the other browser during a full reload.
+const browser = await launch()
+let phone
 const errors = []
 async function client(touch) {
-  const page = await browser.newPage({
+  const page = await (touch ? phone : browser).newPage({
     viewport: { width: 844, height: 390 },
     isMobile: touch,
     hasTouch: touch,
@@ -91,6 +96,7 @@ async function client(touch) {
   return page
 }
 try {
+  phone = await launch()
   const host = await client(false),
     guest = await client(true)
   await host.click('#host')
@@ -121,14 +127,17 @@ try {
   await guest.waitForFunction((ammo) => +document.querySelector('#ammo b').textContent === ammo, before.ammo)
   assert.deepEqual(await host.evaluate(() => window.stats), before)
   console.log('Restored guest after a forced WebRTC disconnect')
+  console.log('Refreshing guest')
   await guest.reload()
   await guest.waitForSelector('#acceptInvite')
   assert.match(await guest.textContent('#acceptInvite'), /^Rejoin /)
   await guest.tap('#acceptInvite')
+  console.log('Selected rejoin')
   await guest.waitForSelector('#intel:not(:empty)')
   await guest.waitForSelector('#loading', { state: 'hidden' })
   await guest.waitForFunction((ammo) => +document.querySelector('#ammo b').textContent === ammo, before.ammo)
   assert.deepEqual(await host.evaluate(() => window.stats), before)
+  console.log('Arena loaded after refresh')
   await guest.waitForSelector('#menu', { state: 'hidden' })
   await guest.tap('#shoot')
   await host.waitForFunction((n) => window.stats.shots > n, before.shots)
@@ -145,5 +154,5 @@ try {
   assert.deepEqual(errors, [])
   console.log('Voluntary exit cleared the rejoin ticket')
 } finally {
-  await browser.close()
+  await Promise.all([browser.close(), phone?.close()])
 }
