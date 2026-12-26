@@ -51,7 +51,9 @@ export function hold(g, dt, limit) {
   while (dt > 0) {
     const step = Math.min(dt, r.remaining)
     const zone = target(r)
-    const inside = g.players.filter((p) => p.hp > 0 && Math.hypot(p.x - zone.x, p.z - zone.z) <= RADIUS)
+    const inside = g.players.filter(
+      (p) => !p.away && p.hp > 0 && Math.hypot(p.x - zone.x, p.z - zone.z) <= RADIUS,
+    )
     let team = -1
     for (const p of inside) {
       p.shield = 0

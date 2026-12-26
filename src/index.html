@@ -338,7 +338,9 @@ th{color:#b8c6d7}
 <button id="done" class="primary">Equip</button>
 </article>
 <article id="setup" hidden><h2>Join a room</h2><div class="stack"><label>Room code<input id="roomInput" maxlength="6" placeholder="ABC123" autocomplete="off" spellcheck="false"></label><button id="connect" class="primary">Join match</button><button class="back text">Back</button></div></article>
-<article id="wait" hidden><h2><span id="status">Connecting…</span></h2><button class="back">Cancel</button></article>
+<article id="wait" hidden><h2><span id="status" role="status">Connecting…</span></h2>
+<div id="retryInfo" hidden><div class="signalBar"></div><p>Trying to restore your spot for up to 30 seconds.</p><div id="retryCount" class="meta"></div></div>
+<button class="back">Cancel</button></article>
 <article id="lobby" hidden>
 <h2>Private room</h2>
 <div id="roomLayout">

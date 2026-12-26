@@ -95,6 +95,8 @@ Other players carry simplified versions of all 28 weapons. The game loads them t
 
 The game loads PeerJS 1.5.5 from jsDelivr on the first multiplayer action. The public PeerJS service handles signaling. WebRTC carries game messages between the host and each guest. There is no dedicated relay or persistent server. Some cellular, VPN and restrictive NAT networks may fail to connect. Try another network or a different host. Peer connections can reveal network addresses. Share room links only with trusted friends. Rooms have no accounts or anti-cheat.
 
+If a guest disconnects, the host reserves their spot for 30 seconds. Guests retry automatically and can also select **Rejoin** after refreshing the same tab when session storage is available. The match keeps running. Disconnected players can take damage, cannot score on a Relay point and wait to respawn until they return. Leaving while connected releases the spot immediately. Closing the host ends the room.
+
 The host runs firing, collision checks, bot navigation, health, scoring, spawns and rounds. Guests predict their own movement and weapon feedback. A tap immediately plays the shot, moves the gun, ejects a case and updates the ammo display. The host confirms each volley and corrects the display if the shot was refused. Only confirmed shots can produce impact sounds, hit markers or damage. Other players move between recent host positions using a short playback delay that adapts to uneven delivery. Health, scores and hit markers use the latest update. The host skips obsolete positions on a backed-up connection and sends fresh shot events when it drains. Stalls longer than 128 shot events can lose visual or audio cues. Older clients use the previous snapshot format.
 
 Run `node test/stream-benchmark.mjs` to compare the two formats over one simulated minute of Switchback Relay at 20 updates per second, with two idle players and six bots. It measures serialized game messages to one guest. Network overhead and signaling traffic are excluded.
@@ -112,6 +114,8 @@ python3 -m http.server 8080 --directory dist
 Open [localhost](http://localhost:8080). Run `npm run build` after editing the source. Tests rebuild the game, simulate peer traffic and check game rules, spawn connectivity, weapon handling, scene construction and both control schemes. The renderer in the unit tests is a stub.
 
 With Chrome installed, run `npm run test:browser` for a headless Playwright check of the WebGL game. It runs desktop and touch controls in isolated profiles, serves local files in memory, mutes audio and counts pointer lock requests without capturing your mouse.
+
+After building, run `node test/reconnect.mjs` for an optional two-player test using Chrome and the public PeerJS service. This requires internet access. It interrupts a real WebRTC connection, refreshes the guest tab and verifies that the same player can fire again.
 
 For a self-contained offline practice file, run `npm run standalone` and open `Riftline.html`. Multiplayer requires internet access. To deploy on Vercel, import this repository. The included configuration builds and serves `dist`.
 

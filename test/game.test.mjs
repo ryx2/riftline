@@ -494,3 +494,132 @@ test('late load timeout and leaving players cannot keep a room waiting forever',
     assert.equal(host.game.warmup, undefined)
   }
 })
+
+async function recoveryFixture(t, syncStart = false) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const code = randomCode()
+  const log = { retries: [], errors: [], frames: [] }
+  const ui = {
+    syncStart,
+    fail(reason) {
+      log.errors.push(reason)
+    },
+    lobby(msg) {
+      log.roster = msg
+    },
+    reconnecting(attempt) {
+      log.retries.push(attempt)
+    },
+    remember(key) {
+      log.key = key
+    },
+    state(game, id, resumed) {
+      log.frames.push({ game, id, resumed })
+    },
+  }
+  const host = room(Peer, code, true, { name: 'Host', mode: 4 }, ui)
+  await wait()
+  const guest = room(Peer, code, false, { name: 'Guest', kit: 3, perk: 2, gun: 4 }, ui)
+  await wait()
+  const pipe = [...peers.values()].find((p) => p.c?.open).c
+  t.after(() => {
+    guest.stop()
+    host.stop()
+    t.mock.timers.tick(600)
+  })
+  const request = async (resume) => {
+    const p = new Peer(),
+      replies = []
+    const c = p.connect('riftline-v2-' + code)
+    c.on('data', (m) => replies.push(m))
+    c.on('open', () => c.send({ type: 'join', name: 'Guest', format: 'frames-1', resume }))
+    await wait()
+    p.destroy()
+    return replies
+  }
+  return { host, guest, pipe, log, request, player: host.game.players[1] }
+}
+
+test('a dropped guest reclaims their own life, team and score without stale input or Relay points', async (t) => {
+  const { host, pipe, log, player, guest } = await recoveryFixture(t)
+  host.switchTeam(1)
+  host.start()
+  await wait()
+  Object.assign(player, host.game.relay.zones[0], { k: 4, d: 1, ammo: 7 })
+  player.input.fire = true
+  pipe.close()
+  assert.equal(player.away, true)
+  assert.deepEqual(player.input, S.blank())
+  assert.deepEqual(log.retries, [1])
+  step(host.game, 120)
+  assert.equal(player.held, 0)
+  assert.equal(player.ammo, 7)
+  assert.ok(!JSON.stringify(S.snapshot(host.game)).includes(log.key))
+  t.mock.timers.tick(350)
+  await wait()
+  const { game, id, resumed } = log.frames.at(-1)
+  assert.ok(resumed)
+  assert.equal(id, player.id)
+  assert.equal(game.players.length, 2)
+  assert.ok(!player.away)
+  const p = game.players[1]
+  assert.deepEqual(
+    [p.team, p.k, p.d, p.ammo, p.life, p.kit, p.gun, p.perk],
+    [0, 4, 1, 7, player.life, 3, 4, 2],
+  )
+  pipe.send({ type: 'leave' })
+  await wait()
+  assert.equal(host.game.players.length, 2)
+  guest.stop()
+  await wait()
+  assert.equal(host.game.players.length, 1)
+  assert.deepEqual(log.errors, [])
+})
+
+test('active, invalid and expired seat requests cannot replace players or consume a slot', async (t) => {
+  const { host, pipe, log, request, guest, player } = await recoveryFixture(t)
+  assert.match(log.key, /^[a-f0-9]{32}$/)
+  assert.ok(!JSON.stringify(log.roster).includes(log.key))
+  assert.deepEqual(await request(log.key), [{ type: 'busy' }])
+  assert.deepEqual(await request('unknown'), [{ type: 'expired' }])
+  assert.equal(host.game.players.length, 2)
+  host.start()
+  await wait()
+  pipe.close()
+  guest.stop()
+  player.hp = 0
+  player.dead = 1
+  step(host.game, 180)
+  assert.equal(player.hp, 0)
+  t.mock.timers.tick(29999)
+  assert.equal(host.game.players.length, 2)
+  t.mock.timers.tick(1)
+  assert.equal(host.game.players.length, 1)
+  assert.deepEqual(await request(log.key), [{ type: 'expired' }])
+  assert.deepEqual(log.errors, [])
+})
+
+test('lobby and warmup survive guest reconnects and host departure stops retries', async (t) => {
+  const { host, pipe, log, guest } = await recoveryFixture(t, true)
+  pipe.close()
+  assert.deepEqual(log.roster.away, [false, true])
+  t.mock.timers.tick(350)
+  await wait()
+  assert.equal(log.roster.away, undefined)
+  host.start()
+  await wait()
+  const next = [...peers.values()].find((p) => p.c?.open).c
+  next.close()
+  t.mock.timers.tick(350)
+  await wait()
+  host.staging(true)
+  assert.equal(host.game.warmup.count, 1)
+  guest.staging(true)
+  await wait()
+  host.staging(true)
+  assert.equal(host.game.warmup.seconds, 3)
+  host.stop()
+  await wait()
+  assert.deepEqual(log.errors, ['The host closed the room.'])
+  assert.deepEqual(log.retries, [1, 1])
+})

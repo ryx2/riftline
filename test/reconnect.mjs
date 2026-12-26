@@ -1,0 +1,128 @@
+// Opt-in test. Real PeerJS signaling and WebRTC with two headless profiles.
+// A host observes only the public state sent to the guest. Never log tickets.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { resolve } from 'node:path'
+const origin = process.argv[2] || 'https://riftline.test/'
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: [
+    '--mute-audio',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+  ],
+})
+const errors = []
+async function client(touch) {
+  const page = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    isMobile: touch,
+    hasTouch: touch,
+    deviceScaleFactor: touch ? 0.75 : 0.5,
+  })
+  page.setDefaultTimeout(60000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (/GL_INVALID|shader error|Sky grid unavailable/.test(m.text())) errors.push(m.text())
+  })
+  if (!process.argv[2]) {
+    await page.route('https://riftline.test/**', (route) => {
+      const p = new URL(route.request().url()).pathname
+      if (p === '/') return route.fulfill({ path: resolve('dist/index.html') })
+      if (/^\/assets\/[\w.-]+\.(webp|glb|wav)$/.test(p)) return route.fulfill({ path: resolve('dist' + p) })
+      return route.abort()
+    })
+  }
+  await page.addInitScript((touch) => {
+    Element.prototype.requestPointerLock = async () => {}
+    for (const [key, value] of Object.entries({
+      name: touch ? 'Guest' : 'Host',
+      arena: 21,
+      mode: 4,
+      bots: 0,
+      slot: touch ? 3 : 0,
+      gun3: 0,
+      perk3: 0,
+    }))
+      localStorage.setItem('rift-' + key, value)
+    const send = RTCDataChannel.prototype.send
+    window.joins = 0
+    RTCDataChannel.prototype.send = function (data) {
+      const text = typeof data === 'string' ? data : new TextDecoder().decode(data)
+      let msg
+      try {
+        msg = JSON.parse(text)
+      } catch {
+        return send.call(this, data)
+      }
+      if (msg.type === 'join') {
+        window.joins++
+        window.drop = () => this.close()
+      }
+      if (msg.type === 'frames-1' && msg.players.length === 2) {
+        const p = msg.players[1]
+        window.stats = { id: p[0], gun: p[2], life: p[5], shots: p[8], ammo: p[14], team: p[25], kit: p[27] }
+      }
+      return send.call(this, data)
+    }
+  }, touch)
+  await page.goto(origin)
+  return page
+}
+try {
+  const host = await client(false),
+    guest = await client(true)
+  await host.click('#host')
+  await host.waitForSelector('#code:not(:empty)')
+  await guest.tap('#join')
+  await guest.fill('#roomInput', await host.locator('#code').textContent())
+  await guest.tap('#connect')
+  await host.waitForSelector('#roster button[data-squad="1"]')
+  await host.click('#roster button[data-squad="1"]')
+  await guest.waitForSelector('#roster span[data-squad="0"]:nth-child(2)')
+  console.log('Joined and switched teams')
+  await host.click('#start')
+  await guest.waitForSelector('#intel:not(:empty)')
+  await guest.waitForSelector('#staging', { state: 'hidden' })
+  await guest.waitForSelector('#loading', { state: 'hidden' })
+  await guest.waitForFunction(() => !document.getElementById('touch').hidden)
+  await guest.tap('#shoot')
+  await host.waitForFunction(() => window.stats?.shots > 0)
+  const before = await host.evaluate(() => window.stats)
+  assert.equal(before.team, 0)
+  assert.equal(before.kit, 3)
+  console.log('Host confirmed guest shot')
+  await guest.evaluate(() => window.drop())
+  await guest.waitForSelector('#retryInfo')
+  if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'reconnecting.jpg') })
+  await guest.waitForFunction(() => window.joins >= 2 && document.querySelector('#wait').hidden)
+  await guest.waitForFunction((ammo) => +document.querySelector('#ammo b').textContent === ammo, before.ammo)
+  assert.deepEqual(await host.evaluate(() => window.stats), before)
+  console.log('Restored guest after a forced WebRTC disconnect')
+  await guest.reload()
+  await guest.waitForSelector('#acceptInvite')
+  assert.match(await guest.textContent('#acceptInvite'), /^Rejoin /)
+  await guest.tap('#acceptInvite')
+  await guest.waitForSelector('#intel:not(:empty)')
+  await guest.waitForSelector('#loading', { state: 'hidden' })
+  await guest.waitForFunction((ammo) => +document.querySelector('#ammo b').textContent === ammo, before.ammo)
+  assert.deepEqual(await host.evaluate(() => window.stats), before)
+  await guest.tap('#shoot')
+  await host.waitForFunction((n) => window.stats.shots > n, before.shots)
+  const after = await host.evaluate(() => window.stats)
+  assert.equal(after.id, before.id)
+  assert.equal(after.team, before.team)
+  assert.equal(after.life, before.life)
+  assert.ok(after.ammo < before.ammo)
+  console.log('Same seat and ammo after reload, host accepted another shot')
+  await guest.tap('#pause')
+  await guest.tap('#leave')
+  assert.equal(await guest.evaluate(() => sessionStorage.getItem('rift-rejoin')), null)
+  assert.deepEqual(errors, [])
+  console.log('Voluntary exit cleared the rejoin ticket')
+} finally {
+  await browser.close()
+}

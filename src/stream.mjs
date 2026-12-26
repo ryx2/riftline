@@ -39,6 +39,7 @@ function packPlayer(p) {
     p.team ?? null,
     p.held == null ? null : milli(p.held),
     p.kit,
+    ...(p.away ? [1] : []),
   ]
 }
 function player([
@@ -70,6 +71,7 @@ function player([
   team,
   held,
   kit,
+  away,
 ]) {
   return {
     id,
@@ -77,6 +79,7 @@ function player([
     gun,
     perk,
     kit: validIndex(classes, kit),
+    ...(away ? { away: true } : {}),
     bot: !!bot,
     life,
     k,
