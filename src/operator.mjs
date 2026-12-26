@@ -367,6 +367,7 @@ export function poseOperator(root, source, index, mobile) {
     stride += (walk - stride) * k
     const heading = gait.orient(turn, vx, vz, dt, reset)
     const cadence = 7.6 + run * 6.8 + Math.max(0, speed - 6.4) * 0.68
+    const previousFoot = phase < pi
     phase = (phase + dt * cadence * walk) % (pi * 2)
     time += dt
     tilt += (p.pitch - tilt) * k
@@ -431,6 +432,8 @@ export function poseOperator(root, source, index, mobile) {
       gait.solve(i, target, pole, rot, euler, hips, step)
       legs[i](target, pole, rot)
     }
+    // Foot IK enters its planted phase at each half cycle.
+    return p.hp && !reset && speed > 0.7 && phase < pi !== previousFoot ? speed : 0
   }
   return {
     rig,

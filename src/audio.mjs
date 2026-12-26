@@ -1,5 +1,5 @@
 import { assetURL } from './materials.mjs'
-import { guns, dist } from './sim.mjs'
+import { guns, dist, sight } from './sim.mjs'
 import { progress } from './handling.mjs'
 
 // All offsets in seconds at the original rate. Include a gap after each
@@ -36,6 +36,15 @@ const bank = {
   impact: [15.3, 0.31],
   low: [15.63, 0.44],
 }
+// Four independent contacts per surface, with a 20ms safety gap per take.
+const floor = ['snow', 'gravel', 'stone', 'grass', 'stone']
+for (const [index, name] of ['grass', 'gravel', 'stone', 'snow'].entries())
+  for (let i = 0; i < 4; i++) bank[name + i] = [16.09 + 0.32 * (index * 4 + i), 0.3]
+
+function direction(p, me, d) {
+  return (0.89 * ((p.x - me.x) * Math.cos(me.yaw) + (p.z - me.z) * Math.sin(me.yaw))) / Math.max(0.1, d)
+}
+
 // Recording, alternate take, base pitch, low-end weight.
 const profiles = [
   ['carbine0', 'carbine1', 1, 0.42],
@@ -109,9 +118,7 @@ export function createSound(ctx) {
   function shot(p, me, id) {
     const own = p === me,
       d = own ? 0 : dist(me, p)
-    const pan = own
-      ? 0
-      : (0.89 * ((p.x - me.x) * Math.cos(me.yaw) + (p.z - me.z) * Math.sin(me.yaw))) / Math.max(0.1, d)
+    const pan = own ? 0 : direction(p, me, d)
     const [main, alternate, pitch, bass] = profiles[id]
     const take = Math.random() < 0.72 ? main : alternate
     const volume = own ? 0.56 : 0.38 / (1 + d * 0.14)
@@ -150,6 +157,31 @@ export function createSound(ctx) {
     const delay = out ? 0.046 : 0
     play('impact', out ? 0.66 : 0.45, rate, 0, delay, out ? 0 : 2600)
     play('impact', e.kill ? 0.39 : 0.25, rate * 0.68, 0, delay + 0.013, 680)
+  }
+  const takes = new WeakMap()
+  function step(region, p, me, speed) {
+    const own = p === me,
+      d = own ? 0 : dist(p, me)
+    if (!me.hp || d >= 16 || speed < 0.5 || !buffer || !bus.gain.value) return
+    const behindCover = !own && !sight(me, p)
+    const weight = Math.min(1, speed / 8.5)
+    const volume = (own ? 0.16 : 0.29 / (1 + 0.29 * d)) * (0.36 + 0.64 * weight)
+    const fade = own ? 1 : Math.min(1, (16 - d) / 6)
+    // Never play the same take on consecutive steps by the same mover.
+    // A guest's own pose is replaced by each snapshot. The bus and the
+    // renderer’s remote position objects stay stable between frames.
+    const mover = own ? bus : p
+    const index = ((takes.get(mover) ?? 0) + 1 + Math.floor(Math.random() * 3)) % 4
+    takes.set(mover, index)
+    const cutoff = behindCover ? 870 : 10500 / (1 + 0.12 * d)
+    play(
+      floor[region] + index,
+      volume * fade * (behindCover ? 0.43 : 1),
+      0.88 + 0.16 * weight + 0.08 * Math.random(),
+      own ? 0 : direction(p, me, d),
+      d / 343,
+      cutoff,
+    )
   }
   let previous = 0,
     aiming = false,
@@ -193,6 +225,7 @@ export function createSound(ctx) {
     play,
     shot,
     impact,
+    step,
     update,
     mute(value) {
       bus.gain.value = value ? 0 : 1

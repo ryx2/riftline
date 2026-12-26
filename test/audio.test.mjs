@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createSound } from '../src/audio.mjs'
-import { guns, reloadTime } from '../src/sim.mjs'
+import { guns, reloadTime, newGame } from '../src/sim.mjs'
 
 test('mixed shots and reload sounds stay within the bank and respect mute and repeated snapshots', async (t) => {
   const data = readFileSync('src/assets/field.wav')
@@ -14,11 +14,17 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
   const node = () => ({ connect: (n) => n })
   const param = () => ({ value: 1 })
   const cues = [],
-    pan = []
+    pan = [],
+    filters = [],
+    gains = []
   const sound = createSound({
     state: 'running',
     currentTime: 0,
-    createGain: () => ({ ...node(), gain: param() }),
+    createGain: () => {
+      const gain = param()
+      gains.push(gain)
+      return { ...node(), gain }
+    },
     createDynamicsCompressor: () => ({
       ...node(),
       threshold: param(),
@@ -27,7 +33,11 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
       attack: param(),
       release: param(),
     }),
-    createBiquadFilter: () => ({ ...node(), frequency: param() }),
+    createBiquadFilter: () => {
+      const frequency = param()
+      filters.push(frequency)
+      return { ...node(), frequency }
+    },
     createStereoPanner: () => {
       const value = param()
       pan.push(value)
@@ -75,7 +85,34 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
   sound.impact({ ...e, volley: 13, hit: 'other' }, p, p)
   assert.equal(cues.length, 4)
   cues.length = 0
+  newGame(26)
+  Object.assign(p, { x: 0, z: 6 })
+  const right = { x: 2, z: 6 },
+    left = { x: -2, z: 6 }
+  sound.step(1, right, p, 6)
+  assert.ok(pan.at(-1).value > 0)
+  assert.ok(filters.at(-1).value > 5000)
+  const clearGain = gains.at(-1).value
+  sound.step(1, left, p, 6)
+  assert.ok(pan.at(-1).value < 0)
+  sound.step(1, { x: 6.86, z: -4 }, p, 6)
+  assert.equal(filters.at(-1).value, 870)
+  assert.ok(gains.at(-1).value < clearGain * 0.43)
+  cues.length = 0
+  for (const [region, index] of [3, 1, 2, 0, 2].entries()) {
+    sound.step(region, p, p, 3)
+    const quiet = gains.at(-1).value
+    sound.step(region, p, p, 8)
+    assert.ok(gains.at(-1).value > quiet)
+    assert.notEqual(cues.at(-1), cues.at(-2))
+    const base = 16.09 + index * 1.28
+    for (const cue of cues.slice(-2)) assert.ok(cue >= base && cue < base + 1.28)
+  }
+  cues.length = 0
+  sound.step(0, { x: 20, z: 6 }, p, 8)
+  sound.step(0, p, p, 0)
   sound.mute(true)
+  sound.step(1, right, p, 6)
   sound.impact({ ...e, volley: 14, hit: 'other' }, p, p)
   sound.shot(p, p, 0)
   assert.equal(cues.length, 0)

@@ -1,3 +1,4 @@
+import { firstPersonStride } from './stride.mjs'
 import { handLight } from './hand-light.mjs'
 import { fixtureAt } from './fixtures.mjs'
 import { sunPosition } from './sky-grid.mjs'
@@ -314,7 +315,7 @@ export function adjustQuality(current, fps, limit) {
   return current
 }
 
-export function createView(canvas, mobile) {
+export function createView(canvas, mobile, onStep) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: !mobile, alpha: false })
   renderer.autoClear = false
   renderer.shadowMap.enabled = true
@@ -507,11 +508,12 @@ export function createView(canvas, mobile) {
   const brass = casings(hands)
   const gas = plume(hands, mobile)
   const impulse = recoil()
+  const gait = firstPersonStride()
   let pending
   let aimTime = 0,
     life,
     lastGun,
-    phase = 0,
+    motionSpeed = 0,
     sprint = 0,
     sway = 0,
     previousYaw = 0,
@@ -579,8 +581,7 @@ export function createView(canvas, mobile) {
         frames = seconds = 0
       }
     }
-    let accel = 1 - Math.exp(-dt * 17),
-      speed = Math.min(1, Math.hypot(i.a, i.f))
+    const accel = 1 - Math.exp(-dt * 17)
     const reset = life !== me.life || lastGun !== me.gun || !me.hp
     if (reset) {
       impulse.clear()
@@ -592,6 +593,14 @@ export function createView(canvas, mobile) {
       life = me.life
       lastGun = me.gun
     }
+    const stride = gait(me, i, dt, reset)
+    if (reset) motionSpeed = 0
+    else if (stride.speed || (!i.f && !i.a)) motionSpeed += (stride.speed - motionSpeed) * accel
+    else motionSpeed *= Math.exp(-dt * 5)
+    const speed = motionSpeed,
+      phase = stride.phase
+    const footsteps = onStep && !g.over && !g.warmup && me.hp
+    if (footsteps && stride.plant) onStep(maps[g.map].region, me, me, stride.plant)
     const gun = guns[me.gun]
     const fired = me.hp && pending?.gun === me.gun
     const serial = pending?.n
@@ -612,7 +621,6 @@ export function createView(canvas, mobile) {
     sway += (clamp(turn, -0.1, 0.1) - sway) * accel
     previousPitch = me.pitch
     previousYaw = me.yaw
-    phase += speed * dt * (i.run ? 15 : 10)
     const baseFov = innerWidth < innerHeight ? 88 : 73
     const eyeFov = viewmodelFov(guns[me.gun], focus, camera.aspect)
     if (cam2.fov !== eyeFov) {
@@ -650,7 +658,8 @@ export function createView(canvas, mobile) {
           m.position.z,
           actor.skin.material.userData.lamps.value,
         )
-        actor.update(g, p, dt, dx, dz, jump)
+        const plant = actor.update(g, p, dt, dx, dz, jump)
+        if (footsteps && plant) onStep(maps[g.map].region, m.position, me, plant)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
         actor.gear.visible = !mobile || focus > 0.25 || dist(me, m.position) < (actor.gear.visible ? 15 : 13)

@@ -63,3 +63,34 @@ export function footwork() {
   }
   return { orient, solve }
 }
+
+// Measure travel instead of key presses. A render frame can span zero or
+// several simulation ticks. Integrating distance keeps the camera and soles
+// in phase at either extreme and stops footfalls against a solid wall.
+export function firstPersonStride() {
+  let x,
+    z,
+    phase = 0,
+    side = 0
+  return (p, input, dt, reset) => {
+    const travel = Math.hypot(p.x - x, p.z - z)
+    x = p.x
+    z = p.z
+    const drive = Math.min(1, Math.hypot(input.a, input.f))
+    if (reset || !p.hp || !Number.isFinite(travel) || travel > 1.35) {
+      phase = 0
+      side = 0
+      return { phase, plant: 0, speed: 0 }
+    }
+    const running = input.run && !input.ads && !input.fire
+    const speed = drive * (input.ads ? 3.3 : running ? 8.5 : 5.9)
+    const length = 1.21 + 0.105 * speed
+    // Limit correction packets to at most one normal stride increment.
+    const distance = drive ? Math.min(travel, (Math.max(1, Math.ceil(dt * 60)) / 60) * speed * 1.32) : 0
+    phase = (phase + (distance * Math.PI) / length) % tau
+    const next = phase >= Math.PI ? 1 : 0
+    const plant = next !== side ? speed : 0
+    side = next
+    return { phase, plant, speed: distance > 0 ? drive : 0 }
+  }
+}
