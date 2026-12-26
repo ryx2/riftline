@@ -86,14 +86,33 @@ export function createSound(ctx) {
   limit.attack.value = 0.002
   limit.release.value = 0.12
   bus.connect(limit).connect(ctx.destination)
-  let buffer
-  const ready = fetch(assetURL('field.wav'))
-    .then((r) => r.arrayBuffer())
-    .then((data) => ctx.decodeAudioData(data))
-    .then((decoded) => {
-      buffer = decoded
-    })
-    .catch(() => console.warn('Sound bank unavailable'))
+  let buffer, loading
+  async function decode(retry) {
+    const response = await fetch(assetURL('field.wav'), retry ? { cache: 'reload' } : {})
+    if (!response.ok) throw Error('Sound download failed')
+    const data = await response.arrayBuffer()
+    const decoded = await ctx.decodeAudioData(data)
+    if (decoded.duration < 21.18) throw Error('Sound download incomplete')
+    buffer = decoded
+    return true
+  }
+  // Coalesce simultaneous gestures. A failed attempt can be retried in place
+  // without making a second audio graph or replaying a backlog of old shots.
+  function load() {
+    if (buffer) return Promise.resolve(true)
+    if (!loading)
+      loading = decode(false)
+        .catch(() => decode(true))
+        .catch(() => {
+          console.warn('Sound bank unavailable')
+          return false
+        })
+        .finally(() => {
+          loading = null
+        })
+    return loading
+  }
+  const ready = load()
   function play(name, volume, rate = 1, pan = 0, delay = 0, cutoff = 0) {
     if (!buffer || !bus.gain.value || ctx.state !== 'running') return
     const source = ctx.createBufferSource(),
@@ -237,7 +256,8 @@ export function createSound(ctx) {
   }
   return {
     ready,
-    rain: ambience(ctx,bus),
+    load,
+    rain: ambience(ctx, bus),
     play,
     shot,
     impact,
