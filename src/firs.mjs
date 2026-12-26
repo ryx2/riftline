@@ -4,7 +4,7 @@ import { assetURL } from './materials.mjs'
 // Rings share vertices up each trunk. A folded, drooping bough fans out
 // from the trunk at each turn of a spiral. Batch the entire stand twice,
 // once for solid bark, once for alpha-tested needles.
-function surface(root, material) {
+export function surface(root, material) {
   const position = [],
     uv = [],
     color = [],

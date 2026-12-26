@@ -200,3 +200,39 @@ test('spreading the scanned row into a patch preserves every triangle', () => {
     assert.ok(shift(i).distanceTo(shift(i + 2)) < 1e-6)
   }
 })
+
+test('desert ridges stay inside the far plane and palms share a single wind clock', () => {
+  const root = new Group()
+  const surfaces = landscape(root, 1, true, true)
+  fort(
+    root,
+    REDOUBT,
+    layout(REDOUBT),
+    surfaces,
+    pack,
+    true,
+    Object.assign(() => {}, { finish() {} }),
+    () => new Texture(),
+  )
+  const distant = root.getObjectByName('desert ridges')
+  assert.equal(distant.castShadow, false)
+  const p = distant.geometry.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const farthest = Math.hypot(Math.abs(p.getX(i)) + 22, Math.abs(p.getY(i)) + 2, Math.abs(p.getZ(i)) + 17)
+    assert.ok(farthest < 160, 'far plane clips a ridge')
+  }
+  const leaf = root.getObjectByName('palm fronds')
+  const shader = {
+    uniforms: {},
+    vertexShader: '#include <begin_vertex>',
+    fragmentShader: '#include <color_fragment>',
+  }
+  leaf.material.onBeforeCompile(shader)
+  assert.ok(root.userData.flags.includes(shader.uniforms.breeze))
+  assert.equal(leaf.material.map, surfaces.frond)
+  const disposed = new Set()
+  for (const name of ['range', 'bark', 'frond'])
+    surfaces[name].addEventListener('dispose', () => disposed.add(name))
+  unload(root)
+  assert.equal(disposed.size, 3)
+})
