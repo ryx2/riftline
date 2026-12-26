@@ -81,5 +81,11 @@ export function playback() {
     }
     return poses
   }
-  return { push, sample }
+  return {
+    push,
+    sample,
+    get remaining() {
+      return history.length > 1 ? -Math.max(history[0].t, cursor) : undefined
+    },
+  }
 }

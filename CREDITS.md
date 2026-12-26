@@ -55,6 +55,8 @@ The 32 kHz mono field.wav bank contains edited sounds, normalized, filtered, fad
 - Hit effects from [Pound of Flesh 1](https://freesound.org/people/magnuswaker/sounds/522091/) by magnuswaker (CC0). Wet paper and liquid foley.
 - Weapon handling and bass reinforcement from two original Sound generations for Riftline.
 
+The passing train in `express.mp3` uses an original OpenAI Sound effect for Riftline. The approach crossfades into a reversed, pitch-shifted tail. The Web Audio mixer pans it with the train.
+
 The Metro rain in `rain.mp3` was generated for Riftline with OpenAI Sound. Low rumble was filtered out and levels adjusted before MP3 encoding. The Web Audio mixer crossfades the loop.
 
 ## Menu art

@@ -98,12 +98,13 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       screenSize: { value: viewport },
       spill: { value: ground },
     })
+    if (index === 11) shader.uniforms.trainX = arena.userData.trainX
     if (arena.userData.stage)
       Object.assign(shader.uniforms, arena.userData.stage.uniforms, {
         clubControl: arena.userData.stage.control,
       })
     shader.fragmentShader =
-      (index === 14 ? stageUniforms : '') +
+      (index === 14 ? stageUniforms : index === 11 ? 'uniform float trainX;\n' : '') +
       'uniform float rainTime;uniform sampler2D streetImage,spill,rainMap;uniform vec2 screenSize;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -139,6 +140,17 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       ${interior}
       ${room ? 'else' : ''} {
         outgoingLight+=marking*(.18+diffuseColor.r)*smoothstep(.005,.063,puddle.r)*vec3(.89,.77,.55);
+      }
+      ${
+        index === 11
+          ? `
+        // Sweep reflected headlamps over wet pavement beside the viaduct.
+        vec2 fromLamp=vec2(vSite.x-trainX-23.,lane.y-3.5);
+        vec2 falloff=fromLamp*vec2(.22,.52);
+        float beam=max(0.,1.-dot(falloff,falloff));
+        outgoingLight+=vec3(.13,.22,.28)*beam*beam*(1.-grain*.51);
+      `
+          : ''
       }
       #include <opaque_fragment>
     `,

@@ -1,3 +1,4 @@
+import { railcars } from './railcar.mjs'
 import { screenArt } from './festival.mjs'
 import { cityArt } from './city-art.mjs'
 import * as T from 'three'
@@ -36,14 +37,16 @@ export function panels(arena, mirror, map, cols, rows) {
     }
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
-  add.finish = () => {
+  add.finish = (extend) => {
+    const material = new T.MeshBasicMaterial({ map, vertexColors: true })
+    extend?.(arena, { pos, uv, colors, indices }, material)
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setIndex(indices)
     map.anisotropy = 4
-    const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map, vertexColors: true }))
+    const mesh = new T.Mesh(geo, material)
     arena.add(mesh)
     mirror.add(mesh.clone())
   }
@@ -110,11 +113,18 @@ export function signs(arena, mirror, texture, index = 12) {
   })
   const paint = panels(arena, mirror, atlas, 9, 2)
   const sign = (tile, ...args) => paint(tile < 6 ? tile : tile + 3, ...args)
+  if (index === 11)
+    sign.ticket = (x, y, z, s) => {
+      const angle = s > 0 ? 0 : Math.PI
+      paint(6, x, y, z, 3.84, 0.96, angle, 1.73, [0.024, 1.506, 2.952, 0.238])
+      // First of fourteen cells. The train shader selects the current ETA.
+      paint(6, x + 1.306 * s, y, z + 0.006 * s, 0.874, 0.63, angle, 2.22, [0.018, 1.755, 0.391, 0.114])
+    }
   sign.print = (row, ...args) => paint(6, ...args, [0.024, row + 0.012, 2.952, 0.976])
   sign.wide = (row, ...args) =>
     paint(6, ...args, [0.024, row * 0.5 + 0.014, 2.952, index === 13 ? 0.222 : 0.472])
   sign.strip = (row, ...args) => paint(6, ...args, [0.024, row * 0.5 + 0.262, 2.952, 0.226])
-  sign.finish = paint.finish
+  sign.finish = () => paint.finish(index === 11 ? railcars : null)
   return sign
 }
 // Camera-facing light scatter with a small hot core and wide falloff.

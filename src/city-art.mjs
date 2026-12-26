@@ -22,7 +22,33 @@ export function cityArt(c, index) {
     c.rect(0, 0, 512, 256)
     c.clip()
     rect(0, 0, 512, 256, '#0a1421')
-    if (index === 14 && i === 3) drivers(c, rect, rand)
+    if (index === 11 && i === 3) {
+      rect(8, 9, 486, 4, '#59cedc')
+      rect(8, 115, 486, 4, '#59cedc')
+      rect(18, 24, 82, 80, '#008ea6')
+      c.fillStyle = '#f8ffff'
+      c.font = '900 46px Arial'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText('E4', 59, 66)
+      c.textAlign = 'left'
+      c.font = 'bold 38px Arial'
+      c.fillText('SKYLINE', 121, 51)
+      c.font = 'bold 18px Arial'
+      c.fillStyle = '#79dbea'
+      c.fillText('EXPRESS   /   急行', 123, 88)
+      rect(348, 23, 134, 82, '#050c15')
+      for (let k = 0; k < 13; k++) {
+        const x = (((k % 7) + 0.5) * 512) / 7,
+          y = 160 + 64 * Math.floor(k / 7)
+        c.fillStyle = k ? '#ffab40' : '#6efbaa'
+        c.font = 'bold 31px monospace'
+        c.textAlign = 'center'
+        c.fillText(k ? k + 's' : 'NOW', x, y + 2, 63)
+      }
+      for (let j = 128; j < 256; j += 4) rect(0, j, 512, 1, '#040d16aa')
+      rect(441, 193, 70, 62, '#fff')
+    } else if (index === 14 && i === 3) drivers(c, rect, rand)
     else if (index === 14) {
       const magenta = i % 2
       const color = magenta ? '#fe288a' : '#2bd3ec'
@@ -70,8 +96,8 @@ export function cityArt(c, index) {
       c.save()
       if (index === 13) c.scale(1, 0.5)
       const ramp = c.createLinearGradient(0, 0, 100, 265)
-      ramp.addColorStop(0, rail ? '#fff4cc' : '#264151')
-      ramp.addColorStop(0.36, rail ? '#aa7544' : '#445264')
+      ramp.addColorStop(0, rail ? (i ? '#ffcc8e' : '#fff4cc') : '#264151')
+      ramp.addColorStop(0.36, rail ? (i ? '#c88447' : '#628399') : '#445264')
       ramp.addColorStop(1, '#0d1a29')
       rect(0, 0, 512, 256, ramp)
       rect(12, 15, 485, 9, rail ? '#fffde4' : '#adac9b')
@@ -166,7 +192,12 @@ export function cityArt(c, index) {
       }
     } else {
       const bus = index === 13
-      label(i === 2 ? '13   CENTRAL' : 'N7   HARBOUR', bus ? 65 : 132, bus ? 76 : 108, '#ffaf46')
+      label(
+        index === 11 ? 'E4   SKYLINE' : i === 2 ? '13   CENTRAL' : 'N7   HARBOUR',
+        bus ? 65 : 132,
+        bus ? 76 : 108,
+        '#ffaf46',
+      )
       for (let y = 0; y < 256; y += 7) rect(0, y, 512, 1.7, '#07101dbe')
       for (let x = 0; x < 512; x += 7) rect(x, 0, 1.4, 256, '#07101dbe')
       if (bus) {

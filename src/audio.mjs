@@ -1,7 +1,7 @@
 import { floorAt } from './elevation.mjs'
 import { eye } from './stance.mjs'
 import { inLodge } from './maps.mjs'
-import { ambience } from './ambience.mjs'
+import { ambience, railAudio } from './ambience.mjs'
 import { assetURL } from './materials.mjs'
 import { guns, dist, sight, wall } from './sim.mjs'
 import { progress } from './handling.mjs'
@@ -298,6 +298,7 @@ export function createSound(ctx) {
     ready,
     load,
     rain: ambience(ctx, bus),
+    train: railAudio(ctx, bus),
     play,
     shot,
     impact,

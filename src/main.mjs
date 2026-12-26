@@ -980,24 +980,27 @@ function replay(dt) {
     sound?.impact({ ...e, volley: -e.n }, eye, eye)
   } else if (fired) view.fire(eye.gun, eye.shots)
   if (hit || fired) sound?.shot(eye, eye, eye.gun)
+  if (scene.map === 11 && streetAudio) sound?.train(scene.time, eye, landed ? 0 : clip.dt / dt)
   view.draw(scene, eye, camera, clip.dt)
   return true
 }
-function updateRain() {
-  sound?.rain(
+let streetAudio = false
+function updateStreetAudio() {
+  streetAudio =
     !!game &&
-      !document.hidden &&
-      !reconnecting &&
-      !paused &&
-      !muted &&
-      maps[game.map].region === 2 &&
-      $('loading').hidden,
-  )
+    !document.hidden &&
+    !reconnecting &&
+    !paused &&
+    !muted &&
+    maps[game.map].region === 2 &&
+    $('loading').hidden
+  sound?.rain(streetAudio)
+  if (!streetAudio || game.map !== 11 || game.warmup) sound?.train()
 }
-document.addEventListener('visibilitychange', updateRain)
+document.addEventListener('visibilitychange', updateStreetAudio)
 function frame(now) {
   requestAnimationFrame(frame)
-  updateRain()
+  updateStreetAudio()
   if (!game || reconnecting || (paused && !net)) {
     prev = now
     return
@@ -1096,9 +1099,12 @@ function frame(now) {
       seq = e.n
     }
   if (replay(dt)) return
+  const poses = timeline?.sample(performance.now())
+  const remaining = timeline?.remaining ?? game.time
+  if (streetAudio && game.map === 11) sound?.train(remaining, me, game.over ? 0 : 1)
   sound?.update(game, me, input)
   ui(now)
-  const rendered = view.draw(game, me, input, dt, timeline?.sample(performance.now()))
+  const rendered = view.draw(game, me, input, dt, poses, remaining)
   if (rendered && !$('loading').hidden) $('loading').hidden = true
   if (net && !net.host) net.staging($('loading').hidden)
   spawnHints(now)
