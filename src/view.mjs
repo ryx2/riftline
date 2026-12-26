@@ -1,3 +1,5 @@
+import { sunPosition } from './sky-grid.mjs'
+import { skylight, skyAt, directAt } from './skylight.mjs'
 import { eyeDistance } from './optics.mjs'
 import { impacts } from './impacts.mjs'
 import { recoil, applyRecoil } from './recoil.mjs'
@@ -82,7 +84,7 @@ export function texture(w, h, paint) {
   t.colorSpace = T.SRGBColorSpace
   return t
 }
-function world(scene, index, mobile) {
+export function world(scene, index, mobile) {
   const region = maps[index].region
   const surfaces = landscape(scene, region, mobile, index === REDOUBT)
   if (region === 0) return alpine(scene, index, blocks, surfaces, pack, mobile, undefined, texture)
@@ -283,6 +285,8 @@ export function createView(canvas, mobile) {
   const sun = light(scene, true)
   if (mobile) sun.shadow.mapSize.set(1024, 1024)
   const key = light(hands, false)
+  const handSky = hands.children.find((o) => o.isHemisphereLight)
+  let environment = 1.4
   key.position.set(-2, 4, 3)
   key.intensity = 2.1
   let arena
@@ -301,12 +305,16 @@ export function createView(canvas, mobile) {
     strikes.clear()
     strikes.bind(null)
     world(arena, index, mobile)
+    skylight(arena, index)
     const loaded = arena
     const curtain = document.getElementById('loading')
     curtain.textContent = 'Deploying  /  ' + maps[index].name
     curtain.hidden = false
     const reveal = () => {
-      if (loaded === arena) curtain.hidden = true
+      if (loaded === arena) {
+        sunWeight = -1
+        curtain.hidden = true
+      }
     }
     if (arena.userData.ready) {
       const timeout = setTimeout(reveal, 7000)
@@ -325,24 +333,22 @@ export function createView(canvas, mobile) {
     Promise.resolve(arena.userData.ready).then(() => {
       if (loaded === arena) strikes.bind(loaded, region)
     })
-    sun.position.set(28, 28, index === 0 ? -17 : 14)
+    sun.position.set(...sunPosition(index))
     sun.intensity = [3.6, 3.2, 1.15, 2.45, 3.5][region]
     sun.color.setHex([0xffebd2, 0xffd49c, 0xffbb8e, 0xffedbd, 0xffedd5][region])
     if (index === REDOUBT) {
-      sun.position.set(-28, 26, 20)
       sun.intensity = 4.25
       sun.color.setHex(0xffe2b6)
     }
     scene.background = arena.background
     scene.environment = hands.environment = arena.userData.reflection
-    hands.environmentIntensity = 1.4
+    environment = 1.4
     scene.environmentIntensity = 0.43
     // Match the direction of the photographed sun to the shadow cast by the key.
     scene.backgroundRotation.y = index === REDOUBT ? -1.89 : 0.6
     scene.environmentRotation.y = scene.backgroundRotation.y
     scene.backgroundIntensity = index === REDOUBT ? 1.38 : 1
     if (region === 0) {
-      sun.position.set([28, -23, 18, 26, -22, 16][index], 24, index === 0 ? -17 : 16)
       sun.color.setHex([0xffeed6, 0xffcd93, 0xe8f3ff, 0xffdbb4, 0xffebd6, 0xc9e2ff][index])
       sun.intensity = [3.8, 4.25, 2.5, 4.25, 3.3, 1.54][index]
       scene.environmentIntensity = 0.72
@@ -370,14 +376,12 @@ export function createView(canvas, mobile) {
       )
     }
     if (region === 1 && index !== REDOUBT) {
-      sun.position.set([26, -29, 21, 17, -17][index - 6], 23, 15)
       sun.color.setHex(0xffe4c3)
       sun.intensity = 4.6
       scene.backgroundIntensity = 1.14
       scene.environmentIntensity = 0.59
     }
     if (region === 3) {
-      sun.position.set([26, 16, -21, 29, -25][index - 16], 24, 13)
       sun.color.setHex([0xffebc4, 0xffc484, 0xffedd0, 0xffe7bc, 0xffd194][index - 16])
       sun.intensity = [4.35, 5, 3.55, 4.2, 4.8][index - 16]
       scene.environmentIntensity = 0.56
@@ -385,7 +389,6 @@ export function createView(canvas, mobile) {
       arena.fog = new T.FogExp2(0x9ba49a, 0.025)
     }
     if (region === 4) {
-      sun.position.set(28, 19, 3)
       sun.intensity = 4.25
       scene.environmentIntensity = 0.74
       scene.backgroundIntensity = 1.25
@@ -395,7 +398,7 @@ export function createView(canvas, mobile) {
       sun.intensity = 1.28
       scene.backgroundIntensity = 0.085
       scene.environmentIntensity = 0.21
-      hands.environmentIntensity = 0.68
+      environment = 0.68
     }
     scene.fog = arena.fog
   }
@@ -562,11 +565,20 @@ export function createView(canvas, mobile) {
       const friendly = allies(me, p)
       if (actor && m.visible) {
         actor.skin.material.userData.friendly.value = Number(friendly)
+        actor.skin.material.userData.skyAccess.value = skyAt(
+          arena.userData.skyLight,
+          m.position.x,
+          m.position.z,
+        )
         actor.update(g, p, dt, dx, dz, jump)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
         actor.gear.visible = !mobile || focus > 0.25 || dist(me, m.position) < (actor.gear.visible ? 15 : 13)
-        feet.add(actor, sun, !mobile || sunlight(m.position.x, m.position.z, sun), camera)
+        const beam = mobile
+          ? (directAt(arena.userData.skyLight, m.position.x, m.position.z) ??
+            sunlight(m.position.x, m.position.z, sun))
+          : 1
+        feet.add(actor, sun, beam, camera)
         glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
       } else if (simple) {
         const moving = Math.hypot(dx, dz) > 0.008
@@ -615,9 +627,12 @@ export function createView(canvas, mobile) {
     // Keep light direction consistent between the two render passes.
     key.position.copy(sun.position).applyQuaternion(camera.quaternion.clone().invert())
     key.color.copy(sun.color)
-    const lit = sunlight(me.x, me.z, sun)
+    const lit = directAt(arena.userData.skyLight, me.x, me.z) ?? sunlight(me.x, me.z, sun)
     sunWeight = sunWeight < 0 ? lit : sunWeight + (lit - sunWeight) * (1 - Math.exp(-12 * dt))
     key.intensity = sun.intensity * (0.17 + 0.67 * sunWeight)
+    const cover = skyAt(arena.userData.skyLight, me.x, me.z)
+    hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
+    handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
     hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
 
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
