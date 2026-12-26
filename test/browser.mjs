@@ -164,6 +164,13 @@ try {
     await page.waitForSelector('#loading', { state: 'hidden' })
     const rounds = Number(await page.textContent('#ammo b'))
     await page.waitForSelector(touch ? '#touch.labels #aim' : '#reminder')
+    if (touch) await press('#scorebar')
+    else await page.keyboard.down('Tab')
+    await page.waitForSelector('#board tr.current .weaponMark')
+    assert.equal(await page.locator('#board tbody tr').count(), 1)
+    if (touch) await press('#closeBoard')
+    else await page.keyboard.up('Tab')
+    await page.waitForSelector('#board', { state: 'hidden' })
     if (touch) {
       await press('#aim')
       await page.waitForSelector('#cross', { state: 'hidden' })

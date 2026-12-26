@@ -74,10 +74,6 @@ article button{width:100%}
 #plate{position:absolute;top:50%;left:calc(50% + 24px);width:19px;height:21px;color:#80edff;filter:drop-shadow(0 1px 2px #051726)}
 #hit{transform:translate(-50%,-50%) rotate(45deg);color:white;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;mask-image:radial-gradient(circle,transparent 5px,black 5px)}
 #center{top:38%;font-size:clamp(18px,3vw,36px);width:100%}
-#board{top:50%;transform:translate(-50%,-50%);width:min(440px,86vw);background:#061423ee;max-height:95%;overflow:auto;border-top:3px solid var(--orange);padding:20px;pointer-events:auto}
-table{width:100%;border-collapse:collapse;text-align:left;margin-top:8px}
-td,th{padding:7px;border-top:1px solid #fff3;font-size:13px}
-th{color:#b8c6d7}
 #touch button,#stick,#nub{position:absolute;border-radius:100%;background:#06142355;border:1px solid #fffb;color:white;box-shadow:inset 0 0 15px #01071344,0 1px 4px #0003}
 #stick{width:122px;height:122px;bottom:14%;left:max(7%,env(safe-area-inset-left));pointer-events:auto}
 #nub{width:52px;height:52px;left:33px;top:33px;background:#fff4;border:1px solid #fffc}
@@ -88,9 +84,6 @@ th{color:#b8c6d7}
 #crouch{right:calc(6% + 98px);bottom:calc(17% + 83px)}
 #stance{position:absolute;bottom:calc(100% + 2px);left:0;letter-spacing:.12em;font-size:10px;color:#ffc274}
 #touch #crouch.on,#touch #aim.on{background:#f56823}
-@media(pointer:coarse),(max-height:560px){
- #board{padding:10px}td,th{padding:4px}
-}
 @media(max-aspect-ratio:1/1){
  #home{background-position:72% center;background-image:linear-gradient(0deg,#030c18 2%,#030d18cf 40%,transparent 92%),url(COVER)}
  #intro{top:auto;bottom:9%;left:7%;width:min(86%,480px);transform:none}
@@ -285,7 +278,11 @@ th{color:#b8c6d7}
 <button id="pause" aria-label="Match menu">Ⅱ</button>
 <div id="health"><span id="idPhoto"></span><span><span id="stance" hidden>Crouched</span><span id="hptext"></span><span class="life"><span id="hp"></span></span></span></div><div id="ammo"></div>
 <div id="cross"></div><div id="hit" hidden></div>
-<span id="plate" role="img" aria-label="Armor broken" hidden><svg viewBox="0 0 22 24" fill="currentColor"><path d="M1 4 11 1 6 10 10 11 6 20Q1 16 1 11Z"/><path d="M15 2 21 4V11Q21 18 10 23L15 12 10 10Z"/></svg></span><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
+<span id="plate" role="img" aria-label="Armor broken" hidden><svg viewBox="0 0 22 24" fill="currentColor"><path d="M1 4 11 1 6 10 10 11 6 20Q1 16 1 11Z"/><path d="M15 2 21 4V11Q21 18 10 23L15 12 10 10Z"/></svg></span><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><section id="board" hidden aria-label="Match standings">
+<div id="results"></div>
+<button id="closeBoard" aria-label="Close standings">×</button>
+<div id="nextRound" hidden></div>
+</section>
 <div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd id="crouchHint">C</kbd> Crouch / slide</span><span><kbd>Esc</kbd> Menu</span></div>
 <div id="touch" hidden>
 <div id="stick" aria-label="Move"><div id="nub"></div></div>
