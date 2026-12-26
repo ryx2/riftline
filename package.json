@@ -8,7 +8,7 @@
     "test": "node --test test/*.test.mjs",
     "pretest": "npm run build",
     "standalone": "node build.mjs --standalone",
-    "test:browser": "npm run build && node test/browser.mjs"
+    "test:browser": "npm run build && node test/air-browser.mjs && node test/browser.mjs"
   },
   "devDependencies": {
     "esbuild": "0.27.0",

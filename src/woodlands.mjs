@@ -27,7 +27,6 @@ const bark = 0x492f20,
   cream = 0xc6b493
 
 export function woodlands(root, index, blocks, surfaces, pack, mobile, place = props(root)) {
-  root.userData.airSamples = mobile ? 5 : 16
   courtyard(root, blocks, surfaces.floor, pack, false)
   const wood = pack(root, true, surfaces.wood)
   const steel = pack(root, true, surfaces.steel)
