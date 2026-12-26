@@ -70,3 +70,7 @@ The shopfronts and market-goods texture atlases were generated for this game usi
 ## Room invitations
 
 [QR Code Generator for JavaScript](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT) renders invites locally. Tests use [jsQR](https://github.com/cozmo/jsQR) to decode them.
+
+## Harbor
+
+The weathered cargo and dockyard texture sheets were generated for Riftline with OpenAI ImageGen. The cranes, warehouses, freighter, stacked loads and concrete apron markings are built in code. Arena cards are in-engine captures.

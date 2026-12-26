@@ -40,7 +40,8 @@ export function landscape(arena, region, mobile, fortress = false) {
       metalness,
     })
     // Planar projection keeps texel density consistent across different-sized cover.
-    mat.customProgramCacheKey = () => name + scale + wear
+    const portFloor = region === 4 && name === floors[4]
+    mat.customProgramCacheKey = () => name + scale + wear + portFloor
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader =
         'varying vec3 vSite;\n' +
@@ -71,6 +72,28 @@ export function landscape(arena, region, mobile, fortress = false) {
         }
       `,
         )
+      if (portFloor) {
+        // Use the photographed aggregate at two scales for irregular wet patches.
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `
+          #include <roughnessmap_fragment>
+          float patchValue=texture2D(map,vMapUv*.54+0.29).r*.75+value*.25;
+          float damp=1.-smoothstep(.062,.095,patchValue);
+          roughnessFactor=mix(.84,.18,damp);
+          diffuseColor.rgb*=mix(vec3(1.06,1.12,1.22),vec3(.4,.48,.56),damp);
+        `,
+          )
+          .replace(
+            '#include <normal_fragment_maps>',
+            `
+          vec3 aggregateNormal=normal;
+          #include <normal_fragment_maps>
+          normal=normalize(mix(normal,aggregateNormal,damp*.96));
+        `,
+          )
+      }
     }
     arena.userData.surfaces.push(mat)
     return mat

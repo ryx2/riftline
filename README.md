@@ -32,6 +32,10 @@ Start in **Redoubt**, a sandstone fortress with three passable arches and cylind
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
 
+![Drydock loading shed and container lane, staged in-engine with the HUD hidden](docs/harbor.jpg)
+
+Select **Match → Drydock** to play under the gantry cranes. The five Harbor arenas use ribbed cargo containers, loading sheds and a wet concrete apron. Phones use fewer folds in the steel panels. All players share the same cover and collision boundaries.
+
 ## Loadouts
 
 ![The twelve classes in the armory](docs/classes.jpg)
