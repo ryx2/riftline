@@ -235,7 +235,7 @@ test('Gun Game advances through every weapon and resets after victory', () => {
 })
 test('mode rules, recovery, radar reward and invalid loadouts', () => {
   assert.equal(perks.length, 12)
-  assert.equal(modes.length, 4)
+  assert.equal(modes.length, 5)
   const g = S.newGame(0, 2),
     p = S.add(g, 'a', 'a', 1, false, 4),
     q = S.add(g, 'b', 'b', 999, false, -1)
@@ -310,4 +310,44 @@ test('each class has a distinct perk and weapon, with bonuses applied by the hos
     assert.equal(p.boost, 0)
     assert.equal(q.armor, true)
   }
+})
+test('Relay host can pair friends before start and bots populate the other side', async (t) => {
+  const code = randomCode()
+  let lobby, game
+  const ui = {
+    fail: assert.fail,
+    lobby: (m) => {
+      lobby = m
+    },
+    state: (g) => {
+      game = g
+    },
+  }
+  const h = room(Peer, code, true, { name: 'First', mode: 4, count: 2 }, ui)
+  t.after(() => h.stop())
+  await wait()
+  const c = room(Peer, code, false, { name: 'Second' }, { ...ui, fail() {} })
+  t.after(() => c.stop())
+  await wait()
+  assert.deepEqual(lobby.teams, [0, 1])
+  c.switchTeam(1)
+  assert.deepEqual(
+    h.game.players.map((p) => p.team),
+    [0, 1],
+  )
+  h.switchTeam(1)
+  await wait()
+  assert.deepEqual(lobby.teams, [0, 0])
+  h.start()
+  h.switchTeam(0)
+  await wait()
+  assert.deepEqual(
+    game.players.map((p) => p.team),
+    [0, 0, 1, 1],
+  )
+  assert.deepEqual(
+    h.game.players.map((p) => p.team),
+    [0, 0, 1, 1],
+  )
+  assert.deepEqual(game.relay.score, [0, 0])
 })

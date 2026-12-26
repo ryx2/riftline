@@ -72,6 +72,12 @@ export const modes = [
     time: 90,
     detail: 'Half reload time and instant respawns. Race to 30 in 90 seconds.',
   },
+  {
+    name: 'Relay',
+    limit: 100,
+    time: 240,
+    detail: 'Hold the zone for 1 point per second. It moves every 30s. First team to 100 wins.',
+  },
 ]
 export const validIndex = (list, n) => (Number.isInteger(n) && n >= 0 && n < list.length ? n : 0)
 

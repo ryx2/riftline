@@ -1,3 +1,4 @@
+import { allies, squads, target, RADIUS, zoneColor } from './relay.mjs'
 import { invitation, inviteCard } from './invites.mjs'
 import { icon, modeIcon } from './insignia.mjs'
 import { createSound } from './audio.mjs'
@@ -299,7 +300,7 @@ $('solo').onclick = () => {
   bots(g, p.count)
   begin(g, 'you')
 }
-function updateLobby({ names, nBots, map, mode }) {
+function updateLobby({ names, nBots, map, mode, teams }) {
   $('roomBanner').style.backgroundImage = mapImage(map)
   $('roomRules').innerHTML = modeIcon(mode) + maps[map].name + ' / ' + modes[mode].name
   show('lobby')
@@ -316,19 +317,31 @@ function updateLobby({ names, nBots, map, mode }) {
   const roster = document.createElement('div')
   roster.id = 'roster'
   names.forEach((name, i) => {
-    const member = document.createElement('span')
+    const member = document.createElement(teams && net.host ? 'button' : 'span')
     member.textContent = clean(name)
     if (!i) {
       const badge = document.createElement('b')
       badge.textContent = 'Host'
       member.appendChild(badge)
     }
+    if (teams) {
+      const side = document.createElement('strong')
+      side.textContent = squads[teams[i]]
+      member.dataset.squad = teams[i]
+      if (net.host) {
+        member.setAttribute('aria-label', 'Switch ' + clean(name) + ' from ' + side.textContent)
+        member.onclick = () => net.switchTeam(i)
+      }
+      member.appendChild(side)
+    }
     roster.appendChild(member)
   })
   $('players').appendChild(roster)
   $('start').hidden = !net.host
   $('note').textContent = net.host
-    ? 'Keep this tab active while hosting. Friends can also join mid-match.'
+    ? teams
+      ? 'Tap a player to switch teams. Bots fill the smaller team.'
+      : 'Keep this tab active while hosting. Friends can also join mid-match.'
     : 'Waiting for the host to start.'
 }
 $('start').onclick = () => {
@@ -579,7 +592,7 @@ function assist(dt) {
     dx = 0,
     dy = 0
   for (let p of game.players) {
-    if (p === me || !p.hp || p.shield) continue
+    if (p === me || allies(me, p) || !p.hp || p.shield) continue
     let a = angle(Math.atan2(p.x - me.x, me.z - p.z) - me.yaw),
       b = Math.atan2(-0.25, dist(me, p)) - me.pitch
     let delta = Math.hypot(a, b)
@@ -634,14 +647,29 @@ function radar() {
       c.fill()
     } else c.fillRect(o.l, o.t, o.w, o.d)
   }
+  if (game.relay) {
+    const r = game.relay,
+      zone = target(r)
+    c.beginPath()
+    c.arc(zone.x, zone.z, RADIUS, 0, Math.PI * 2)
+    c.strokeStyle = zoneColor(r.owner, me.team)
+    c.lineWidth = 0.52
+    c.fillStyle = c.strokeStyle + '42'
+    c.fill()
+    c.stroke()
+  }
   for (let p of game.players) {
     if (
       p === me ||
       !p.hp ||
-      (!me.scan && !(me.perk === 7 && dist(me, p) <= 9) && !sight(me, p) && (!p.cool || p.perk === 5))
+      (!allies(me, p) &&
+        !me.scan &&
+        !(me.perk === 7 && dist(me, p) <= 9) &&
+        !sight(me, p) &&
+        (!p.cool || p.perk === 5))
     )
       continue
-    c.fillStyle = '#ff6236'
+    c.fillStyle = allies(me, p) ? '#52e3ff' : '#ff6236'
     c.beginPath()
     c.arc(p.x, p.z, 0.91, 0, Math.PI * 2)
     c.fill()
@@ -691,19 +719,52 @@ function ui(now) {
   $('kill').hidden = now >= killUntil || dead || over
   $('hit').hidden = now >= hitUntil || over
   $('cross').hidden = dead || over || input.ads
-  str(
-    'scorebar',
-    me.k +
-      ' / ' +
-      modes[game.mode].limit +
-      '　 ' +
-      Math.floor(t / 60) +
-      ':' +
-      String(t % 60).padStart(2, '0') +
-      '　 ' +
-      Math.max(...game.players.map((p) => p.k)) +
-      ' TOP',
-  )
+  const clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
+  const relay = game.relay
+  $('waypoint').hidden = !relay || over
+  if (relay) {
+    const zone = target(relay),
+      distance = dist(me, zone)
+    const direction = angle(Math.atan2(zone.x - me.x, me.z - zone.z) - me.yaw)
+    $('bearing').style.transform = 'rotate(' + direction + 'rad)'
+    $('bearing').hidden = distance <= RADIUS
+    $('waypoint').style.color = zoneColor(relay.owner, me.team)
+    const task =
+      relay.owner === -2
+        ? 'Contested'
+        : relay.owner === me.team
+          ? distance <= RADIUS
+            ? 'Holding'
+            : 'Defend'
+          : relay.owner === -1
+            ? 'Capture'
+            : 'Retake'
+    str(
+      'orders',
+      task +
+        ' ' +
+        String.fromCharCode(65 + relay.index) +
+        '  ·  ' +
+        Math.ceil(relay.remaining) +
+        's' +
+        (distance > RADIUS ? '  ·  ' + Math.ceil(distance) + 'm' : ''),
+    )
+    str(
+      'scorebar',
+      squads[me.team] + ' ' + relay.score[me.team] + ' – ' + relay.score[1 - me.team] + '   ' + clock,
+    )
+  } else
+    str(
+      'scorebar',
+      me.k +
+        ' / ' +
+        modes[game.mode].limit +
+        '　 ' +
+        clock +
+        '　 ' +
+        Math.max(...game.players.map((p) => p.k)) +
+        ' TOP',
+    )
   str(
     'intel',
     me.scan > 0 && !dead
@@ -746,26 +807,44 @@ function ui(now) {
   $('board').hidden = !(over || keys.has('Tab'))
   if (!$('board').hidden) {
     let ranks = [...game.players].sort((a, b) => b.k - a.k || a.d - b.d)
+    if (relay)
+      ranks.sort((a, b) => Number(b.team === me.team) - Number(a.team === me.team) || b.held - a.held)
+    const winner = relay
+      ? relay.score[0] === relay.score[1]
+        ? 'Draw'
+        : squads[Number(relay.score[1] > relay.score[0])] + ' wins'
+      : null
     let text =
       '<h3>' +
       (over
-        ? (ranks.filter((p) => p.k === ranks[0].k && p.d === ranks[0].d).length > 1
-            ? 'Draw'
-            : clean(ranks[0].name) + ' wins') +
+        ? (winner ??
+            (ranks.filter((p) => p.k === ranks[0].k && p.d === ranks[0].d).length > 1
+              ? 'Draw'
+              : clean(ranks[0].name) + ' wins')) +
           ' • ' +
           Math.ceil(game.over) +
           's'
         : maps[game.map].name + ' • ' + modes[game.mode].name) +
-      '</h3><table><tr><th>Player</th><th>Kills</th><th>Deaths</th></tr>' +
+      '</h3>' +
+      (relay
+        ? '<p>Cobalt ' + Number(relay.score[0]) + ' &nbsp; / &nbsp; Ember ' + Number(relay.score[1]) + '</p>'
+        : '') +
+      '<table><tr><th>Player</th>' +
+      (relay ? '<th>Held</th>' : '') +
+      '<th>Kills</th><th>Deaths</th></tr>' +
       ranks
         .map(
           (p) =>
             '<tr class="' +
             (p === me ? 'accent' : '') +
             '"><td>' +
+            (relay
+              ? '<b style="color:' + zoneColor(p.team, me.team) + '">' + squads[p.team][0] + ' </b>'
+              : '') +
             clean(p.name) +
             (p.bot ? ' • BOT' : '') +
             '</td><td>' +
+            (relay ? Math.floor(p.held + 1e-8) + 's</td><td>' : '') +
             Number(p.k) +
             '</td><td>' +
             Number(p.d) +
