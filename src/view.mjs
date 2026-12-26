@@ -1,3 +1,4 @@
+import { badlands } from './badlands.mjs'
 import { beacon } from './beacon.mjs'
 import { allies } from './relay.mjs'
 import { contacts } from './contact.mjs'
@@ -86,6 +87,7 @@ function world(scene, index, mobile) {
   const surfaces = landscape(scene, region, mobile, index === REDOUBT)
   if (region === 2) return metro(scene, index, blocks, surfaces, pack, texture, mobile)
   if (index === REDOUBT) return redoubt(scene, blocks, surfaces, pack, texture, mobile)
+  if (region === 1) return badlands(scene, index, blocks, surfaces, pack, mobile)
   const batches = Object.fromEntries(
     Object.entries(surfaces).map(([key, material]) => [key, pack(scene, true, material)]),
   )
@@ -152,7 +154,7 @@ function world(scene, index, mobile) {
         random() * 6,
       )
     }
-    if ((region === 3 || region === 1) && random() < 0.46)
+    if (region === 3 && random() < 0.46)
       place(
         'shrub_02',
         o.x - o.w * 0.46,
@@ -166,7 +168,7 @@ function world(scene, index, mobile) {
   }
   if (index === 0) observatory(scene, pack, texture, batches, place, blocks)
   for (let side of [-1, 1]) {
-    if (region === 3 || region === 0 || region === 1)
+    if (region === 3 || region === 0)
       for (let i = 0; i < 9; i++) {
         const size = 1.5 + random() * 3
         place('shrub_02', side * 23.5, -0.4, -16 + i * 4.1, size, size * 1.06, size, random() * 6)
@@ -273,7 +275,6 @@ function world(scene, index, mobile) {
   }
   for (const s of [-1, 1]) {
     if (index === 21) bridge(-12 * s, -9 * s, 9, 7, 3.82)
-    if (index === 6) bridge(-12 * s, -9.6 * s, 3.5, 4.8, 2.57)
   }
   function finishWorld() {
     scene.userData.ready = Promise.all([scene.userData.ready, place.finish()])
@@ -416,7 +417,7 @@ function world(scene, index, mobile) {
         b(x, 0.23, z, w, 0.46, d, 0x74716c)
         continue
       }
-      if (style === 1 && (region === 0 || region === 3 || region === 1)) {
+      if (style === 1 && (region === 0 || region === 3)) {
         const horizontal = w > d
         for (let s of [-1, 1]) {
           const px = x + (horizontal ? s * w * 0.224 : 0),
@@ -829,6 +830,13 @@ export function createView(canvas, mobile) {
     scene.backgroundRotation.y = index === REDOUBT ? -1.89 : 0.6
     scene.environmentRotation.y = scene.backgroundRotation.y
     scene.backgroundIntensity = index === REDOUBT ? 1.38 : 1
+    if (region === 1 && index !== REDOUBT) {
+      sun.position.set([26, -29, 21, 17, -17][index - 6], 23, 15)
+      sun.color.setHex(0xffe4c3)
+      sun.intensity = 4.6
+      scene.backgroundIntensity = 1.14
+      scene.environmentIntensity = 0.59
+    }
     if (region === 4) {
       sun.position.set(28, 19, 3)
       sun.intensity = 4.25

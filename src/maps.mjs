@@ -177,7 +177,11 @@ export function layout(index) {
 const districts = {
   [REDOUBT]: ['North battery', 'Citadel', 'South court'],
   0: ['Array lab', 'Uplink', 'Operations'],
-  6: ['Fuel yard', 'Main road', 'Service cut'],
+  6: ['North awnings', 'Main road', 'South court'],
+  7: ['North gate', 'Kiln square', 'Lower lane'],
+  8: ['High street', 'Scorpion pass', 'South lane'],
+  9: ['North row', 'Dial court', 'South row'],
+  10: ['Upper court', 'Dust Bowl', 'Lower court'],
   12: ['Silk row', 'Lantern square', 'Tea houses'],
   21: ['North shed', 'Pump house', 'South shed'],
 }

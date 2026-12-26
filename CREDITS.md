@@ -74,3 +74,7 @@ The shopfronts and market-goods texture atlases were generated for this game usi
 ## Harbor
 
 The weathered cargo and dockyard texture sheets were generated for Riftline with OpenAI ImageGen. The cranes, warehouses, freighter, stacked loads and concrete apron markings are built in code. Arena cards are in-engine captures.
+
+## Badlands
+
+The weathered plaster, stone, shutter and gate panels in kasbah.webp were generated for Riftline using OpenAI ImageGen. Buildings, balconies, timber awnings, wires and shade sails are built in Three.js.

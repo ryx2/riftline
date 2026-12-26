@@ -31,7 +31,7 @@ Follow the arrow to the ring. It moves every 30 seconds. Your side scores one po
 
 Every third elimination in a life grants an eight-second radar scan. Signal reduces this to two. When time runs out, the highest score wins. In individual modes, fewer deaths break ties. The next round begins after eight seconds.
 
-Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for the long road, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
+Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for a long street between shuttered shops, shade sails and stone courtyards, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
 
 ![Staged in-engine view down the market lane with the HUD hidden](docs/night-market.jpg)
 

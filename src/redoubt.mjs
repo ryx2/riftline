@@ -8,7 +8,7 @@ const v = (...a) => new T.Vector3(...a)
 
 // Ground contact independent of the sun. Rasterize just the nearby footprints,
 // once on entry, so the same occlusion works on devices with a small shadow map.
-function courtyard(root, blocks, floor, pack) {
+export function courtyard(root, blocks, floor, pack, vault = true) {
   const size = 512
   const map = new Uint8Array(size * size).fill(255)
   const meter = size / 64
@@ -33,7 +33,7 @@ function courtyard(root, blocks, floor, pack) {
   ao.needsUpdate = true
   root.userData.groundContact = ao
   const compile = floor.onBeforeCompile
-  floor.customProgramCacheKey = () => 'courtyard'
+  floor.customProgramCacheKey = () => 'courtyard' + vault
   floor.onBeforeCompile = (shader) => {
     compile(shader)
     shader.uniforms.dirt = { value: finishTile() }
@@ -62,7 +62,7 @@ function courtyard(root, blocks, floor, pack) {
      float worn=smoothstep(.3,.57,spread.b*.63+spread.r*.37);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.204,.114),silt*.23+wear*.2);
      diffuseColor.rgb*=1.-.24*wear-.25*print*worn;
-     float vault=smoothstep(.08,2.8,abs(road.y))+smoothstep(1.85,3.4,abs(road.x));
+     float vault=${vault ? 'smoothstep(.08,2.8,abs(road.y))+smoothstep(1.85,3.4,abs(road.x))' : '1.'};
      diffuseColor.rgb*=contact*mix(.39,1.,min(1.,vault));
    `,
       )
@@ -73,7 +73,7 @@ function courtyard(root, blocks, floor, pack) {
 }
 
 // Tensioned shade cloth. The sag goes to zero at the four tied corners.
-function shade(root, x, z, w, d, height, tint) {
+export function shade(root, x, z, w, d, height, tint) {
   const geo = new T.PlaneGeometry(w, d, 36, 20)
   const p = geo.attributes.position
   for (let i = 0; i < p.count; i++) {
