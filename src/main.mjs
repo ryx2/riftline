@@ -1,5 +1,6 @@
+import { icon, modeIcon } from './insignia.mjs'
 import { createSound } from './audio.mjs'
-import { setup, selections } from './setup.mjs'
+import { setup, selections, mapImage } from './setup.mjs'
 import { modes, perks } from './catalog.mjs'
 import { maps, district } from './maps.mjs'
 import {
@@ -65,32 +66,84 @@ function save(k, v) {
 $('name').value = read('name', 'Ranger' + (10 + Math.floor(Math.random() * 90)))
 const preview = setup(read, save, show)
 $('sens').value = read('sens', '100')
-$('sens').oninput = () => save('sens', $('sens').value)
+function sensitivity() {
+  $('sensLabel').textContent = $('sens').value + '%'
+}
+sensitivity()
+$('sens').oninput = () => {
+  sensitivity()
+  save('sens', $('sens').value)
+}
 if (touch) $('hint').textContent = 'Drag to move and aim • Landscape recommended'
 let mouseAim = false,
   keyAim = false,
   tapAim = false,
   hintsUntil = 0
 $('bindings').hidden = touch
-for (const id of ['aimKey', 'aimMode']) {
+for (const [id, choices] of Object.entries({
+  aimKey: ['KeyQ', 'KeyE', 'KeyF', 'KeyC', 'Space'],
+  aimMode: ['toggle', 'hold'],
+})) {
   const control = $(id)
   const saved = read(id, '')
-  if ([...control.options].some((o) => o.value === saved)) control.value = saved
-  control.onchange = () => {
-    save(id, control.value)
-    describeAim()
+  const buttons = choices.map((value) => {
+    const button = document.createElement('button')
+    button.dataset.value = value
+    button.textContent = value.replace('Key', '') + (id === 'aimMode' ? ' to aim' : '')
+    button.onclick = () => {
+      select(value)
+      save(id, value)
+      describeAim()
+    }
+    $(id + 'Choices').appendChild(button)
+    return button
+  })
+  function select(value) {
+    control.value = value
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === value)))
   }
+  select(choices.includes(saved) ? saved : choices[0])
+}
+for (const [section, symbol] of Object.entries({
+  options: touch ? 'scope' : 'pad',
+  setup: 'group',
+  wait: 'signal',
+  lobby: 'group',
+})) {
+  const marker = document.createElement('span')
+  marker.innerHTML = icon(symbol)
+  $(section).querySelector('h2').prepend(marker)
 }
 function describeAim() {
   const key = $('aimKey').value.replace('Key', '')
   const action = $('aimMode').value === 'hold' ? 'Hold' : 'Tap'
   $('aimHint').textContent = action + ' ' + key + ' / RMB'
-  $('guide').textContent = touch
-    ? 'Move with the left stick. Drag the right side to look. Drag Fire to shoot and turn. Tap Aim to aim down sights. Tap the circular arrow to reload. Push the stick to its edge to sprint. Tap the score for standings.'
-    : action +
-      ' ' +
-      key +
-      ' or hold right-click to aim down sights. WASD moves, Shift sprints, R reloads and Tab shows scores. Left-click to capture the mouse and shoot. Esc releases it and opens the menu.'
+  const hints = touch
+    ? [
+        ['run', 'Left stick', 'Edge to sprint'],
+        ['map', 'Look', 'Drag right side'],
+        ['ammo', 'Fire', 'Drag to track'],
+        ['scope', 'Aim', 'Tap to toggle'],
+        ['box', 'Reload', 'Circular arrow'],
+        ['rank', 'Standings', 'Tap the score'],
+      ]
+    : [
+        ['WASD', 'Move'],
+        ['Shift', 'Sprint'],
+        [action + ' ' + key, 'Aim'],
+        ['Hold RMB', 'Aim'],
+        ['Click', 'Lock & fire'],
+        ['R', 'Reload'],
+        ['Tab', 'Standings'],
+        ['Esc', 'Unlock & pause'],
+      ]
+  $('guide').innerHTML = hints
+    .map(([id, label, tip]) =>
+      touch
+        ? '<span>' + icon(id) + '<b>' + label + '</b>' + tip + '</span>'
+        : '<span><kbd>' + id + '</kbd>' + label + '</span>',
+    )
+    .join('')
 }
 describeAim()
 function syncAim() {
@@ -242,24 +295,23 @@ $('solo').onclick = () => {
   const p = profile(),
     g = newGame(p.map, p.mode)
   add(g, 'you', p.name, p.gun, false, p.perk)
-  bots(g, p.count + 1)
+  bots(g, p.count)
   begin(g, 'you')
 }
 function updateLobby({ names, nBots, map, mode }) {
-  $('roomRules').textContent = maps[map].name + ' / ' + modes[mode].name
+  $('roomBanner').style.backgroundImage = mapImage(map)
+  $('roomRules').innerHTML = modeIcon(mode) + maps[map].name + ' / ' + modes[mode].name
   show('lobby')
   $('code').textContent = net.code
-  $('players').textContent = names.length + ' / ' + MAX + ' players  ·  ' + names.map(clean).join('  /  ')
-  $('botLabel').hidden = $('start').hidden = !net.host
-  $('bots').replaceChildren()
-  for (let i = 0; i <= MAX - names.length; i++)
-    $('bots').add(new Option(i === 0 ? 'None' : String(i), String(i)))
-  $('bots').value = String(nBots)
+  $('players').innerHTML = icon('group') + names.length + ' / ' + MAX + icon('bots') + nBots + ' bots'
+  const roster = document.createElement('div')
+  roster.textContent = names.map(clean).join('  /  ')
+  $('players').appendChild(roster)
+  $('start').hidden = !net.host
   $('note').textContent = net.host
     ? 'Keep this tab active while hosting. Friends can also join mid-match.'
-    : 'Waiting for the host to start. ' + nBots + ' bots selected.'
+    : 'Waiting for the host to start.'
 }
-$('bots').onchange = () => net.changeBots(Number($('bots').value))
 $('start').onclick = () => {
   net.start()
   begin(net.game, 'host')
@@ -506,7 +558,7 @@ function event(e, now) {
   view.shot(p, e, p === me)
   if (!e.extra) sound?.shot(p, me, e.gun)
   if (!q) return
-  sound?.impact(e,p,me)
+  sound?.impact(e, p, me)
   if (q === me) {
     hurtUntil = now + 210
   }
@@ -615,12 +667,24 @@ function ui(now) {
     'intel',
     me.scan > 0 && !dead
       ? 'Radar scan • ' + Math.ceil(me.scan) + 's'
-      : district(game.map, me.z) + ' / ' + perks[me.perk].name,
+      : me.boost > 0
+        ? 'Overdrive • ' + Math.ceil(me.boost) + 's'
+        : me.armor
+          ? 'Fortify • Ready'
+          : district(game.map, me.z) + ' / ' + perks[me.perk].name,
   )
   str('hptext', me.shield ? '◆ Protected' : '+  ' + Math.ceil(me.hp) + ' HP')
   $('hp').style.width = me.hp + '%'
   $('hp').style.background = me.shield ? '#74eeff' : me.hp < 35 ? '#ff643c' : 'white'
-  let ammo = '<span>' + gun.name + '　' + gun.type + '</span><b>' + Number(me.ammo) + '</b> / ' + gun.clip
+  let ammo =
+    '<span>' +
+    gun.name +
+    '　' +
+    gun.type +
+    '</span><b>' +
+    Number(me.ammo) +
+    '</b> / ' +
+    Math.max(me.ammo, gun.clip)
   if ($('ammo').dataset.last !== ammo) {
     $('ammo').innerHTML = ammo
     $('ammo').dataset.last = ammo

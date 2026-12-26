@@ -250,13 +250,14 @@ th{color:#b8c6d7}
 #touch.labels #shoot:after{top:auto;bottom:6px}
 #touch.labels:before{content:'Drag to look';position:absolute;bottom:7%;left:50%;transform:translateX(-50%);font-size:10px}
 @media(max-width:960px){#reminder{bottom:16%;flex-wrap:wrap;width:80%}}
+/*MENU*/
 </style>
 </head>
 <body>
 <canvas id="world"></canvas>
 <main id="home">
 <header>
-<div class="flex brand"><svg viewBox="0 0 56 36" width="47" fill="#ff6429"><path d="M0 35 21 0l5 9L11 35zm17 0L34 6l22 29H43L34 22l-7 13z"/></svg><span class="small" id="arenaName">Redoubt</span></div>
+<button id="matchEdit" class="flex brand" aria-label="Edit match"><svg viewBox="0 0 56 36" width="47" fill="#ff6429"><path d="M0 35 21 0l5 9L11 35zm17 0L34 6l22 29H43L34 22l-7 13z"/></svg><span class="small" id="arenaName">Redoubt</span> ›</button>
 <div class="flex">
 <button id="help" class="square" aria-label="Controls and settings" title="Controls and settings"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M7 4v4h4V4zM14 10v4h4v-4zM13 16v4h4v-4z"/></svg></button>
 <button id="sound" class="square" aria-label="Toggle audio" title="Toggle audio"><svg viewBox="0 0 24 24"><path d="m3 9 4 0 6-5v16l-6-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button></div>
@@ -272,7 +273,7 @@ th{color:#b8c6d7}
 <div class="stack kit"><span class="small">Map &amp; loadout</span><button id="edit"><span id="mini"><canvas id="turntable" aria-label="Rotating weapon preview"></canvas></span><span id="summary">Kestrel</span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div></div>
 <button id="host" class="primary"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Create room</button>
 <button id="join"><svg viewBox="0 0 24 24"><path d="M3 12h12m-5-5 5 5-5 5m4-16h6v22h-6"/></svg>Join room</button>
-<button id="solo" class="text"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></svg>Practice with bots</button>
+<button id="solo" class="text"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></svg><span id="practiceTitle">Practice with bots</span></button>
 </div></section>
 <footer><span id="hint" class="meta">WASD &nbsp; Move &nbsp; / &nbsp; Mouse &nbsp; Aim &nbsp; / &nbsp; R &nbsp; Reload</span><span class="small" id="rules"></span></footer>
 </main>
@@ -292,7 +293,11 @@ th{color:#b8c6d7}
 </section>
 <div id="menu" hidden>
 <article id="armory" hidden>
-<div id="armNav"><button class="active" id="tabGun">Loadout</button><button id="tabMap">Arena &amp; mode</button><button id="shuffle" class="text">Shuffle</button></div>
+<div id="armNav">
+<button id="tabClasses">Classes</button><button id="tabGun">Loadout</button><button id="tabPerks">Perks</button><button id="tabMap">Match</button><button id="shuffle" class="text">Shuffle</button>
+</div>
+<section id="classGrid" aria-label="Classes" hidden></section>
+<section id="perkGrid" aria-label="Perks" hidden></section>
 <section id="weapons">
 <div id="presets" aria-label="Saved loadouts"></div>
 <div id="showcase">
@@ -305,33 +310,42 @@ th{color:#b8c6d7}
 <div id="browseHint" class="meta"></div>
 </div>
 <div id="specs"></div>
-<div id="perks"><button id="perkPrev" aria-label="Previous perk">‹</button><div><div class="meta accent" id="perkTitle"></div><p id="benefit"></p></div><button id="perkNext" aria-label="Next perk">›</button></div>
-<select id="gun" hidden aria-label="Selected weapon"></select><select id="perk" hidden aria-label="Selected perk"></select>
+<div id="perks"><button id="perkPrev" aria-label="Previous perk">‹</button><button id="pickPerk"><span id="perkBadge"></span><span><span class="meta accent" id="perkTitle"></span><span id="benefit"></span></span></button><button id="perkNext" aria-label="Next perk">›</button></div>
 </section>
-<section id="arenas" class="columns" hidden>
-<div class="stack"><label>Arena <span class="count">/ 27</span><select id="map"></select></label>
-<div class="plan"><canvas id="preview" width="440" height="340"></canvas><span class="meta" id="biome"></span></div></div>
-<div class="stack"><label>Mode<select id="mode"></select></label><p id="objective"></p>
-<label>Practice bots<select id="count"></select></label>
-<p class="tip">Every 3 kills in one life reveal enemies for 8 seconds. The host picks the arena and mode.</p>
+<input type="hidden" id="gun"><input type="hidden" id="perk"><input type="hidden" id="map"><input type="hidden" id="mode"><input type="hidden" id="count">
+<section id="arenas" hidden>
+<div id="atlas">
+<div class="meta">Arena <span class="accent" id="totalMaps"></span></div>
+<div id="mapGrid" aria-label="Arena"></div>
+</div>
+<div id="matchRules">
+<button class="plan" id="planToggle" aria-pressed="false">
+<canvas hidden id="preview" width="440" height="340"></canvas>
+<span id="biome"></span><span id="planLabel"></span></button>
+<div class="meta">Game mode</div>
+<div id="modeGrid" aria-label="Game mode"></div><p id="objective"></p>
+<div class="meta flex" id="botHeading">Bots</div>
+<div class="segmented" id="botGrid" aria-label="Number of bots"></div>
+<p>For practice and rooms you host. Friends take priority.</p>
 </div></section>
 <button id="done" class="primary">Equip</button>
 </article>
 <article id="setup" hidden><h2>Join a room</h2><div class="stack"><label>Room code<input id="roomInput" maxlength="6" placeholder="ABC123" autocomplete="off" spellcheck="false"></label><button id="connect" class="primary">Join match</button><button class="back text">Back</button></div></article>
-<article id="wait" hidden><h2 id="status">Connecting…</h2><button class="back">Cancel</button></article>
+<article id="wait" hidden><h2><span id="status">Connecting…</span></h2><button class="back">Cancel</button></article>
 <article id="lobby" hidden><h2>Private room</h2><div class="stack">
 <div class="row"><div id="code" class="accent"></div><button id="copy">Copy link</button></div>
-<div class="meta" id="roomRules"></div><div aria-live="polite" id="players"></div>
-<label id="botLabel">Training bots<select id="bots"></select></label>
+<div id="roomBanner"><div class="meta" id="roomRules"></div></div><div aria-live="polite" id="players"></div>
+
 <p id="note"></p><button id="start" class="primary">Start match</button><button class="back text">Leave room</button>
 </div></article>
-<article id="options" hidden><h2 id="settingsTitle">Controls</h2><div class="stack">
-<p id="guide"></p>
-<div class="row" id="bindings">
-<label>Aim key<select id="aimKey"><option selected value="KeyQ">Q</option><option value="KeyE">E</option><option value="KeyF">F</option><option value="KeyC">C</option><option value="Space">Space</option></select></label>
-<label>Key action<select id="aimMode"><option selected value="toggle">Toggle aim</option><option value="hold">Hold to aim</option></select></label>
+<article id="options" hidden><h2><span id="settingsTitle">Controls</span></h2><div class="stack">
+<div id="guide"></div>
+<div class="stack" id="bindings">
+<input type="hidden" id="aimKey"><input type="hidden" id="aimMode">
+<div class="meta">Aim key</div><div id="aimKeyChoices" class="segmented" aria-label="Aim key"></div>
+<div id="aimModeChoices" class="segmented" aria-label="Aim action"></div>
 </div>
-<label>Look sensitivity<input id="sens" type="range" min="30" max="220" step="5" value="100"></label>
+<label>Look sensitivity <output id="sensLabel" for="sens"></output><input id="sens" type="range" min="30" max="220" step="5" value="100"></label>
 <button id="mute">Sound on</button><button id="invite">Copy invite</button>
 <button id="resume" class="primary">Done</button><button class="back text" id="leave">Leave match</button>
 </div></article>

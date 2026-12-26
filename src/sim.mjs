@@ -150,7 +150,7 @@ function route(p, q) {
 export function blank() {
   return { a: 0, f: 0, ads: false, run: false, fire: false, reload: false }
 }
-const speed = (p) => (p.perk === 1 ? 1.18 : 1)
+const speed = (p) => (p.perk === 1 ? 1.18 : p.boost > 0 ? 1.25 : 1)
 export const reloadTime = (g, p) => guns[p.gun].reload * (p.perk === 0 ? 0.7 : 1) * (g.mode === 3 ? 0.5 : 1)
 export function newGame(map = 0, mode = 0) {
   map = validIndex(maps, map)
@@ -178,7 +178,9 @@ function spawn(g, p) {
   if (!others.length && g.map === 0 && p.life === 0) spot = { x: 0, z: -11.5 }
   Object.assign(p, spot, {
     hp: 100,
-    ammo: guns[p.gun].clip,
+    ammo: Math.ceil(guns[p.gun].clip * (p.perk === 11 ? 1.25 : 1)),
+    armor: p.perk === 8,
+    boost: 0,
     cool: 0,
     reloading: 0,
     shield: 1.7,
@@ -325,13 +327,18 @@ function pellet(g, p, gun, spread, n) {
     e.hit = q.id
     e.head = head
     q.hurt = q.perk === 2 ? 1.5 : 4
-    q.hp = g.mode === 2 ? 0 : Math.max(0, q.hp - Math.round(gun.dmg * (head ? 2 : 1) * (p.bot ? 0.55 : 1)))
+    q.hp =
+      g.mode === 2
+        ? 0
+        : Math.max(0, q.hp - Math.round(gun.dmg * (head ? 2 : 1) * (p.bot ? 0.55 : 1) * (q.armor ? 0.7 : 1)))
+    q.armor = false
     if (!q.hp) {
       q.dead = g.mode === 3 ? 0 : 2.6
       p.k++
       q.d++
       p.streak++
-      if (p.streak % 3 === 0) p.scan = 8
+      if (p.streak % (p.perk === 9 ? 2 : 3) === 0) p.scan = 8
+      if (p.perk === 10) p.boost = 4
       if (p.perk === 4) p.hp = Math.min(100, p.hp + 35)
       if (p.perk === 6) p.ammo = gun.clip
       e.kill = true
@@ -365,6 +372,7 @@ export function tick(g, dt) {
       if (p.dead <= 0) spawn(g, p)
       continue
     }
+    p.boost = Math.max(0, p.boost - dt)
     p.scan = Math.max(0, p.scan - dt)
     p.cool = Math.max(0, p.cool - dt)
     p.shield = Math.max(0, p.shield - dt)

@@ -122,7 +122,7 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
     Peer,
     code,
     true,
-    { name: 'Host', gun: 0, map: 25, mode: 3 },
+    { name: 'Host', gun: 0, map: 25, mode: 3, count: 7 },
     { ...common, lobby: (m) => (lobby = m) },
   )
   t.after(() => host.stop())
@@ -146,7 +146,7 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
   t.after(() => client.stop())
   await wait()
   assert.equal(lobby.names.length, 2)
-  host.changeBots(6)
+  assert.equal(lobby.nBots, 6)
   host.start()
   await wait()
   assert.equal(g.players.length, 8)
@@ -182,7 +182,7 @@ test('browser build has embedded cover, script and no unresolved template slots'
 })
 
 import { maps, layout, REDOUBT } from '../src/maps.mjs'
-import { modes, perks } from '../src/catalog.mjs'
+import { modes, perks, classes } from '../src/catalog.mjs'
 test('each arena has distinct cover, connected spawns and safe bot navigation', () => {
   assert.equal(maps.length, 27)
   assert.equal(new Set(maps.map((_, i) => JSON.stringify(layout(i)))).size, 27)
@@ -234,7 +234,7 @@ test('Gun Game advances through every weapon and resets after victory', () => {
   assert.equal(g.time > 590, true)
 })
 test('mode rules, recovery, radar reward and invalid loadouts', () => {
-  assert.equal(perks.length, 8)
+  assert.equal(perks.length, 12)
   assert.equal(modes.length, 4)
   const g = S.newGame(0, 2),
     p = S.add(g, 'a', 'a', 1, false, 4),
@@ -278,4 +278,36 @@ test('Redoubt archways admit players, intercept high shots and match tower sight
   assert.ok(S.free(6.86 + 3, 3))
   assert.ok(!S.free(6.86 + 2, 2))
   assert.ok(S.wall(6.86 + 3, S.EYE, 5, 0, 0, -1) > 3)
+})
+
+test('each class has a distinct perk and weapon, with bonuses applied by the host', () => {
+  assert.equal(classes.length, 12)
+  assert.equal(new Set(classes.map((c) => c.gun)).size, 12)
+  assert.equal(new Set(classes.map((c) => c.perk)).size, 12)
+  for (const c of classes) {
+    assert.ok(perks[c.perk] && S.guns[c.gun])
+  }
+  for (const perk of [9, 10, 11]) {
+    const g = S.newGame(0, 0)
+    const p = S.add(g, 'a', 'A', 0, false, perk)
+    const q = S.add(g, 'b', 'B', 0, false, 8)
+    assert.equal(p.ammo, Math.ceil(S.guns[0].clip * (perk === 11 ? 1.25 : 1)))
+    Object.assign(p, { x: 19, z: -8, yaw: 0, streak: 1 })
+    Object.assign(q, { x: 19, z: -10, shield: 0 })
+    p.input.fire = true
+    step(g, 1)
+    const damage = S.guns[0].dmg * (g.events[0].head ? 2 : 1)
+    assert.equal(q.hp, 100 - Math.round(damage * 0.7))
+    assert.equal(q.armor, false)
+    q.hp = 1
+    p.cool = 0
+    step(g, 1)
+    assert.equal(q.hp, 0)
+    assert.equal(p.boost, perk === 10 ? 4 : 0)
+    assert.equal(p.scan, perk === 9 ? 8 : 0)
+    p.input.fire = false
+    step(g, 250)
+    assert.equal(p.boost, 0)
+    assert.equal(q.armor, true)
+  }
 })

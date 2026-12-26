@@ -54,3 +54,7 @@ The 32 kHz mono field.wav bank contains edited sounds, normalized, filtered, fad
 - Gunshots from [The Free Firearm Sound Library](https://github.com/petroulacl/fps-asset-kit/tree/main/sfx/firearm_sfx) by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (CC0). Near and mid-distance takes are layered according to distance.
 - Hit effects from [Pound of Flesh 1](https://freesound.org/people/magnuswaker/sounds/522091/) by magnuswaker (CC0). Wet paper and liquid foley.
 - Weapon handling and bass reinforcement from two original Sound generations for Riftline.
+
+## Menu art
+
+The twelve class portraits in operators.webp were generated for Riftline with OpenAI ImageGen. The arena thumbnails are captures from the in-game renderer.

@@ -1,14 +1,17 @@
+import { assetURL } from './materials.mjs'
+import { icon, modeIcon, perkIcon } from './insignia.mjs'
 import { turntable } from './turntable.mjs'
-import { guns, perks, modes, validIndex } from './catalog.mjs'
+import { guns, perks, modes, classes, validIndex } from './catalog.mjs'
 import { maps, regions, layout, REDOUBT } from './maps.mjs'
 
+export const mapImage = (i) => 'url("' + assetURL('map' + String(i).padStart(2, '0') + '.webp') + '")'
 const $ = (id) => document.getElementById(id)
 const lists = {
   map: maps,
   mode: modes,
   gun: guns,
   perk: perks,
-  count: Array.from({ length: 7 }, (_, i) => ({ name: String(i + 1) })),
+  count: Array.from({ length: 8 }),
 }
 export function selections() {
   return Object.fromEntries(
@@ -17,25 +20,17 @@ export function selections() {
 }
 export function setup(read, save, show) {
   for (const [id, list] of Object.entries(lists)) {
-    list.forEach((item, i) => {
-      const option = document.createElement('option')
-      option.value = String(i)
-      option.textContent = item.name + (item.type ? ' · ' + item.type : '')
-      if (id === 'map' && i === REDOUBT) $(id).prepend(option)
-      else $(id).appendChild(option)
-    })
-    $(id).value = String(
-      validIndex(list, Number(id === 'map' ? read('arena', REDOUBT) : read(id, id === 'count' ? '3' : '0'))),
-    )
-    $(id).onchange = refresh
+    const stored =
+      id === 'map'
+        ? read('arena', REDOUBT)
+        : id === 'count'
+          ? read('bots', Number(read('count', 3)) + 1)
+          : read(id, 0)
+    $(id).value = String(validIndex(list, Number(stored)))
   }
   const touch = matchMedia('(pointer:coarse)').matches
-  let slot = validIndex([0, 1, 2], Number(read('slot', 0)))
-  const saved = [
-    [0, 0],
-    [1, 1],
-    [6, 3],
-  ].map(([gun, perk], i) => ({
+  let slot = validIndex(classes, Number(read('slot', 0)))
+  const saved = classes.map(({ gun, perk }, i) => ({
     gun: validIndex(guns, Number(read('gun' + i, gun))),
     perk: validIndex(perks, Number(read('perk' + i, perk))),
   }))
@@ -47,12 +42,72 @@ export function setup(read, save, show) {
       console.warn('Preview unavailable', e)
     }
   }
-  const buttons = saved.map((_, i) => {
+  $('armory').style.setProperty('--operators', 'url("' + assetURL('operators.webp') + '")')
+  const keys = '1234567890-='
+  function tile(id, i, html, action) {
     const b = document.createElement('button')
-    b.onclick = () => activateSlot(i)
-    $('presets').appendChild(b)
+    b.dataset.index = i
+    b.innerHTML = html
+    b.onclick = action
+    $(id).appendChild(b)
     return b
-  })
+  }
+  const roster = classes.map(({ name }, i) =>
+    tile(
+      'classGrid',
+      i,
+      portrait(i) +
+        '<span class="kitInfo"><strong>' +
+        name +
+        '</strong><small></small></span><kbd>' +
+        keys[i] +
+        '</kbd>',
+      () => {
+        activateSlot(i)
+        tab('Gun')
+      },
+    ),
+  )
+  function portrait(i) {
+    return (
+      '<span class="portrait" style="background-position:' +
+      ((i % 4) * 100) / 3 +
+      '% ' +
+      Math.floor(i / 4) * 50 +
+      '%"></span>'
+    )
+  }
+  const strip = [-1, 0, 1].map((d) => tile('presets', d, '', () => activateSlot(slot + d)))
+  function choose(id, i) {
+    $(id).value = String(i)
+    refresh()
+  }
+  $('totalMaps').textContent = '/ ' + maps.length
+  $('botHeading').innerHTML = icon('bots') + ' Bots'
+  const buttons = {
+    map: maps.map(({ name }, i) => {
+      const b = tile('mapGrid', i, '<span>' + name + '</span>', () => choose('map', i))
+      b.style.backgroundImage = mapImage(i)
+      if (i === REDOUBT) $('mapGrid').prepend(b)
+      return b
+    }),
+    perk: perks.map(({ name, detail }, i) =>
+      tile('perkGrid', i, perkIcon(i) + '<strong>' + name + '</strong><small>' + detail + '</small>', () => {
+        choose('perk', i)
+        tab('Gun')
+      }),
+    ),
+    mode: modes.map(({ name }, i) => tile('modeGrid', i, modeIcon(i) + name, () => choose('mode', i))),
+    count: lists.count.map((_, i) => tile('botGrid', i, String(i), () => choose('count', i))),
+  }
+  function plan(floor) {
+    $('preview').hidden = !floor
+    $('planLabel').textContent = floor ? 'View photo' : 'Floor plan'
+    $('planToggle').setAttribute('aria-pressed', String(floor))
+    $('planToggle').style.backgroundImage = floor ? '' : mapImage(selections().map)
+  }
+  $('planToggle').onclick = () => plan($('preview').hidden)
+  $('pickPerk').onclick = () => tab('Perks')
   function activateSlot(i) {
     slot = (i + saved.length) % saved.length
     save('slot', slot)
@@ -68,7 +123,7 @@ export function setup(read, save, show) {
   function swipe(el, fn) {
     let start
     el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button') && el.id !== 'presets') return
+      if (e.target.closest('button') && el.id !== 'presets' && !e.target.closest('#pickPerk')) return
       start = { x: e.clientX, y: e.clientY, id: e.pointerId }
       e.target.setPointerCapture?.(e.pointerId)
     })
@@ -100,23 +155,27 @@ export function setup(read, save, show) {
     $('spin').setAttribute('aria-label', play ? 'Pause rotation' : 'Resume rotation')
     if (!play) display?.reset()
   }
-  function tab(loadout) {
-    $('arenas').hidden = loadout
-    $('weapons').hidden = !loadout
-    $('tabGun').classList.toggle('active', loadout)
-    $('tabMap').classList.toggle('active', !loadout)
+  const panels = { Gun: 'weapons', Map: 'arenas', Classes: 'classGrid', Perks: 'perkGrid' }
+  function tab(active) {
+    for (const [name, id] of Object.entries(panels)) {
+      $(id).hidden = name !== active
+      $('tab' + name).classList.toggle('active', name === active)
+      $('tab' + name).setAttribute('aria-pressed', String(name === active))
+    }
     $('armory').scrollTop = 0
-    $('done').textContent = loadout ? 'Equip loadout' : 'Done'
-    display?.play(loadout)
+    $('done').textContent = active === 'Map' ? 'Save match' : 'Equip ' + classes[slot].name
+    display?.play(active === 'Gun')
+    if (active === 'Map') buttons.map[selections().map].scrollIntoView?.({ block: 'nearest' })
   }
-  $('tabGun').onclick = () => tab(true)
-  $('tabMap').onclick = () => tab(false)
-  $('edit').onclick = () => {
+  for (const name of Object.keys(panels)) $('tab' + name).onclick = () => tab(name)
+  function open(name) {
     show('armory')
     $('platform').appendChild($('turntable'))
     display?.reset()
-    tab(true)
+    tab(name)
   }
+  $('edit').onclick = () => open('Gun')
+  $('matchEdit').onclick = () => open('Map')
   function close() {
     display?.play(true)
     $('mini').appendChild($('turntable'))
@@ -124,27 +183,33 @@ export function setup(read, save, show) {
   }
   $('done').onclick = close
   document.addEventListener('keydown', (e) => {
-    if ($('menu').hidden || $('armory').hidden || $('weapons').hidden) return
-    const keys = {
+    if ($('menu').hidden || $('armory').hidden || e.ctrlKey || e.metaKey || e.altKey) return
+    if (keys.includes(e.key) && (!$('weapons').hidden || !$('classGrid').hidden)) {
+      activateSlot(keys.indexOf(e.key))
+      e.preventDefault()
+      return
+    }
+    if ($('weapons').hidden) return
+    const arrows = {
       ArrowLeft: ['gun', -1],
       ArrowRight: ['gun', 1],
       ArrowUp: ['perk', -1],
       ArrowDown: ['perk', 1],
     }
-    if (keys[e.code]) cycle(...keys[e.code])
-    else if (/^Digit[123]$/.test(e.code)) activateSlot(Number(e.key) - 1)
+    if (arrows[e.code]) cycle(...arrows[e.code])
     else return
     e.preventDefault()
   })
-  $('browseHint').textContent = touch ? 'Swipe to change weapon' : '← → Weapon    ↑ ↓ Perk    1–3 Preset'
+  $('browseHint').textContent = touch ? 'Swipe to change weapon' : '← → Weapon    ↑ ↓ Perk    1–9 0 − = Class'
   $('shuffle').onclick = () => {
-    for (const id of ['map', 'gun', 'perk'])
+    for (const id of $('arenas').hidden ? ['gun', 'perk'] : ['map'])
       $(id).value = String(Math.floor(Math.random() * lists[id].length))
     refresh()
   }
   function refresh() {
     const values = selections()
-    for (const [id, n] of Object.entries(values)) save(id === 'map' ? 'arena' : id, n)
+    for (const [id, n] of Object.entries(values))
+      save(id === 'map' ? 'arena' : id === 'count' ? 'bots' : id, n)
     const { map, mode, gun, perk } = values
     const arena = maps[map],
       region = regions[arena.region],
@@ -155,11 +220,21 @@ export function setup(read, save, show) {
     saved[slot] = { gun, perk }
     save('gun' + slot, gun)
     save('perk' + slot, perk)
-    buttons.forEach((b, i) => {
-      b.innerHTML = '<b>0' + (i + 1) + '</b>' + guns[saved[i].gun].name
-      b.classList.toggle('active', i === slot)
+    for (const [id, group] of Object.entries(buttons))
+      group.forEach((b, i) => b.setAttribute('aria-pressed', String(i === values[id])))
+    roster.forEach((b, i) => {
+      b.querySelector('small').textContent = guns[saved[i].gun].name + ' · ' + perks[saved[i].perk].name
       b.setAttribute('aria-pressed', String(i === slot))
     })
+    strip.forEach((b, i) => {
+      const j = (slot + i - 1 + classes.length) % classes.length
+      b.innerHTML = portrait(j) + '<strong>' + classes[j].name + '</strong>'
+      b.setAttribute('aria-pressed', String(i === 1))
+    })
+    $('practiceTitle').textContent = values.count ? 'Practice with bots' : 'Practice solo'
+    $('perkBadge').innerHTML = perkIcon(perk)
+    if ($('arenas').hidden) $('done').textContent = 'Equip ' + classes[slot].name
+    plan(!$('preview').hidden)
     display?.select(gun)
     $('category').textContent = w.type
     $('modelName').textContent = w.name
@@ -170,7 +245,7 @@ export function setup(read, save, show) {
     $('rules').textContent = 'First to ' + rule.limit + '　 /　 ' + rule.time / 60 + ' min'
     $('objective').textContent = rule.detail
     $('benefit').textContent = perks[perk].detail
-    $('biome').textContent = region.name
+    $('biome').textContent = arena.name + ' / ' + region.name
     $('specs').innerHTML = [
       ['Damage', w.dmg / 125, w.dmg + (w.pellets > 1 ? ' × ' + w.pellets : '')],
       ['Fire rate', 0.05 / w.rate, Math.round(60 / w.rate) + ' RPM'],
