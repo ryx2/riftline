@@ -1,3 +1,4 @@
+import { landmarkRenderer } from './transit.mjs'
 import { produce, orchard } from './produce.mjs'
 import * as T from 'three'
 import { wetStreet } from './wet-street.mjs'
@@ -82,7 +83,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
   }
   const goods = fronts(arena, mirror, 'market-goods.webp')
   const front = fronts(arena, mirror, 'shopfronts.webp'),
-    sign = signs(arena, mirror, texture)
+    sign = signs(arena, mirror, texture, index)
   const haze = halos(arena, texture)
   skyline(arena, mirror, texture, index, accent)
   function bulb(x, y, z, tint, diam = 0.31) {
@@ -404,11 +405,26 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     black(x, h / 2, z, w, h, d, 0xffffff)
     produce(load, wood, metal, goods, mobile, rnd() < 0.46, put)
   }
+  const landmark = landmarkRenderer({
+    arena,
+    metal,
+    walls,
+    detail,
+    black,
+    luminous,
+    sign,
+    haze,
+    glow,
+    pipe,
+    accent,
+    mobile,
+  })
   for (const b of blocks) {
     if (b.type === 'wall') continue
     if (b.type === 'stall') stand(b)
     else if (b.type === 'crate') freight(b)
-    else house(b)
+    else if (['station', 'red', 'blue', 'relay'].includes(b.type)) house(b)
+    else landmark(b)
   }
   const spacing = index === 12 ? 7 : 11
   for (let i = -1; i <= 1; i++) {
@@ -416,7 +432,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
     wire(-22, i * spacing - 2.13, 44, 4, 6.54, 2.1, 18, 0)
     wire(i * 12 - 2, -17, 4, 34, 8.1, 2.2, 16, i === 0 ? accent : 0)
   }
-  for (const b of blocks) contact(b)
+  for (const b of blocks) if (!b.base) contact(b)
   // Drain grates, loose paper and the kerb lip sit below the player's feet.
   for (let i = 0; i < 4; i++) {
     const a = (i * pi) / 2,

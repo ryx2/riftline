@@ -44,7 +44,35 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
     }
   }
   const before = floor.onBeforeCompile
-  floor.customProgramCacheKey = () => 'wet-street' + index
+  const room = blocks.find((b) => b.type === 'disco' || b.type === 'hall')
+  const interior = room
+    ? `
+      // Replace lane paint with dry tiles under the roof. Use world-space
+      // grout and derivative filtering to keep the seams stable at distance.
+      vec2 local=vSite.xz-vec2(${room.x.toFixed(2)},${room.z.toFixed(2)});
+      vec2 extent=vec2(${(room.w / 2).toFixed(2)},${(room.d / 2).toFixed(2)});
+      vec2 tile=local*${index === 14 ? '1.25' : '1.65'};
+      vec2 distEdge=abs(fract(tile+.5)-.5);
+      vec2 joint=1.-smoothstep(vec2(.005),vec2(.012)+fwidth(tile)*.69,distEdge);
+      if(all(lessThan(abs(local),extent))){
+        float panel=fract(sin(dot(floor(tile),vec2(78.2,21.5)))*1723.);
+        float seam=max(joint.x,joint.y);
+        outgoingLight=(outgoingLight*.42+spillLight*.054+reflected*.22+vec3(.035,.045,.061))*(.85+panel*.25-seam*.43);
+        ${
+          index === 14
+            ? `
+         float halo=abs(length(local)-2.55);
+         outgoingLight+=vec3(.41,.018,.14)*exp(-halo*7.)+vec3(.78,.034,.21)*(1.-smoothstep(.018,.049,halo));
+        `
+            : `
+         float hazard=(1.-smoothstep(.072,.104,abs(abs(local.y)-3.35)))*step(.5,fract((local.x+local.y)*2.8));
+         outgoingLight=mix(outgoingLight,vec3(.47,.23,.043),hazard*.8);
+        `
+        }
+      }
+    `
+    : ''
+  floor.customProgramCacheKey = () => 'wet-street' + index + index
   floor.roughness = 0.55
   floor.onBeforeCompile = (shader) => {
     before(shader)
@@ -89,6 +117,7 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       float zebra=(1.-smoothstep(.21,.24,abs(fract(vSite.x*.98)-.5)))*(1.-step(2.58,lane.y))*(1.-step(1.82,abs(lane.x-9.5)));
       float marking=${index === 13 ? 'max(stripe,max(dash,zebra))' : index === 12 ? 'stripe*.55' : 'max(stripe,dash)'};
       outgoingLight+=marking*(.18+diffuseColor.r)*smoothstep(.005,.063,puddle.r)*vec3(.89,.77,.55);
+      ${interior}
       #include <opaque_fragment>
     `,
       )

@@ -1,4 +1,5 @@
-// Each authored plan is nine columns by seven rows. Empty lanes between cells
+import { cityPlan } from './lanes.mjs'
+// The compact fallback plans are nine columns by seven rows. Empty lanes between cells
 // leave enough clearance for the one-metre navigation grid.
 export const regions = [
   {
@@ -45,11 +46,11 @@ export const maps = [
   ['Scorpion', 1, '...-.-... .|.....|. .S.c.c.S. ....|.... ..-.|.-.. .c..|..c. ....R....'],
   ['Sun Dial', 1, '.c..|..c. ..S.|.S.. ...c..... .--.R.--. .....c... ..S.|.S.. .c..|..c.'],
   ['Dust Bowl', 1, '..-...-.. .S..c..S. |..c.c..| ..c...c.. |..c.c..| .S..c..S. ..-...-..'],
-  ['Skyline', 2, '.S..S..S. ...c.c... ..S...S.. .c..R..c. ..S...S.. ...c.c... .S..S..S.'],
+  ['Skyline', 2],
   ['Night Market', 2],
-  ['Crosswalk', 2, '..|...|.. .S|...|S. .--...--. ....c.... .--...--. .S|...|S. ..|...|..'],
-  ['Afterglow', 2, '.-....c.. ..|.S..-. S.|...|.. ...cRc... ..|...|.S .-..S.|.. ..c....-.'],
-  ['The Grid', 2, '......... .|.|.|.|. ..c...c.. .|.|.|.|. ..c...c.. .|.|.|.|. .........'],
+  ['Crosswalk', 2],
+  ['Afterglow', 2],
+  ['The Grid', 2],
   ['Timberline', 3, '.-..T..-. ...|.|... .S..T..S. ..-...-.. ...cSc... .|.T.T.|. ..--.--..'],
   ['Firewatch', 3, '.c..R..T. ..-...-.. .|.S.S.|. ..T...T.. .|.S.S.|. ..-...-.. .T..R..c.'],
   ['Canopy', 3, '..T..S.T. .|.c..-.. .S...T.|. ..TS.ST.. .|.T...S. ..-..c.|. .T.S..T..'],
@@ -72,7 +73,7 @@ const shapes = {
 }
 // Bump a map's revision when passages or cover move. Unchanged maps
 // still accept guests from before the layout handshake.
-export const layoutVersions = { 6: 2, 7: 1, 8: 1, 9: 1, 10: 1, [REDOUBT]: 1 }
+export const layoutVersions = { 6: 2, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 13: 1, 14: 1, 15: 1, [REDOUBT]: 1 }
 
 export function canopy(index, side) {
   return { x: side * [12, 10, 7, 10, 9][index - 6], z: side * [11.6, 6, 7, -8, -5][index - 6] }
@@ -186,6 +187,8 @@ export function layout(index) {
       B(6, 0.5, 2, 2, 1.18)
       B(17, -7, 2, 1.7, 1.24)
     }
+  } else if (maps[index].region === 2) {
+    cityPlan(index, box, blocks)
   } else if (index === 21) {
     // Drydock. Cross the basin or rotate through the two loading sheds.
     for (const s of [-1, 1]) {
@@ -243,7 +246,11 @@ const districts = {
   8: ['High street', 'Scorpion pass', 'South lane'],
   9: ['North row', 'Dial court', 'South row'],
   10: ['Upper court', 'Dust Bowl', 'Lower court'],
+  11: ['North market', 'Express line', 'Ticket lane'],
   12: ['Silk row', 'Lantern square', 'Tea houses'],
+  13: ['North terminal', 'Junction', 'Bus bays'],
+  14: ['Club entrance', 'Dance floor', 'Service road'],
+  15: ['Loading dock', 'Switching hall', 'South market'],
   16: ['Timber yard', 'Old trail', 'South lodge'],
   17: ['North lookout', 'Crossing', 'South lookout'],
   18: ['High grove', 'Twin lodges', 'Low grove'],
@@ -251,7 +258,16 @@ const districts = {
   20: ['North post', 'Logging road', 'South post'],
   21: ['North shed', 'Pump house', 'South shed'],
 }
-export function district(index, z) {
+export function district(index, z, x = 0) {
+  if (index === 13 && Math.abs(z) < 3.5 && x > 9 && x < 13.2) return 'Bus shelter'
+  if (index === 14 && Math.abs(z) <= 5.25) {
+    if (Math.abs(x) > 7.8) return x < 0 ? 'West alley' : 'East alley'
+    return Math.abs(x) < 2 ? 'Dance floor' : 'Club booths'
+  }
+  if (index === 15 && Math.abs(z) <= 5.4) {
+    if (x < -11) return 'West alley'
+    return x > 7 ? 'East alley' : 'Switching hall'
+  }
   const areas = districts[index]
   return areas ? areas[z < -4 ? 0 : z > 4 ? 2 : 1] : maps[index].name
 }

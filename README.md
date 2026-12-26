@@ -6,7 +6,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 ![Redoubt courtyard in a staged desktop duel with the HUD hidden](docs/courtyard.jpg)
 
-[Desktop practice HUD](docs/redoubt.jpg) · [Relay on touch in Chrome emulation](docs/field-hud.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
+[Desktop practice HUD](docs/redoubt.jpg) · [Relay on touch in Chrome emulation, earlier layout](docs/field-hud.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
 [Timberline in a staged desktop render](docs/timberline.jpg) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 
@@ -55,7 +55,16 @@ In [Summit Station](docs/summit.jpg), follow the lit bridge to the two research 
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Look above the stalls for [the city skyline](docs/skyline.jpg), shown here in a staged desktop view. Each arena draws 42 towers with office windows, rooftop beacons and lit rooflines in one batch per view. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
 
-[Watch a sprint through The Grid](docs/wet-street.mp4). The five Metro arenas reflect nearby players on wet pavement, with spray from footsteps and slides. This silent slow-motion shot was staged in desktop Chrome using the mobile rendering path.
+Four Metro maps have new routes. These previews use the touch renderer with the HUD hidden.
+
+| Map | Route to try |
+| --- | --- |
+| [Afterglow](src/assets/map14.webp) | Cut across the dance floor or flank the booths through the service road. |
+| [Crosswalk](src/assets/map13.webp) | Slip between the buses or use the shelter to reach the east alley. |
+| [Skyline](src/assets/map11.webp) | Watch the elevated railway from the ticket window and crouch behind the counter to reload. |
+| [The Grid](src/assets/map15.webp) | Weave between the server racks to break sightlines through the hall. |
+
+[Watch a sprint through the earlier layout of The Grid](docs/wet-street.mp4). The five Metro arenas reflect nearby players on wet pavement, with spray from footsteps and slides. This silent slow-motion shot was staged in desktop Chrome using the mobile rendering path.
 
 [Watch the rain in Night Market](docs/metro-rain.mp4). These two staged camera moves use the phone renderer with the HUD hidden. The clip plays the stereo ambience above its in-game level so you can hear the drops. The game keeps footsteps audible and only loads the rain audio for Metro matches with sound on.
 

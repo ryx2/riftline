@@ -80,7 +80,11 @@ export function setup(read, save, show) {
     map: maps.map(({ name }, i) => {
       const b = tile('mapGrid', i, '<span>' + name + '</span>', () => choose('map', i))
       b.style.backgroundImage = mapImage(i)
-      if (i === REDOUBT || i === 12) $('mapGrid').prepend(b)
+      if ([11, 13, 14, 15].includes(i)) {
+        const marker = document.createElement('i')
+        marker.textContent = 'New layout'
+        b.appendChild(marker)
+      }
       return b
     }),
     perk: perks.map(({ name, detail }, i) =>
@@ -92,6 +96,7 @@ export function setup(read, save, show) {
     mode: modes.map(({ name }, i) => tile('modeGrid', i, modeIcon(i) + name, () => choose('mode', i))),
     count: lists.count.map((_, i) => tile('botGrid', i, String(i), () => choose('count', i))),
   }
+  for (const i of [12, 11, 15, REDOUBT, 13, 14]) $('mapGrid').prepend(buttons.map[i])
   function plan(floor) {
     $('preview').hidden = !floor
     $('planLabel').textContent = floor ? 'View photo' : 'Floor plan'

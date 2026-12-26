@@ -212,6 +212,17 @@
   letter-spacing: 0.04em;
   line-height: 1.15;
 }
+#mapGrid button i {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font: 800 clamp(7px, 0.7vw, 10px) Arial;
+  letter-spacing: 0.06em;
+  padding: 3px 5px;
+  color: #bdefff;
+  background: #042432e8;
+  border-left: 2px solid #72dbff;
+}
 #mapGrid button span {
   padding: 8px;
 }
