@@ -4,23 +4,22 @@ import { finishTile } from './finishes.mjs'
 const canvas = 0x645948,
   hide = 0x3c3b36,
   welt = 0x191b1a,
-  rubber = 0x25292a,
-  thread = 0xb39b70
+  rubber = 0x25292a
 const vec = (...xyz) => new T.Vector3(...xyz)
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 })
 material.onBeforeCompile = (shader) => {
   shader.uniforms.weave = { value: finishTile() }
   shader.vertexShader =
-    'varying vec3 textileCoord;\n' +
+    'attribute float stitch; varying float seamDistance; varying vec3 textileCoord;\n' +
     shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
     #include <begin_vertex>
-    textileCoord=position;
+    textileCoord=position; seamDistance=stitch;
  `,
     )
   shader.fragmentShader =
-    'uniform sampler2D weave; varying vec3 textileCoord;\n' +
+    'uniform sampler2D weave; varying float seamDistance; varying vec3 textileCoord;\n' +
     shader.fragmentShader
       .replace(
         '#include <color_fragment>',
@@ -33,7 +32,12 @@ material.onBeforeCompile = (shader) => {
     float twill=.5+.5*sin(uvCloth.y*1150.+sin(uvCloth.x*870.));
     twill=mix(twill,.5,smoothstep(.65,2.6,length(fwidth(uvCloth))*1150.));
     diffuseColor.rgb*=.28+.65*surface.a+.47*fiber.r+.26*dust+.17*twill;
-    diffuseColor.rgb+=.012*dust*surface.r;
+    diffuseColor.rgb+=.008*dust*surface.r;
+    // The welt follows the finger arc. Fade fine thread into the leather
+    // as stitches get smaller than a pixel.
+    float span=fwidth(seamDistance);
+    float thread=smoothstep(.32,.7,cos(seamDistance*.91))*(1.-smoothstep(1.6,4.4,span));
+    diffuseColor.rgb+=step(0.,seamDistance)*vec3(.051,.040,.029)*(.26+thread);
  `,
       )
       .replace(
@@ -48,17 +52,20 @@ material.onBeforeCompile = (shader) => {
 // Section centers and radii in thousandths of the weapon's local units.
 // Sweep a continuous seam around the glove. Round the tips, pinch the
 // flexion creases and darken the leather where adjacent fingers meet.
-function tailor(left, open) {
+function tailor(left, open, wide = 0) {
   const positions = [],
     colors = [],
+    stitches = [],
     indices = []
-  function sweep(points, guide, base, segments = 12, roundness = 0.81, seam = []) {
+  function sweep(points, guide, base, segments = 12, roundness = 0.81, seam = [], stitch = false) {
+    let distance = 0
     const paths = seam.map(() => [])
     const axis = vec(...guide)
     const centers = points.map(([x, y, z]) => vec(x, y, z))
     const curve = (t) => Math.sign(t) * Math.abs(t) ** roundness
     for (let i = 0; i < points.length; i++) {
       const [, , , w, h, c = base, value = 1] = points[i]
+      if (i) distance += centers[i].distanceTo(centers[i - 1])
       const tangent = centers[Math.min(i + 1, points.length - 1)]
         .clone()
         .sub(centers[Math.max(0, i - 1)])
@@ -83,8 +90,9 @@ function tailor(left, open) {
           .clone()
           .addScaledVector(a, u * w)
           .addScaledVector(b, v * h)
+        stitches.push(stitch ? distance : -1)
         positions.push(p.x * 0.001, p.y * 0.001, p.z * 0.001)
-        const col = new T.Color(c).multiplyScalar(value * (segments >= 10 ? 1 - 0.38 * Math.abs(u) ** 6 : 1))
+        const col = new T.Color(c).multiplyScalar(value * (segments >= 10 ? 1 - 0.62 * Math.abs(u) ** 5 : 1))
         colors.push(col.r, col.g, col.b)
         if (i) {
           const l = start + j,
@@ -93,32 +101,16 @@ function tailor(left, open) {
         }
       }
     }
-    // The raised welt and individual stitches follow the same surface
-    // sections as each finger so the seams bend with the fabric.
     for (const path of paths) {
-      const row = path.slice(1, -1)
       sweep(
-        row.map((p) => [...p.toArray(), 1.54, 1.54]),
+        path.slice(1, -1).map((p) => [...p.toArray(), 1.18, 1.18]),
         guide,
         welt,
         6,
+        1,
+        [],
+        true,
       )
-      for (let i = 1; i < row.length; i++) {
-        const a = row[i - 1],
-          b = row[i]
-        const n = 2
-        for (let k = 0; k < n; k++) {
-          const stitch = (f) => [
-            ...a
-              .clone()
-              .lerp(b, (k + f) / n)
-              .toArray(),
-            1.8,
-            1.8,
-          ]
-          sweep([stitch(0.1), stitch(0.62)], guide, thread, 5)
-        }
-      }
     }
   }
   if (left) {
@@ -174,38 +166,44 @@ function tailor(left, open) {
       0.78,
       [3.87, 2.62],
     )
-    // Stitched pull tab and flexible armor on the back of the hand.
+    // Split impact pads. Bridge the palm to the bent knuckles under
+    // individual caps so the cloth shows between them when reaching.
     sweep(
       [
-        [-152, -77, 63, 1, 1],
-        [-159, -74, 54, 9, 33],
-        [-162, -77, 31, 10, 41],
-        [-155, -80, -28, 11, 43],
-        [-147, -81, -64, 10, 37],
-        [-138, -84, -81, 5, 24],
-        [-128, -87, -87, 1, 1],
+        [-147, -83, 72, 1, 1],
+        [-154, -82, 54, 10, 33],
+        [-159, -80, 31, 10, 41],
+        [-152, -82, -28, 11, 46],
+        [-142, -84, -64, 12, 42],
+        [-128, -83, -89, 1, 1],
       ],
       [1, 0, 0],
-      welt,
+      hide,
       16,
-      0.56,
+      0.64,
+      [2.24, 4.04],
     )
-    for (let j = 0; j < 7; j++) {
-      const z = 43 - 16 * j,
-        x = -173 + 1.75 * j
+    for (let j = 0; j < 4; j++) {
+      const z = 41 - 35 * j,
+        x = -165 + 3.1 * j,
+        y = -78 - 2 * j
       sweep(
         [
-          [x + 6, -104, z, 1, 1],
-          [x, -99, z, 4, 6],
-          [x - 2, -87, z - 1, 6, 7],
-          [x - 1, -64, z, 6, 7],
-          [x + 5, -46, z, 4, 6],
-          [x + 9, -43, z, 1, 1],
+          [x + 20, y - 44, z, 1, 1],
+          [x + 8, y - 37, z, 13, 9],
+          [x, y - 24, z - 1, 17, 10],
+          [x - 2, y - 15, z - 1, 16, 11],
+          [x - 2, y - 11, z, 16, 10, welt],
+          [x - 2, y - 8, z, 16, 11],
+          [x - 1, y + 13, z + 1, 16, 10],
+          [x + 4, y + 26, z + 2, 14, 9],
+          [x + 15, y + 35, z + 3, 8, 5],
+          [x + 22, y + 36, z + 3, 1, 1],
         ],
         [0, 0, 1],
-        j === 0 ? canvas : rubber,
-        10,
-        0.62,
+        rubber,
+        14,
+        0.69,
       )
     }
     for (let j = 0; j < 4; j++) {
@@ -215,8 +213,8 @@ function tailor(left, open) {
       const end = [-16, -7, -14, -32][j]
       const points = [
         [-120, -64, 10, 12, hide],
-        [-128, -93, radius, 27, canvas],
-        [-122, -116, radius, 24, canvas],
+        [-122, -93, radius, 25, hide],
+        [-120, -116, radius, 24, hide],
         [-105, -129, radius, 22, hide],
         [-89, -132, radius * 0.96, 20, welt],
         [-79, -131, radius, 22, hide],
@@ -265,6 +263,21 @@ function tailor(left, open) {
       hide,
       20,
     )
+    // Thenar pad joins the heel of the palm to the base of the thumb.
+    sweep(
+      [
+        [24, -203, 90, 4, 4],
+        [6, -181, 72, 47, 43],
+        [-14, -165, 58, 50, 51],
+        [-26, -147, 43, 47, 46],
+        [-36, -125, 32, 36, 37],
+        [-40, -103, 25, 9, 7],
+      ],
+      [1, 0, 0],
+      hide,
+      16,
+      0.88,
+    )
     // Thumb travels down the near face of the receiver.
     sweep(
       [
@@ -282,11 +295,13 @@ function tailor(left, open) {
         [-60, -90, 0, 33, 32, canvas],
         [-63, -86, -24, 30, 30, canvas],
         [-64, -85, -32, 29, 26, welt],
-        [-63, -84, -37, 29, 27, rubber],
-        [-61, -84, -64, 25, 25, rubber],
-        [-59, -85, -74, 17, 17, welt],
-        [-56, -85, -81, 1, 1, welt],
-      ],
+        [-65, -84, -37, 29, 27, rubber],
+        [-68, -85, -48, 28, 27, rubber],
+        [-67, -86, -65, 25, 24, rubber],
+        [-63, -88, -75, 18, 17, rubber],
+        [-59, -89, -80, 11, 10, rubber],
+        [-56, -89, -82, 1, 1, welt],
+      ].map(([x, y, z, ...shape], k) => [x - wide * Math.min(1, k / 10) * 0.63, y, z, ...shape]),
       [1, 0, 0],
       hide,
       16,
@@ -294,33 +309,54 @@ function tailor(left, open) {
       [3.84, 2.63],
     )
     for (let j = 0; j < 3; j++) {
-      const y = -143 - j * 43,
-        z = 11 * j
-      const end = j === 2 ? -18 : 6
+      // The handle rakes forward below the trigger. Stagger the tips,
+      // compress the inner folds and taper the little finger.
+      const y = -146 - j * 40,
+        z = -8 * j,
+        tip = [3, 0, -8][j],
+        scale = [1.04, 1, 0.94][j]
       const path = [
-        [84, 12, 1, 1],
-        [79, -38, 22, 24],
-        [61, -79, 23, 25],
-        [35, -94, 22, 24],
-        [20, -97, 21, 23, welt],
-        [11, -98, 22, 24],
-        [-19, -99, 22, 24],
-        [-51, -89, 22, 23],
-        [-67, -73, 22, 23, rubber],
-        [-72, -62, 20, 20, welt],
-        [-73, -55, 21, 22, hide],
-        [-72, -28, 21, 22, hide],
-        [-66, end - 5, 20, 21, rubber],
-        [-60, end + 4, 15, 15, rubber],
-        [-54, end + 10, 1, 1, welt],
+        [87, 18, 4, 4],
+        [79, -26, 24, 24],
+        [61, -58, 24, 26],
+        [37, -73, 24, 24],
+        [23, -76, 22, 22, welt],
+        [16, -77, 24, 24],
+        [1, -78, 23, 24],
+        [-28, -78, 23, 23, canvas],
+        [-46, -74, 24, 25, canvas],
+        [-56, -68, 24, 25, canvas],
+        [-62, -62, 23, 24, hide],
+        [-65, -56, 21, 21, welt],
+        [-66, -52, 22, 23, hide],
+        [-66, -47, 21, 21, welt],
+        [-66, -43, 22, 22, hide],
+        [-65, -33, 22, 22, hide],
+        [-64, -21 + tip * 0.35, 21, 21, rubber],
+        [-63, -9 + tip * 0.65, 21, 21, rubber],
+        [-60, 3 + tip * 0.82, 20, 20, rubber],
+        [-56, 10 + tip, 17, 17, rubber],
+        [-51, 15 + tip, 11, 12, rubber],
+        [-48, 17 + tip, 1, 1, welt],
       ]
       sweep(
-        path.map(([x, d, w, h, c], k) => [x, y + Math.sin(k / 3) * 3, z + d, w, h, c]),
+        path.map(([x, d, w, h, c], k) => {
+          const curl = T.MathUtils.smoothstep(k, 8, 21)
+          const spread = wide * T.MathUtils.smoothstep(Math.abs(x), 0, 56) * Math.sign(x)
+          return [
+            x + spread,
+            y + curl * (10 + j * 3) - Math.sin(k * 0.31) * 2,
+            z + d,
+            w * scale,
+            h * scale,
+            c,
+          ]
+        }),
         [0, 1, 0],
         hide,
-        14,
-        0.8,
-        [0.9],
+        16,
+        0.79,
+        [0.78],
       )
     }
     // Trigger finger flexes around the trigger while the grip remains planted.
@@ -340,12 +376,17 @@ function tailor(left, open) {
       hide,
     )
   }
+  return textileMesh(positions, colors, stitches, indices)
+}
+
+function textileMesh(positions, colors, stitches, indices) {
   const geo = new T.BufferGeometry()
   for (const [name, data] of [
     ['position', positions],
     ['color', colors],
   ])
     geo.setAttribute(name, new T.Float32BufferAttribute(data, 3))
+  geo.setAttribute('stitch', new T.Float32BufferAttribute(stitches, 1))
   geo.setIndex(indices)
   geo.computeVertexNormals()
   return geo
@@ -354,8 +395,91 @@ function tailor(left, open) {
 function pattern(left) {
   const closed = tailor(left, 0),
     open = tailor(left, 1)
-  for (const attr of ['position', 'normal']) closed.morphAttributes[attr] = [open.attributes[attr]]
+  const wide = left ? null : tailor(false, 0, 28)
+  closed.morphTargetsRelative = true
+  for (const attr of ['position', 'normal']) {
+    const base = closed.attributes[attr]
+    closed.morphAttributes[attr] = (wide ? [open, wide] : [open]).map((geo) => {
+      const delta = geo.attributes[attr]
+      for (let i = 0; i < delta.array.length; i++) delta.array[i] -= base.array[i]
+      return delta
+    })
+  }
   return closed
 }
 const patterns = [pattern(false), pattern(true)]
 export const glove = (left) => new T.Mesh(patterns[Number(left)], material)
+
+// Taper the cuff around an oval wrist. Offset the wrap across the back,
+// then raise its end into a ribbed pull tab. All rows share one mesh.
+function cuffGeometry(support) {
+  const positions = [],
+    colors = [],
+    stitches = [],
+    indices = []
+  const steps = 48
+  const rows = [
+    [-0.1, 0.72, welt],
+    [-0.08, 0.88, rubber],
+    [-0.04, 0.91, hide],
+    [0, 0.9, canvas],
+    [0.025, 0.9, welt],
+    [0.044, 0.9, hide],
+    [0.12, 0.885, hide],
+    [0.18, 0.86, hide],
+    [0.19, 0.87, welt],
+    [0.2, 0.93, rubber],
+    [0.22, 0.945, hide],
+    [0.24, 0.95, canvas],
+    [0.256, 0.945, hide],
+    [0.29, 0.94, hide],
+    [0.34, 0.938, hide],
+    [0.39, 0.94, hide],
+    [0.41, 0.94, canvas],
+    [0.435, 0.94, hide],
+    [0.46, 0.92, rubber],
+    [0.47, 0.87, welt],
+    [0.475, 0.89, rubber],
+    [0.54, 0.9, rubber],
+    [0.55, 0.91, welt],
+    [0.57, 0.94, welt],
+    [0.6, 0.947, rubber],
+    [0.64, 0.945, rubber],
+    [0.78, 0.94, rubber],
+    [0.81, 0.95, welt],
+    [0.83, 0.99, hide],
+    [0.855, 0.99, canvas],
+    [0.86, 0.985, hide],
+    [0.91, 0.98, hide],
+    [0.95, 1, welt],
+    [0.97, 1.04, canvas],
+    [1, 1.05, hide],
+    [1.05, 1, welt],
+    [1.07, 0.78, welt],
+  ]
+  for (const [i, [t, radius, tone]] of rows.entries()) {
+    for (let j = 0; j < steps; j++) {
+      const a = (j * Math.PI * 2) / steps
+      const wrap = Math.max(0, 1 - Math.abs(t - 0.33) * 5)
+      const fold = 0.021 * Math.sin(5 * a + t * 12) + 0.012 * Math.sin(11 * a + t * 9)
+      const band = t >= 0.22 && t <= 0.435
+      const offset = (j + (support ? 12 : 5)) % steps
+      const tab = band && offset <= 9
+      const relief = tab ? (offset === 0 || offset === 9 ? 0.012 : offset % 2 ? 0.078 : 0.055) : 0
+      const r = radius + relief + fold * (band ? 0.25 : t > 0.52 && t < 0.82 ? 0 : 1)
+      const y = t + wrap * 0.062 * Math.sin(a + 0.81) + 0.01 * Math.sin(3 * a + 7 * t)
+      positions.push(0.09 * r * Math.sin(a), 0.22 * y, 0.096 * r * Math.cos(a))
+      const col = new T.Color(tab ? (offset === 2 ? 0x9e592c : rubber) : tone)
+      colors.push(col.r, col.g, col.b)
+      stitches.push(-1)
+      if (i) {
+        const l = i * steps + j,
+          h = i * steps + ((j + 1) % steps)
+        indices.push(l - steps, h - steps, l, l, h - steps, h)
+      }
+    }
+  }
+  return textileMesh(positions, colors, stitches, indices)
+}
+const cuffs = [cuffGeometry(false), cuffGeometry(true)]
+export const cuff = (support) => new T.Mesh(cuffs[Number(support)], material)

@@ -153,3 +153,35 @@ test('five shared sight housings keep the center clear on every weapon', () => {
   }
   assert.equal(shared.size, 5)
 })
+
+test('the wrist rolls with the magazine, then resets even when the reload is interrupted', () => {
+  for (const [index, gun] of guns.entries()) {
+    if (gun.type === 'Shotgun') continue
+    const model = weapon(new T.Group(), index, pack, () => new T.Texture(), false, new T.Group())
+    const { g, magazine, support } = model
+    let loaded
+    magazine.userData.showRound = (value) => (loaded = value)
+    const sample = (t, ammo = 0) => {
+      g.position.setScalar(0)
+      g.rotation.set(0, 0, 0)
+      poseWeapon(model, t, 0, ammo)
+      g.updateMatrixWorld()
+      return magazine.matrix.clone().invert().multiply(support.matrix)
+    }
+    const idle = sample(0, 1)
+    const draw = sample(0.32)
+    assert.equal(loaded, false)
+    assert.ok(magazine.rotation.z > 0.1)
+    const insert = sample(0.55)
+    assert.equal(loaded, true)
+    assert.ok(magazine.rotation.z < -0.1)
+    assert.ok(
+      draw.elements.every((value, i) => Math.abs(insert.elements[i] - value) < 1e-6),
+      gun.name,
+    )
+    sample(0.32, 1)
+    assert.equal(loaded, true)
+    assert.ok(idle.equals(sample(0, 1)))
+    assert.ok(magazine.matrix.equals(new T.Matrix4()))
+  }
+})

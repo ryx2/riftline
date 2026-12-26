@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { fitMagazine, alignCartridge } from '../src/armaments.mjs'
+import { handleRadius, handleZ } from '../src/grip.mjs'
 import { panels } from '../src/receiver.mjs'
 import { guns } from '../src/catalog.mjs'
 
@@ -19,6 +21,35 @@ test('every selectable weapon decodes with a receiver and room for the optic', a
     if (gun.type === 'Pistol') {
       assert.ok(scene.getObjectByName('slide'), gun.name)
       assert.ok(scene.getObjectByName('feed'), gun.name)
+    }
+    const ray = new T.Raycaster(new T.Vector3(-0.32, -0.19, handleZ[index] * 0.001), new T.Vector3(1, 0, 0))
+    const [handle] = ray.intersectObject(scene.getObjectByName('shell'))
+    assert.equal(Math.round(-1000 * handle.point.x), handleRadius[index], gun.name)
+    const magazine = new T.Group()
+    const original = scene.getObjectByName('feed')
+    if (original && ![12, 15, 25].includes(index)) {
+      const mesh = original.clone()
+      const pistol = gun.type === 'Pistol'
+      if (pistol) alignCartridge(mesh.geometry)
+      fitMagazine(magazine, mesh, index, pistol)
+      const {
+        index: triangles,
+        attributes: { color, position },
+        drawRange,
+      } = mesh.geometry
+      assert.equal(triangles, original.geometry.index)
+      magazine.userData.showRound(false)
+      const round = new T.Box3()
+      for (let k = drawRange.count; k < triangles.count; k++) {
+        const n = triangles.getX(k)
+        assert.ok(color.getX(n) > color.getZ(n) * 1.4, gun.name + ' cartridge finish')
+        round.expandByPoint(new T.Vector3().fromBufferAttribute(position, n))
+      }
+      const span = round.getSize(new T.Vector3())
+      assert.ok(span.z > span.y * 2 && span.y > 0, gun.name + ' cartridge orientation')
+      assert.equal(original.geometry.drawRange.count, Infinity)
+      magazine.userData.showRound(true)
+      assert.equal(drawRange.count, triangles.count)
     }
     const bounds = new T.Box3().setFromObject(scene, true)
     assert.ok(bounds.min.z < -0.3 && bounds.max.y < 0.09, gun.name)

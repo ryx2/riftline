@@ -71,7 +71,7 @@ Rifles and machine guns use a ring and dot. Pistols and SMGs have a compact red 
 
 [Reflex sight](docs/reflex.jpg) · [Sniper scope](docs/precision.jpg) — staged views from the same spot in Redoubt.
 
-The support hand opens to reach the magazine and closes around it during reloads.
+[Watch a slowed Kestrel reload](docs/reload.mp4) staged with the mobile renderer in Redoubt. The firing hand fits each weapon’s grip. The other hand pulls the magazine clear, turns at the wrist and lines up the replacement. Reloading early leaves a round visible in the outgoing magazine on weapons with exposed cartridges.
 
 [Kestrel in the courtyard](docs/kestrel.jpg) · [Comet with a compact sight](docs/comet.jpg)
 
