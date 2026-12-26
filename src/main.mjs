@@ -1,3 +1,4 @@
+import { highlight } from './highlight.mjs'
 import { guestFire } from './guest-fire.mjs'
 import { playback } from './playback.mjs'
 import { retainEvents } from './stream.mjs'
@@ -29,7 +30,8 @@ import { room, randomCode, clean, loadPeer } from './room.mjs'
 import { createView } from './view.mjs'
 const $ = (id) => document.getElementById(id),
   touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1150)
-let timeline,
+let highlights,
+  timeline,
   trigger,
   view,
   game,
@@ -267,7 +269,7 @@ function exit(msg) {
   reconnecting = false
   ++session
   game = me = null
-  timeline = trigger = null
+  highlights = timeline = trigger = null
   paused = false
   net?.stop()
   net = null
@@ -308,6 +310,9 @@ function lock() {
   } catch {}
 }
 function begin(g, id) {
+  highlights = highlight()
+  hud.classList.remove('replaying')
+  $('highlight').hidden = true
   view.clearImpacts()
   activate(g.map)
   game = g
@@ -551,6 +556,13 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (!game || paused || !$('loading').hidden) return
+  if (!$('highlight').hidden) {
+    if (['Space', 'Enter', 'Tab'].includes(e.code)) {
+      e.preventDefault()
+      if (!e.repeat) highlights.skip()
+    }
+    return
+  }
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault()
   if (e.code === $('aimKey').value && !e.repeat && me.hp) {
     keyAim = $('aimMode').value === 'hold' || !keyAim
@@ -580,6 +592,10 @@ window.addEventListener('mousemove', (e) => {
 })
 canvas.onmousedown = (e) => {
   if (!game || paused || touch) return
+  if (!$('highlight').hidden) {
+    if (e.button === 0) highlights.skip()
+    return
+  }
   manual = true
   if (e.button === 0) {
     if ($('toast').textContent === mouseHint) $('toast').hidden = true
@@ -618,7 +634,7 @@ function stick(e) {
   $('nub').style.transform = 'translate(' + x + 'px,' + y + 'px)'
 }
 window.addEventListener('pointerdown', (e) => {
-  if (!touch || !game || paused) return
+  if (!touch || !game || paused || !$('highlight').hidden) return
   const id = e.pointerId
   if (e.target.closest('#stick')) {
     stickId = id
@@ -705,6 +721,8 @@ function event(e, now) {
         (e.streak > 1 ? '  /  ' + e.streak + ' streak' : '')
     }
   }
+  // Start loading a potential winner's detailed first-person rig at match point.
+  if (e.kill && !game.relay && p.k === modes[game.mode].limit - 1) view.prepare(game.map, p.gun)
   if (e.kill) feed.unshift({ t: now + 3900, text: clean(p.name) + '  ×  ' + clean(q.name) })
 }
 function radar() {
@@ -944,6 +962,35 @@ function ui(now) {
     $('feed').style.whiteSpace = 'pre'
   }
 }
+$('skipReplay').onclick = () => highlights?.skip()
+function replay(dt) {
+  const clip = highlights.sample(game, dt)
+  if (!clip) {
+    if (!$('highlight').hidden) {
+      hud.classList.remove('replaying')
+      $('highlight').hidden = true
+    }
+    return false
+  }
+  const { e, scene, eye, input: camera, hit, fired, landed, elapsed, victim } = clip
+  if ($('highlight').hidden) {
+    reset()
+    hud.classList.add('replaying')
+    $('highlight').hidden = false
+    str('replayName', clean(eye.name))
+    str('replayDetail', guns[e.gun].name + '  /  ' + clean(victim))
+    str('skipReplay', touch ? 'Skip  »' : 'Space  /  Skip')
+  }
+  $('replayLine').style.transform = 'scaleX(' + Math.min(1, elapsed) + ')'
+  str('replayTitle', landed ? (e.head ? 'Headshot' : 'Elimination') : 'Winning shot')
+  if (hit) {
+    view.shot(eye, e, true)
+    sound?.impact({ ...e, volley: -e.n }, eye, eye)
+  } else if (fired) view.fire(eye.gun, eye.shots)
+  if (hit || fired) sound?.shot(eye, eye, eye.gun)
+  view.draw(scene, eye, camera, clip.dt)
+  return true
+}
 function frame(now) {
   requestAnimationFrame(frame)
   if (!game || reconnecting || (paused && !net)) {
@@ -1037,6 +1084,7 @@ function frame(now) {
       event(e, now)
       seq = e.n
     }
+  if (replay(dt)) return
   sound?.update(game, me, input)
   ui(now)
   const rendered = view.draw(game, me, input, dt, timeline?.sample(performance.now()))

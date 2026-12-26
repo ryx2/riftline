@@ -35,6 +35,8 @@ Follow the arrow to the ring. It moves every 30 seconds. Your side scores one po
 
 Every third elimination in a life grants an eight-second radar scan. Signal reduces this to two. When time runs out, the highest score wins. In individual modes, fewer deaths break ties. The next round begins after eight seconds.
 
+[Winning shot](docs/winning-shot.jpg) shows the last elimination in slow motion when someone reaches the individual score limit. Press Space, click or tap Skip to go to the standings. Each device reconstructs the view from recent player positions and the confirmed impact, including a cinematic move into the sights. No video is recorded or sent. Relay, timer finishes and players without enough continuous history go straight to the standings. The screenshot shows a staged duel on an emulated phone.
+
 Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. The timber gallery and four lanterns mark the center crossing. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for lantern-lit shortcuts through two domed courtyards, **Night Market** for short fights between stalls, **Canopy** for close cover among firs and cabins, or **Drydock** for covered crossings.
 
 [Firewatch through the trees](docs/firewatch.jpg) shows a staged desktop view with the HUD hidden. All five Woodland maps sample the existing sun shadow map to light the haze between you and nearby cover. Touch mode takes five samples per pixel where desktop takes sixteen.
