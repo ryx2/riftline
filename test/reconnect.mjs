@@ -74,6 +74,7 @@ async function client(touch) {
         }
         if (msg.type === 'frames-1' && msg.players.length === 2) {
           const p = msg.players[1]
+          if (p[30] > 0) window.sawSlide = true
           window.stats = {
             map: msg.map,
             kills: p[6],
@@ -119,6 +120,29 @@ try {
   await guest.tap('#crouch')
   await host.waitForFunction(() => window.stats?.duck === 0)
   console.log('Host confirmed guest crouch and return to standing')
+  if (process.env.RIFT_SLIDE) {
+    const cdp = await guest.context().newCDPSession(guest)
+    const finger = async (selector, id, fraction) => {
+      const { x, y, width, height } = await guest.locator(selector).boundingBox()
+      return { id, x: x + width / 2, y: y + height * fraction }
+    }
+    const run = await finger('#stick', 1, 0.1),
+      slide = await finger('#crouch', 2, 0.5)
+    const touch = (...touchPoints) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type: touchPoints.length ? 'touchStart' : 'touchEnd',
+        touchPoints,
+      })
+    await touch(run)
+    await guest.waitForSelector('#crouch[aria-label="Slide"]', { timeout: 8000 })
+    await touch(run, slide)
+    await touch()
+    await host.waitForFunction(() => window.sawSlide, null, { timeout: 8000 })
+    await guest.waitForSelector('#crouch[aria-label="Stand"]')
+    await guest.tap('#crouch')
+    await host.waitForFunction(() => window.stats?.duck === 0)
+    console.log('Host confirmed two-thumb guest slide and return to standing')
+  }
   await guest.tap('#shoot')
   await host.waitForFunction(() => window.stats?.shots > 0)
   const before = await host.evaluate(() => window.stats)

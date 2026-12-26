@@ -1,7 +1,7 @@
 import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
 import { classes, guns, modes, perks, validIndex } from './catalog.mjs'
 import { maps, layout, REDOUBT } from './maps.mjs'
-import { EYE, eye, bend, pace, stance, DROP } from './stance.mjs'
+import { EYE, eye, lowering, pace, stance, coast, runUp, startSlide } from './stance.mjs'
 export { guns, EYE }
 export const LIMIT = 15,
   ROUND = 300,
@@ -24,11 +24,28 @@ export function move(p, dx, dz) {
   if (free(p.x, p.z + dz)) p.z += dz
 }
 export function walk(p, i, dt) {
+  if (p.slide > 0 && i.crouch) {
+    const t = Math.min(dt, p.slide),
+      length = coast(p.slide, t)
+    const x = p.x,
+      z = p.z,
+      yaw = p.slideYaw ?? p.yaw
+    // Sweep in short steps, even after a long phone frame.
+    const n = Math.max(1, Math.ceil(length / 0.12))
+    for (let j = 0; j < n; j++) move(p, (Math.sin(yaw) * length) / n, (-Math.cos(yaw) * length) / n)
+    stance(p, i, t)
+    if (Math.hypot(p.x - x, p.z - z) < length * 0.2) p.slide = Math.min(p.slide, 0.12)
+    if (dt > t) walk(p, i, dt - t)
+    return
+  }
   if (p.duck != null || i.crouch) stance(p, i, dt)
+  const x = p.x,
+    z = p.z
   let v = (dt * speed(p) * pace(i)) / Math.max(1, Math.hypot(i.a, i.f)),
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw)
   move(p, (i.a * c + i.f * s) * v, (i.a * s - i.f * c) * v)
+  runUp(p, i.run && i.f > 0.55 && !i.ads && !i.fire && !i.crouch, (p.x - x) * s - (p.z - z) * c)
 }
 // Slab intersection shared by hitscan shots, visibility and movement validation.
 export function wall(x, y, z, dx, dy, dz) {
@@ -221,6 +238,9 @@ function spawn(g, p) {
   Object.assign(p, spot, {
     hp: 100,
     duck: 0,
+    slide: 0,
+    runUp: 0,
+    slideYaw: 0,
     ammo: Math.ceil(guns[p.gun].clip * (p.perk === 11 ? 1.25 : 1)),
     armor: p.perk === 8,
     boost: 0,
@@ -367,7 +387,7 @@ function pellet(g, p, gun, spread, n) {
       t = x * dx + z * dz,
       w = Math.abs(x * dz - z * dx)
     const h = origin + slope * t
-    const drop = DROP * bend(q)
+    const drop = lowering(q)
     const high = h > 1.46 - drop
     if (t > 0 && t < reach && h >= 0 && h < 1.91 - drop && w < (high ? 0.265 : 0.39)) {
       victim = q
@@ -480,7 +500,7 @@ export function snapshot(g) {
     round: g.round,
     serial: g.serial,
     events: g.events.slice(-24),
-    players: g.players.map(({ path, input, think, aimTime, focus, remote, ...p }) => p),
+    players: g.players.map(({ path, input, think, aimTime, focus, remote, runUp, slideYaw, ...p }) => p),
   }
 }
 // A rejected pose increments a correction counter so the client knows to resync.
@@ -494,9 +514,13 @@ export function accept(p, m, elapsed) {
     free(m.x, m.z) &&
     (d < 0.5 || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d) > d)
   ) {
+    if (m.sliding === true && m.crouch === true && !p.input.crouch) startSlide(p)
+    const forward = (m.x - p.x) * Math.sin(p.yaw) - (m.z - p.z) * Math.cos(p.yaw)
+    runUp(p, m.run === true && !m.crouch && !m.ads && !m.fire, forward)
     p.x = m.x
     p.z = m.z
   } else {
+    p.runUp = 0
     p.correction = (p.correction || 0) + 1
   }
   p.yaw = angle(m.yaw)

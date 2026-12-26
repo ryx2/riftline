@@ -28,7 +28,7 @@ export function footwork() {
     return heading
   }
   function solve(i, target, pole, rot, euler, hips, step) {
-    const { phase, stride, run, cadence, contact, vx, vz, dx, dz, slump, low } = step
+    const { phase, stride, run, cadence, contact, vx, vz, dx, dz, slump, low, slide } = step
     const sign = i ? 1 : -1
     const t = (phase / tau + i * 0.5) % 1
     const swing = clamp((t - contact) / (1 - contact), 0, 1)
@@ -58,9 +58,16 @@ export function footwork() {
       0.109 + (0.127 + 0.106 * run) * lift * stride - hips.position.y,
       anchor.z + slump * 0.32 - 0.097 * low,
     )
+    // The lead leg extends along the travel direction. Lift its toe and
+    // fold the other knee up so both heels can skim along the ground.
     target.applyAxisAngle(up, -heading)
-    pole.set(sign * (0.22 + low * 0.29), 0, -1)
-    rot.setFromEuler(euler.set(pitch, -sign * 0.11, 0, 'YXZ'))
+    if (slide) {
+      target.x += (sign * 0.168 - target.x) * slide
+      target.y += (0.112 - hips.position.y - target.y) * slide
+      target.z += ((i ? -0.386 : -0.835) - target.z) * slide
+    }
+    pole.set(sign * (0.22 + low * 0.29), slide, -1 + slide * 0.72)
+    rot.setFromEuler(euler.set(pitch + slide * (i ? 0.26 : 1.04), -sign * 0.11, 0, 'YXZ'))
   }
   return { orient, solve }
 }
@@ -83,6 +90,7 @@ export function firstPersonStride() {
       side = 0
       return { phase, plant: 0, speed: 0 }
     }
+    if (p.slide) return { phase, plant: 0, speed: 0 }
     const speed = drive * pace(input)
     const length = 1.21 + 0.105 * speed
     // Limit correction packets to at most one normal stride increment.

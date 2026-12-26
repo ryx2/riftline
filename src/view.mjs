@@ -23,7 +23,7 @@ import { landscape, unload, panorama } from './materials.mjs'
 import { redoubt } from './redoubt.mjs'
 import { maps, REDOUBT } from './maps.mjs'
 import * as T from 'three'
-import { bend, eye, DROP } from './stance.mjs'
+import { bend, eye, skid, lowering } from './stance.mjs'
 import { blocks, guns, dist, sight, clamp, angle } from './sim.mjs'
 const ink = 0x111a28,
   ash = 0x526477,
@@ -515,6 +515,7 @@ export function createView(canvas, mobile, onStep) {
     life,
     lastGun,
     motionSpeed = 0,
+    sliding = false,
     sprint = 0,
     sway = 0,
     previousYaw = 0,
@@ -598,10 +599,13 @@ export function createView(canvas, mobile, onStep) {
     if (reset) motionSpeed = 0
     else if (stride.speed || (!i.f && !i.a)) motionSpeed += (stride.speed - motionSpeed) * accel
     else motionSpeed *= Math.exp(-dt * 5)
-    const speed = motionSpeed,
+    const drift = skid(me)
+    const speed = motionSpeed * (1 - drift),
       phase = stride.phase
     const footsteps = onStep && !g.over && !g.warmup && me.hp
-    if (footsteps && stride.plant) onStep(maps[g.map].region, me, me, stride.plant)
+    if (footsteps && me.slide && !sliding) onStep(maps[g.map].region, me, me, 8, true)
+    sliding = !!me.slide
+    if (footsteps && stride.plant && !sliding) onStep(maps[g.map].region, me, me, stride.plant)
     const gun = guns[me.gun]
     const fired = me.hp && pending?.gun === me.gun
     const serial = pending?.n
@@ -628,22 +632,32 @@ export function createView(canvas, mobile, onStep) {
       cam2.fov = eyeFov
       cam2.updateProjectionMatrix()
     }
-    camera.fov = baseFov + (guns[me.gun].zoom - 73) * focus + 4 * sprint * (1 - zoom)
+    camera.fov = baseFov + (guns[me.gun].zoom - 73) * focus + (4 * sprint + drift * 2.4) * (1 - zoom)
     camera.updateProjectionMatrix()
     camera.position.set(me.x, me.hp ? eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : 0.54, me.z)
-    camera.rotation.set(me.pitch, -me.yaw, motion.roll * 0.15, 'YXZ')
+    camera.rotation.set(me.pitch, -me.yaw, motion.roll * 0.15 - drift * 0.052 * (1 - zoom), 'YXZ')
     let j = 0
     for (let p of g.players) {
       if (p === me) continue
       const { g: m, actor, simple, glow, tag } = models[j++]
       const jump = m.userData.id !== p.id || m.userData.life !== p.life
       const pose = poses?.get(p.id) ?? p
-      const low = bend(pose)
+      const low = bend(pose),
+        slide = skid(pose)
       const blend = jump || poses || replaying ? 1 : accel
       const dx = (pose.x - m.position.x) * blend
       const dz = (pose.z - m.position.z) * blend
       m.position.x += dx
       m.position.z += dz
+      if (pose.slide && p.hp && !jump) {
+        if (!m.userData.sliding && footsteps) onStep(maps[g.map].region, m.position, me, 8, true)
+        m.userData.drag = (m.userData.drag || 0) + Math.hypot(dx, dz)
+        if (m.userData.drag > 0.29 && slide > 0.2) {
+          strikes.dust(m.position, pose.yaw)
+          m.userData.drag = 0
+        }
+      } else m.userData.drag = 0
+      m.userData.sliding = !!pose.slide
       m.rotation.y += angle(-pose.yaw - m.rotation.y) * blend
       m.visible = p.hp > 0 || (!!actor && !actor.fallen && !jump)
       const friendly = allies(me, p)
@@ -660,8 +674,8 @@ export function createView(canvas, mobile, onStep) {
           m.position.z,
           actor.skin.material.userData.lamps.value,
         )
-        const plant = actor.update(g, p, dt, dx, dz, jump, low)
-        if (footsteps && plant) onStep(maps[g.map].region, m.position, me, plant)
+        const plant = actor.update(g, p, dt, dx, dz, jump, low, slide)
+        if (footsteps && plant && !pose.slide) onStep(maps[g.map].region, m.position, me, plant)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
         actor.gear.visible = !mobile || focus > 0.25 || dist(me, m.position) < (actor.gear.visible ? 15 : 13)
@@ -672,7 +686,7 @@ export function createView(canvas, mobile, onStep) {
         feet.add(actor, sun, beam, camera)
         glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
       } else if (simple) {
-        simple.g.position.y = -DROP * low
+        simple.g.position.y = -lowering(pose)
         for (const leg of simple.legs) leg.scale.y = 1 - low * 0.625
         const moving = Math.hypot(dx, dz) > 0.008
         simple.legs[0].rotation.x = moving ? Math.sin(performance.now() * 0.014) * 0.6 : 0
@@ -686,7 +700,7 @@ export function createView(canvas, mobile, onStep) {
       glow.visible = p.hp > 0 && !jump && m.userData.flash > 0
       m.userData.flash = glow.visible ? m.userData.flash - dt : 0
       m.userData.shots = p.shots
-      tag.position.y = 2.075 - DROP * low
+      tag.position.y = 2.075 - lowering(pose)
       tag.visible = !replaying && p.hp > 0 && sight(me, p)
       tag.material.color.setHex(friendly ? 0x52e3ff : p.shield ? (g.relay ? 0xffc044 : 0x50edff) : 0xff4516)
       // Remove the parent's yaw before billboarding so the marker stays legible.
@@ -745,7 +759,8 @@ export function createView(canvas, mobile, onStep) {
         0.027 * arc,
       -0.272 +
         0.107 * zoom +
-        0.016 * settleLow +
+        0.016 * settleLow -
+        drift * 0.038 * (1 - zoom) +
         0.023 * arc +
         0.004 * settle +
         Math.sin(phase * 2) * bob * 0.01 -
@@ -761,7 +776,11 @@ export function createView(canvas, mobile, onStep) {
     w.rotation.set(
       0.081 * (1 - zoom) + 0.019 * arc - 0.008 * settle,
       0.107 * (1 - zoom) + 0.38 * sprint * (1 - zoom) - 0.023 * arc,
-      -0.045 * (1 - zoom) - 0.065 * settleLow + 0.25 * sprint * (1 - zoom) - 0.151 * arc + 0.021 * settle,
+      (-0.045 - drift * 0.265) * (1 - zoom) -
+        0.065 * settleLow +
+        0.25 * sprint * (1 - zoom) -
+        0.151 * arc +
+        0.021 * settle,
     )
     applyRecoil(weapons[me.gun], motion, zoom)
     poseWeapon(weapons[me.gun], progress(g, me), motion.trigger, me.ammo, motion)

@@ -1,4 +1,4 @@
-import { eye as eyeHeight } from './stance.mjs'
+import { eye as eyeHeight, slideBetween } from './stance.mjs'
 import { angle, clamp, dist } from './sim.mjs'
 import { modes } from './catalog.mjs'
 
@@ -21,8 +21,9 @@ function pose({
   reloading,
   shield,
   duck = 0,
+  slide = 0,
 }) {
-  return { id, name, gun, kit, perk, life, shots, x, z, yaw, pitch, hp, ammo, reloading, shield, duck }
+  return { id, name, gun, kit, perk, life, shots, x, z, yaw, pitch, hp, ammo, reloading, shield, duck, slide }
 }
 const find = (frame, id) => frame.players.find((p) => p.id === id)
 function tween(p, q, t) {
@@ -31,6 +32,7 @@ function tween(p, q, t) {
     ...p,
     x: p.x + (q.x - p.x) * t,
     z: p.z + (q.z - p.z) * t,
+    slide: slideBetween(p, q, t),
     duck: p.duck + (q.duck - p.duck) * t,
     yaw: p.yaw + angle(q.yaw - p.yaw) * t,
     pitch: p.pitch + (q.pitch - p.pitch) * t,
