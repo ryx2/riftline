@@ -1,3 +1,4 @@
+import { mill } from './mill.mjs'
 import { lumberMaterial, coverPile } from './sawyer.mjs'
 import * as T from 'three'
 import { props } from './props.mjs'
@@ -195,8 +196,10 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
   function understory(x, z, scale) {
     tree.fern(x, z, scale)
   }
+  const feature = mill({ wood, steel, wall, log, accent, watch })
   blocks.slice(4).forEach((o, n) => {
     const { x, z, w, d, h, type } = o
+    if (feature(o)) return
     if (type === 'tower') {
       tree(x, z, w / 2, h, true)
       for (let j = 0; j < 5; j++) {
@@ -261,7 +264,7 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
       }
     }
   })
-  const tower = index === 17 ? [24.95, 0, 9] : index === 20 ? [-12.6, -20.9, 10.6] : null
+  const tower = index === 20 ? [-12.6, -20.9, 10.6] : null
   for (const s of sides)
     for (const along of [true, false]) {
       const span = along ? 44 : 34,
@@ -297,14 +300,14 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
         if (i % 3 === 1) place('namaqualand_cliff_01', ...at(u, -4, 11), 13, 8 + random() * 4, 9, yaw)
       }
     }
-  // The ridge lookout stands beyond the playable fence, a landmark visible
-  // from the clearing. Cross braces and a wraparound rail break up its profile.
-  function watch(x, z, rise) {
+  // The playable tower has a clear ground floor and separate solid footings.
+  function watch(x, z, rise, playable = false) {
     const run = 3.8
     for (const s of sides) {
       for (const t of sides) {
-        wood(x + (s * run) / 2, rise / 2, z + (t * run) / 2, 0.32, rise, 0.32, bark)
-        for (let level = 0; level < 2; level++) {
+        const bottom = playable ? 4.05 : 0
+        wood(x + (s * run) / 2, (rise + bottom) / 2, z + (t * run) / 2, 0.32, rise - bottom, 0.32, bark)
+        for (let level = playable ? 1 : 0; level < 2; level++) {
           const y = rise * (0.25 + level * 0.5)
           const diagonal = Math.hypot(run, rise / 2),
             tilt = Math.atan2(run, rise / 2)
@@ -322,7 +325,7 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
       panel(4, x + s * 2, rise + 1.36, z, 4, 2.72, s * half)
       wood(x, rise + 2.97, z + s * 1.25, 5.13, 0.19, 2.72, accent, undefined, s * 0.4)
     }
-    wood(x, rise * 0.5, z, 4.1, 0.24, 4.1, bark)
+    wood(x, playable ? 4.17 : rise * 0.5, z, 4.1, 0.24, 4.1, bark)
     wood(x, rise, z, 6.23, 0.28, 6.23, pine)
     wood(x, rise + 1.29, z, 3.96, 2.7, 3.96, iron)
     steel(x, rise + 4.25, z, 0.084, 5, 0.084, iron)
