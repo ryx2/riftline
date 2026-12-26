@@ -1,3 +1,4 @@
+import { palms, escarpment } from './oasis.mjs'
 import { gatehouse } from './gatehouse.mjs'
 import * as T from 'three'
 import { finishTile } from './finishes.mjs'
@@ -236,9 +237,13 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile, place = p
     }
   }
   root.fog = new T.FogExp2(0xffdfb4, 0.014)
+  escarpment(root, surfaces.range, 0.45)
+  const palm = palms(root, surfaces, mobile, 1293)
   courtyard(root, blocks, surfaces.floor, pack)
   gatehouse(root, pack, surfaces, steel, wire, mobile)
   fort('gate', 0, -0.29, 0, 2.15, 6.69, 7.88, pi2)
+  let groveSeed = 9834
+  const grove = () => (groveSeed = (groveSeed * 16807) % 2147483647) / 2147483647
   for (const s of [-1, 1]) {
     standard(
       root,
@@ -259,20 +264,13 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile, place = p
       fort('long', j * 10.45, -1.55, s * 18.12, 2.32, 6.1, 13.6, s * pi2)
       fort('long', s * 23.16, -2.05, j * 7.36, 2.54, 5.7, 14.97, s < 0 ? 0 : pi)
       fort('round', s * 22.6, -0.6, j * 18.5, 8.96, 8.85, 8.96)
-      // On phones, cover each horizon with one wide cliff. Generate
-      // both variants' transforms so the central scenery stays aligned.
-      const height = 13 + 7 * random(),
-        angle = (s > 0 ? pi : 0) + random() * 0.4
-      if (!mobile || j === s)
-        place('namaqualand_cliff_01', mobile ? 0 : j * 16, -3, s * 33, mobile ? 58 : 43, height, 16, angle)
-      const tall = 14 + 8 * random(),
-        tilt = -s * pi2 + random() * 0.44
-      if (!mobile || j === s)
-        place('namaqualand_cliff_01', s * 37, -4, mobile ? 0 : j * 12, mobile ? 50 : 33, tall, 20, tilt)
-      const turn = random() * 6
-      if (!mobile || s !== j) place('quiver_tree_01', s * 20.9, -0.25, j * 10, 4.6, 6.7, 4.3, turn)
+      palm(s * 22.18, j * 10, 7.3 + grove() * 2.7, 3.08, grove() * 6)
       if (!mobile) bush(s * 20.9, j * 9.3, 1.25)
-      else random()
+      if (s === j) {
+        palm(j * 6.3, s * 21, 10.4, 3.74, grove() * 6)
+        palm(j * 8.56, s * 22.7, 6.6, 2.78, grove() * 6)
+      }
+      palm(26 * s, j * 5.5, 6.1 + grove() * 5.2, 3.6, grove() * 6)
     }
     // Suspended sails, anchored to the walls and the battery.
     const cx = 9.1 * s,
@@ -329,8 +327,8 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile, place = p
     lead(v(pole.x, 9.48, 0), end, 3.2)
     lead(end, v(-6.86 * s, 9.2, 0), 3.6)
     lead(v(-6.86 * s, 8.26, 0), v(6.86 * s, 8.26, 0), 1.12 + 0.41 * s)
-    place('quiver_tree_01', s * 4.21, -0.3, s * 7.61, 4.6, 5.87, 4.2, s * 1.6)
-    place('quiver_tree_01', -s * 8.8, -0.25, s * 12, 3.34, 5, 3.1, s)
+    palm(s * 3.79, s * 7.42, 5.83, 3.41, s > 0 ? 2.59 : -0.52)
+    palm(-s * 8.8, s * 11.51, 6.87, 2.91, s > 0 ? 2.1 : -1.32)
   }
   for (const o of blocks) {
     const { x, z, w, d, h, type } = o
@@ -437,6 +435,7 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile, place = p
   }
   // Invisible walls outside the playable area backstop the door openings.
   for (const s of [-1, 1]) stone(0, 1.9, s * 18.82, 5, 4.4, 0.32, 0x433729)
+  palm.finish()
   stone.end()
   steel.end()
   root.userData.ready = place.finish()

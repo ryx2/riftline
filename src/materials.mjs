@@ -133,6 +133,11 @@ export function landscape(arena, region, mobile, fortress = false) {
     return mat
   }
   return {
+    ...(region === 1 && {
+      range: load(loader, 'escarpment'),
+      frond: load(loader, 'date-palm'),
+      bark: load(loader, 'palm-bark'),
+    }),
     floor:
       region === 1
         ? surface('dry_ground_rocks', 5.1, 0.87)
@@ -148,6 +153,7 @@ export function unload(arena) {
   arena.userData.disposeMarket?.()
   arena.userData.disposeBags?.()
   arena.userData.disposeSnow?.()
+  arena.userData.range?.dispose()
   arena.background.dispose()
   arena.userData.groundContact?.dispose()
   arena.userData.skyLight?.dispose()

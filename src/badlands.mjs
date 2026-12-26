@@ -1,3 +1,4 @@
+import { palms, escarpment } from './oasis.mjs'
 import { gallery } from './gallery.mjs'
 import * as T from 'three'
 import { props } from './props.mjs'
@@ -14,6 +15,8 @@ const stone = 0xaf815a,
 const palette = [0x166961, 0xae4125, 0x38556c, 0xd58528, 0x8c3d31]
 
 export function badlands(root, index, blocks, surfaces, pack, mobile, place = props(root)) {
+  escarpment(root, surfaces.range, index * 1.65)
+  const palm = palms(root, surfaces, mobile, 712 * index)
   courtyard(root, blocks, surfaces.floor, pack, false)
   const wall = pack(root, true, surfaces.wall)
   const wood = pack(root, true, surfaces.wood)
@@ -232,23 +235,12 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
             false,
           )
         }
-        if (i % 4 === 1)
-          place(
-            'quiver_tree_01',
-            along ? u : (edge + 1.3) * s,
-            -0.35,
-            along ? (edge + 1.3) * s : u,
-            4.5,
-            6.8 + random() * 3,
-            4.2,
-            random() * 6,
-          )
+        if (i % 4 === 1) {
+          const high = 6.4 + random() * 5.1
+          palm(along ? u : (edge + 1.35) * s, along ? (edge + 1.35) * s : u, high, 3.25, random() * 6)
+        }
       }
     }
-    for (const j of [-1, 0, 1])
-      place('namaqualand_cliff_01', j * 25, -4, s * 39, 34, 18 + random() * 15, 19, s < 0 ? 0 : Math.PI)
-    for (const j of [-1, 1])
-      place('namaqualand_cliff_01', s * 42, -4, j * 17, 39, 23 + random() * 12, 21, -s * half)
     const cx = s * [12, 10, 7, 10, 9][index - 6],
       cz = s * [11.6, 6, 7, -8, -5][index - 6]
     // Hang the fabric above the roofline and leave room for its sag.
@@ -296,6 +288,7 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
       }
     }
   }
+  palm.finish()
   panel.finish()
   for (const batch of [wood, metal, wall, far]) batch.end()
   root.userData.ready = Promise.all([root.userData.ready, place.finish()])

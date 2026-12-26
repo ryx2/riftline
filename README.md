@@ -10,6 +10,8 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 [Timberline in a staged desktop render](docs/timberline.jpg) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 
+[Redoubt’s outer court](docs/palms.jpg) is a staged desktop view with the HUD hidden. Redoubt and the five Badlands arenas share [windblown date palms and layered cliffs](docs/desert-art.md).
+
 ## Quick start
 
 1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 12 classes, 28 weapons and 12 perks.

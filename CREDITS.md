@@ -43,7 +43,7 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 - [Modular Fort 01](https://polyhaven.com/a/modular_fort_01) — Rico Cilliers
 - [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) — Jenelle van Heerden, Rico Cilliers
 - [Namaqualand Stones 01](https://polyhaven.com/a/namaqualand_stones_01) — Greg Zaal, Jenelle van Heerden
-- [Quiver Tree 01](https://polyhaven.com/a/quiver_tree_01) — James Ray Cock, Dario Barresi, Rico Cilliers
+- [Quiver Tree 01](https://polyhaven.com/a/quiver_tree_01) — James Ray Cock, Dario Barresi, Rico Cilliers (earlier versions)
 
 ## Sound effects
 
@@ -84,3 +84,5 @@ The fir branch cutout in fir.webp and cabin, bark and masonry textures in lodge.
 ## Alpine
 
 The rescue station texture atlas (`rescue.webp`) and mountain panorama (`range_sky`) were generated for Riftline using OpenAI ImageGen. The cable cars, supports, drifts, tire tracks and boot prints are built in Three.js. Snow and frost use the ground, rock and fir assets credited above.
+
+The [desert scenery notes](docs/desert-art.md) list the three original OpenAI ImageGen textures and prompts used for the ridges and date palms.
