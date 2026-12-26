@@ -1,3 +1,4 @@
+import { impacts } from './impacts.mjs'
 import { recoil, applyRecoil } from './recoil.mjs'
 import { plume, muzzleFlash } from './plume.mjs'
 import { woodlands } from './woodlands.mjs'
@@ -273,6 +274,7 @@ export function createView(canvas, mobile) {
     hands = new T.Scene(),
     camera = new T.PerspectiveCamera(72, 1, 0.035, 160),
     cam2 = new T.PerspectiveCamera(60, 1, 0.02, 5)
+  const strikes = impacts(scene, mobile)
   const updateZone = beacon(scene)
   const compose = lighting(renderer, mobile, camera)
   let sunWeight = 1
@@ -294,6 +296,8 @@ export function createView(canvas, mobile) {
     // The same player IDs and life counters can appear in the next arena.
     // Do not interpolate their first poses from the previous spawn points.
     for (const { g } of models) g.userData.id = undefined
+    strikes.clear()
+    strikes.bind(null)
     world(arena, index, mobile)
     const loaded = arena
     const curtain = document.getElementById('loading')
@@ -316,6 +320,9 @@ export function createView(canvas, mobile) {
       })
     }
     const region = maps[index].region
+    Promise.resolve(arena.userData.ready).then(() => {
+      if (loaded === arena) strikes.bind(loaded, region)
+    })
     sun.position.set(28, 28, index === 0 ? -17 : 14)
     sun.intensity = [3.6, 3.2, 1.15, 2.45, 3.5][region]
     sun.color.setHex([0xffebd2, 0xffd49c, 0xffbb8e, 0xffedbd, 0xffedd5][region])
@@ -397,7 +404,7 @@ export function createView(canvas, mobile) {
   muzzle.position.set(0, 0.18, -1.36)
   hands.add(muzzle)
   const weapons = []
-  // A fixed-size pool keeps dust impacts allocation-free during sustained fire.
+  // Radial glow behind opponent markers.
   const puffMap = texture(64, 64, (c) => {
     const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32)
     grad.addColorStop(0, 'rgba(255,255,255,.8)')
@@ -407,14 +414,6 @@ export function createView(canvas, mobile) {
   })
   const models = opponents(scene, mobile, puffMap)
   const feet = contacts(scene, mobile)
-  const impacts = Array.from({ length: mobile ? 8 : 18 }, () => {
-    const sprite = new T.Sprite(
-      new T.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false, color: 0xe3d6be }),
-    )
-    sprite.visible = false
-    scene.add(sprite)
-    return sprite
-  })
   const lines = Array.from({ length: 18 }, () => {
     const geom = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()])
     const m = new T.Line(geom, new T.LineBasicMaterial({ color: 0xff9528, transparent: true }))
@@ -463,13 +462,7 @@ export function createView(canvas, mobile) {
       victim?.actor?.react(e.x - p.x, e.z - p.z, e.head)
     }
     if (mine && !e.extra && !e.previewed) fire(e.gun, e.n)
-    if (!e.hit && e.y < 8) {
-      const puff = impacts[e.n % impacts.length]
-      puff.visible = true
-      puff.position.set(e.x + (p.x - e.x) * 0.018, e.y + 0.05, e.z + (p.z - e.z) * 0.018)
-      puff.material.opacity = 0.77
-      puff.scale.setScalar(0.17)
-    }
+    if (!e.hit) strikes.hit(p, e, mine)
     // Never draw a tracer across the shooter's own optic. One tracer per
     // remote volley, even if it contains multiple pellets.
     if (mine || e.extra) return
@@ -596,13 +589,6 @@ export function createView(canvas, mobile) {
     }
     feet.finish(renderer)
     while (j < models.length) models[j++].g.visible = false
-    for (const puff of impacts)
-      if (puff.visible) {
-        puff.material.opacity -= dt * 2.1
-        puff.position.y += dt * 0.63
-        puff.scale.setScalar(0.18 + (0.77 - puff.material.opacity) * 0.96)
-        if (puff.material.opacity <= 0) puff.visible = false
-      }
     for (let l of lines)
       if (l.visible) {
         l.material.opacity -= dt * 10
@@ -617,6 +603,7 @@ export function createView(canvas, mobile) {
       renderer.clear()
       renderer.render(scene, camera)
     }
+    strikes.advance(dt)
     // Keep light direction consistent between the two render passes.
     key.position.copy(sun.position).applyQuaternion(camera.quaternion.clone().invert())
     key.color.copy(sun.color)
@@ -676,5 +663,5 @@ export function createView(canvas, mobile) {
       renderer.render(hands, cam2)
     }
   }
-  return { draw, shot, fire }
+  return { draw, shot, fire, clearImpacts: strikes.clear }
 }
