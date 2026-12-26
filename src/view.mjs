@@ -605,7 +605,7 @@ export function createView(canvas, mobile, onStep) {
     updateZone(g.relay, me)
     arena.userData.lift?.(-g.time)
     if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time
-    arena.userData.snow?.(g)
+    arena.userData.snow?.(g, !!models.body, dt)
     if (arena.userData.flags) for (const flag of arena.userData.flags) flag.value += dt
     if (arena.userData.dish)
       arena.userData.dish.rotation.y = 2.48 + Math.sin(performance.now() * 0.00028) * 0.61
@@ -764,6 +764,7 @@ export function createView(canvas, mobile, onStep) {
             sunlight(m.position.x, m.position.z, sun))
           : 1
         feet.add(actor, sun, beam, camera)
+        arena.userData.track?.(actor, p, plant, slide > 0.2, jump)
         // Test the displayed pose so a peer behind cover cannot be
         // located by a reflection leaking through the coarse mirror.
         if (arena.userData.reflectPlayer && sight(me, pose)) {
