@@ -653,29 +653,34 @@ test('Dry Gulch galleries connect both axes and use curved stone hit surfaces', 
   }
 })
 
-test('Dry Gulch peers agree on the gallery layout before taking a seat', async (t) => {
-  const code = randomCode(),
-    ui = { lobby() {}, state() {}, fail: assert.fail }
-  const host = room(Peer, code, true, { name: 'Host', map: 6 }, ui)
-  t.after(() => host.stop())
-  await wait()
-  const stale = new Peer()
-  t.after(() => stale.destroy())
-  const c = stale.connect('riftline-v2-' + code)
-  let reply
-  c.on('data', (m) => (reply = m))
-  c.on('open', () => c.send({ type: 'join', name: 'Stale' }))
-  await wait()
-  assert.equal(reply.type, 'update')
-  assert.equal(host.game.players.length, 1)
-  let current
-  const guest = room(Peer, code, false, { name: 'Guest' }, { ...ui, lobby: (m) => (current = m) })
-  t.after(() => guest.stop())
-  await wait()
-  assert.equal(current.map, 6)
-  assert.deepEqual(current.names, ['Host', 'Guest'])
-  guest.stop()
-})
+for (const [map, staleLayouts] of [
+  [6, undefined],
+  [13, { 13: 1 }],
+]) {
+  test(maps[map].name + ' peers agree on the layout before taking a seat', async (t) => {
+    const code = randomCode(),
+      ui = { lobby() {}, state() {}, fail: assert.fail }
+    const host = room(Peer, code, true, { name: 'Host', map }, ui)
+    t.after(() => host.stop())
+    await wait()
+    const stale = new Peer()
+    t.after(() => stale.destroy())
+    const c = stale.connect('riftline-v2-' + code)
+    let reply
+    c.on('data', (m) => (reply = m))
+    c.on('open', () => c.send({ type: 'join', name: 'Stale', layouts: staleLayouts }))
+    await wait()
+    assert.equal(reply.type, 'update')
+    assert.equal(host.game.players.length, 1)
+    let current
+    const guest = room(Peer, code, false, { name: 'Guest' }, { ...ui, lobby: (m) => (current = m) })
+    t.after(() => guest.stop())
+    await wait()
+    assert.equal(current.map, map)
+    assert.deepEqual(current.names, ['Host', 'Guest'])
+    guest.stop()
+  })
+}
 
 test('a new guest cannot walk through solid buildings on a legacy host', async (t) => {
   const code = randomCode()

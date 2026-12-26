@@ -1,3 +1,4 @@
+import { busPlan } from './bus-plan.mjs'
 // Hand-built Metro districts. Roofs use base to leave a full walkable
 // underpass. Counters and upper panels share a footprint around firing ports.
 export function cityPlan(index, box, blocks) {
@@ -30,10 +31,7 @@ export function cityPlan(index, box, blocks) {
     cover(-18, -4)
   }
   if (index === 13) {
-    // Crosswalk. Staggered buses interrupt the diagonal through the
-    // junction. The shelter offers a short escape into the east alley.
-    box(-5, -4.5, 2.54, 10.6, 3.08, 'bus')
-    box(5, 4.6, 2.54, 10.6, 3.08, 'bus')
+    busPlan(box, blocks)
     for (const s of [-1, 1]) {
       shop(-14 * s, -10.3 * s, 8.3, 5.15)
       shop(15 * s, -5.9 * s, 6.4, 3.75)
