@@ -1,10 +1,11 @@
+import { MAX } from './sim.mjs'
 import { floorAt, topAt } from './elevation.mjs'
 import * as T from 'three'
 
 // One small mask per operator, no depth buffer or full arena shadow redraw.
 // The rig has 15 joints. The last matrix follows the equipped weapon.
 const tile = 128,
-  slots = 7,
+  slots = MAX,
   joints = 16,
   span = 5.2
 const cells = new T.Vector2(4, 2)

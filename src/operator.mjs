@@ -298,7 +298,7 @@ export function loadOperators() {
   })
 }
 
-export function poseOperator(root, source, index, mobile) {
+export function poseOperator(root, source, index, mobile, local = false) {
   const rig = clone(source)
   root.add(rig)
   const byName = (name) => rig.getObjectByName(name)
@@ -314,7 +314,7 @@ export function poseOperator(root, source, index, mobile) {
   skin.castShadow = !mobile
   skin.receiveShadow = true
   skin.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.38)
-  const gear = outfit(skin, mobile)
+  const gear = outfit(skin, mobile, local)
   const library = detail.get(source)
   const hips = byName('pelvis'),
     chest = byName('chest'),
@@ -380,7 +380,7 @@ export function poseOperator(root, source, index, mobile) {
     high = headshot ? 1 : 0
     flinch = 1
   }
-  function update(game, p, dt, dx, dz, reset, duck = bend(p), slide = skid(p)) {
+  function update(game, p, dt, dx, dz, reset, duck = bend(p), slide = skid(p), localPhase) {
     const next = validIndex(classes, p.kit ?? index)
     if (kit !== next) {
       kit = next
@@ -432,7 +432,7 @@ export function poseOperator(root, source, index, mobile) {
     const heading = gait.orient(turn, vx, vz, dt, reset)
     const cadence = 7.6 + run * 6.8 + Math.max(0, speed - 6.4) * 0.68
     const previousFoot = phase < pi
-    phase = (phase + dt * cadence * walk) % (pi * 2)
+    phase = localPhase ?? (phase + dt * cadence * walk) % (pi * 2)
     time += dt
     tilt += (p.pitch - tilt) * k
     recoil = p.shots !== lastShot ? 1 : Math.max(0, recoil - dt * 12)

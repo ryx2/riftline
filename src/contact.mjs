@@ -1,3 +1,4 @@
+import { MAX } from './sim.mjs'
 import { floorAt, ground, topAt } from './elevation.mjs'
 import { silhouettes } from './silhouette.mjs'
 import * as T from 'three'
@@ -6,7 +7,7 @@ import * as T from 'three'
 // silhouette per lit actor while the static arena shadow map stays cached.
 export function contacts(scene, mobile) {
   const shadows = mobile ? silhouettes(scene) : null
-  const limit = 7 * 3
+  const limit = MAX * 3
   const geom = new T.BufferGeometry()
   const p = new T.BufferAttribute(new Float32Array(limit * 12), 3).setUsage(T.DynamicDrawUsage)
   const uv = new T.BufferAttribute(new Float32Array(limit * 16), 4).setUsage(T.DynamicDrawUsage)

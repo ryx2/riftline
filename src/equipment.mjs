@@ -11,7 +11,7 @@ const black = 0x242524,
   edge = 0x8c816a,
   metal = 0x676b69
 const caches = new WeakMap()
-function build(bones) {
+function build(bones, local = false) {
   const position = [],
     normals = [],
     color = [],
@@ -262,6 +262,32 @@ function build(bones) {
       }
     attach('pelvis')
   }
+  const original = position.length / 3
+  if (local) {
+    // A closed waist and plate carrier seen from directly overhead. Mount
+    // these to the pelvis so the near-camera shell stays below the eyes
+    // through a deep crouch or a slide, independent of head pitch.
+    oval(0, 961, 0, 436, 281, 343, ink)
+    drum(0, 1012, 0, 407, 148, 328, strap)
+    drum(0, 1073, -6, 391, 74, 326, olive)
+    oval(0, 1097, -6, 395, 83, 320, strap)
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 67,
+        z = -172 + i * i * 8
+      const lean = -i * 0.234
+      pocket(x, 1071, z, 66, 165, 68, black, 0, lean)
+      pocket(x, 1102, z - 9, 62, 116, 62, olive, 0, lean)
+      box(x, 1162, z - 8, 54, 8, 47, strap, 0, lean)
+      box(x, 1167, z - 7, 18, 6, 51, ink, 0, lean)
+      box(x, 1172, z - 12, 14, 4, 11, metal, 0, lean)
+      for (const t of [-1, 1]) box(x + t * 19, 1168, z - 7 + t * i * 4, 3, 4, 36, edge, 0, lean)
+    }
+    for (const side of [-1, 1]) {
+      pocket(side * 189, 955, 19, 62, 168, 152, olive, 0, -side * 0.16)
+      box(side * 192, 1041, 15, 56, 15, 123, strap, 0, -side * 0.16)
+      box(side * 179, 1042, 27, 29, 16, 46, metal, 0, -side * 0.16)
+    }
+  }
   const geo = new T.BufferGeometry()
   for (const [name, arr] of [
     ['position', position],
@@ -279,17 +305,21 @@ function build(bones) {
     ),
   )
   geo.setIndex(indices)
-  applyShade(geo, kit)
+  applyShade(geo, kit, original)
   return geo
 }
 
 // Both the uniform and its equipment are shared across every player.
 // During an art rebuild the old sample count can differ. Use full ambient
 // light until the updated bake is loaded.
-export function applyShade(geo, bytes) {
+export function applyShade(geo, bytes, original = geo.attributes.position.count) {
   const count = geo.attributes.position.count
   const decoded = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))
-  const data = decoded.length === count ? decoded : new Uint8Array(count).fill(255)
+  const data = new Uint8Array(count).fill(255)
+  if (decoded.length === original) {
+    data.set(decoded)
+    data.fill(178, original)
+  }
   geo.setAttribute('skyVisibility', new T.Uint8BufferAttribute(data, 1, true))
 }
 
@@ -316,9 +346,12 @@ material.onBeforeCompile = (shader) => {
     )
 }
 
-export function outfit(skin, mobile) {
-  if (!caches.has(skin.geometry)) caches.set(skin.geometry, build(skin.skeleton.bones))
-  const gear = new T.SkinnedMesh(caches.get(skin.geometry), material)
+export function outfit(skin, mobile, local = false) {
+  if (!local && !caches.has(skin.geometry)) caches.set(skin.geometry, build(skin.skeleton.bones))
+  const gear = new T.SkinnedMesh(
+    local ? build(skin.skeleton.bones, true) : caches.get(skin.geometry),
+    material,
+  )
   gear.bind(skin.skeleton, skin.bindMatrix)
   gear.boundingSphere = skin.boundingSphere
   gear.castShadow = !mobile

@@ -1,3 +1,4 @@
+import { firstPersonBody } from './first-person.mjs'
 import { markProfile } from './patina.mjs'
 import { ground } from './elevation.mjs'
 import { screenSize } from './phone.mjs'
@@ -323,6 +324,7 @@ function opponents(scene, mobile, puffMap) {
   else
     slots.ready = loading.then(
       (source) => {
+        slots.body = firstPersonBody(scene, source, mobile)
         slots.forEach((slot, i) => {
           slot.contact.visible = false
           slot.actor = poseOperator(slot.g, source, i, mobile)
@@ -808,6 +810,7 @@ export function createView(canvas, mobile, onStep) {
       m.userData.id = p.id
       m.userData.life = p.life
     }
+    models.body?.update(g, me, dt, reset, stride.phase, arena, feet, camera, sun)
     feet.finish(renderer)
     while (j < models.length) models[j++].g.visible = false
     crossfire.step(camera, dt, canvas.height)

@@ -1,3 +1,4 @@
+import { firstPersonBody } from '../src/first-person.mjs'
 import { streetPlayers } from '../src/street-players.mjs'
 import { footSpray } from '../src/foot-spray.mjs'
 import { coat, kit as webbing } from '../src/uniform-shade.mjs'
@@ -613,4 +614,90 @@ test('impacts settle in the shot direction, linger, fade and clear on the next l
     step(0.3)
     assert.equal(actor.fadeOut, 1)
   }
+})
+
+test('the local pose fills the last mobile shadow and reflection tile alongside seven opponents', async () => {
+  const source = await sourceRig()
+  const scene = new Group(),
+    pool = contacts(scene, true),
+    street = streetPlayers(new Group())
+  const sun = { position: new Vector3(0, 100, 0), intensity: 4 }
+  const camera = { position: new Vector3(0, 1.56, 0), fov: 73 }
+  const game = { map: 13, mode: 0 }
+  const p = {
+    id: 'local',
+    x: 0,
+    z: 0,
+    yaw: 0,
+    pitch: -1.23,
+    gun: 0,
+    hp: 100,
+    shots: 0,
+    perk: 0,
+    reloading: 0,
+    kit: 2,
+  }
+  const arena = { userData: { reflectPlayer: street.add } }
+  const renderer = { getRenderTarget() {}, setRenderTarget() {}, render() {} }
+  for (let i = 0; i < 7; i++) {
+    const root = new Group()
+    root.position.x = i + 1
+    const remote = poseOperator(root, source, i, true)
+    remote.update(game, p, 0.016, 0, 0, true)
+    pool.add(remote, sun, 1, camera)
+    street.add(remote, camera)
+  }
+  const local = firstPersonBody(scene, source, true)
+  const tick = (phase) => {
+    local.update(game, p, 0.016, false, phase, arena, pool, camera, sun)
+    pool.finish(renderer)
+    street.flush()
+  }
+  tick(0)
+  const { skin, gear, weapon, contact } = local.actor
+  assert.equal(skin.visible, true)
+  assert.equal(gear.visible, true)
+  assert.equal(weapon.visible, false)
+  assert.equal(contact.head.getObjectByName('Class head').visible, false)
+  assert.equal(pool.mesh.geometry.drawRange.count, 8 * 3 * 6)
+  assert.equal(pool.shadows.mask.geometry.instanceCount, 8)
+  assert.equal(street.mesh.geometry.instanceCount, 8)
+  assert.equal(street.mesh.geometry.attributes.frame.getZ(7), Math.fround(-weapon.userData.muzzle - 0.062))
+  assert.equal(contact.planted, 0)
+  for (const mesh of [skin, gear]) {
+    const { skinIndex } = mesh.geometry.attributes
+    assert.ok(mesh.geometry.index.count > 900)
+    for (const i of mesh.geometry.index.array)
+      assert.match(mesh.skeleton.bones[skinIndex.getX(i)].name, /^(boot|shin|thigh|pelvis)/)
+  }
+  p.pitch = 0
+  tick(Math.PI)
+  assert.equal(contact.planted, 1)
+  assert.equal(skin.visible, false)
+  assert.equal(pool.shadows.mask.geometry.instanceCount, 1)
+  p.duck = 0.5
+  p.slide = 0.26
+  tick(0.1)
+  assert.ok(skin.visible && gear.visible)
+  assert.ok(contact.legs[0].boot.getWorldPosition(new Vector3()).z < -0.55)
+  p.hp = 0
+  tick(0.1)
+  assert.equal(local.root.visible, false)
+  assert.equal(pool.shadows.shade.visible, false)
+  assert.equal(street.mesh.visible, false)
+  street.dispose()
+})
+
+test('desktop retains a full shadow caster while looking down through the clipped uniform', async () => {
+  const local = firstPersonBody(new Group(), await sourceRig(), false)
+  const casters = []
+  local.root.traverse((node) => {
+    if (node.castShadow && node.visible) casters.push(node)
+  })
+  assert.equal(casters.length, 2)
+  const body = casters.find((mesh) => mesh.isSkinnedMesh)
+  assert.equal(body.skeleton, local.actor.skin.skeleton)
+  assert.equal(body.geometry, local.actor.contact.shadowSource)
+  assert.ok(body.geometry.index.count > local.actor.skin.geometry.index.count)
+  for (const mesh of casters) assert.equal(mesh.material.colorWrite, false)
 })
