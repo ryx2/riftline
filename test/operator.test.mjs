@@ -94,10 +94,22 @@ test('all 28 reduced weapons retain finite bounds and fit the remote draw budget
     .parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '')
   const models = remoteWeapons(gltf.scene)
   assert.equal(models.size, guns.length)
-  for (const { name } of guns) {
+  for (const { name, type } of guns) {
     const { geo, end } = models.get(name)
     assert.ok(end > 0.09 && end < 1.15, name)
     assert.ok(geo.index.count / 3 < 2200, name)
+    assert.equal(geo.groups.length, 0)
+    const { uv, normal, position } = geo.attributes
+    let front = 0,
+      back = 0
+    for (let i = 0; i < uv.count; i++) {
+      if (uv.getX(i) > -2) continue
+      assert.ok(position.getY(i) > 0.05)
+      if (normal.getZ(i) < -0.9) front++
+      if (normal.getZ(i) > 0.9) back++
+    }
+    if (type === 'Pistol') assert.equal(front + back, 0)
+    else assert.ok(front >= 9 && back >= 9, name)
     for (const attribute of Object.values(geo.attributes)) {
       assert.ok(attribute.array.every(Number.isFinite), name)
     }
