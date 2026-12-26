@@ -506,6 +506,20 @@
     height: 18px;
   }
 }
+#assistSettings {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(106px, 38%);
+  gap: 8px;
+  font-size: 12px;
+}
+#assistSettings small {
+  display: block;
+  color: #bdcfde;
+  font-size: 11px;
+  line-height: 1.15;
+  margin-top: 3px;
+}
 #sensLabel {
   color: #ff955e;
   float: right;
@@ -566,7 +580,7 @@
   }
   #options:has(#bindings[hidden]) #guide {
     grid-column: 1;
-    grid-row: 1/5;
+    grid-row: 1/7;
     align-self: center;
   }
   #options:has(#bindings[hidden]) button,

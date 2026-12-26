@@ -77,8 +77,14 @@ try {
     })
     await page.goto(site)
     const press = (selector) => (touch ? page.tap(selector) : page.click(selector))
-    if (!touch) {
-      await press('#help')
+    await press('#help')
+    assert.equal(await page.isVisible('#assistSettings'), touch)
+    if (touch) {
+      assert.equal(await page.inputValue('#aimAssist'), 'light')
+      await press('#aimAssistChoices [data-value="off"]')
+      await page.reload()
+      assert.equal(await page.inputValue('#aimAssist'), 'off')
+    } else {
       assert.equal(await page.inputValue('#aimKey'), 'KeyQ')
       await press('#aimKeyChoices [data-value="KeyE"]')
       await press('#aimModeChoices [data-value="hold"]')
@@ -238,7 +244,12 @@ try {
     if (touch) await page.waitForFunction(() => window.rainStarts === 1)
     if (touch) await press('#pause')
     else await page.keyboard.press('Escape')
-    if (touch) await page.waitForFunction(() => window.rainStops === 1)
+    if (touch) {
+      await page.waitForFunction(() => window.rainStops === 1)
+      assert.equal(await page.getAttribute('#aimAssistChoices [aria-pressed="true"]', 'data-value'), 'off')
+      await press('#aimAssistChoices [data-value="light"]')
+      assert.equal(await page.inputValue('#aimAssist'), 'light')
+    }
     await page.setViewportSize(touch ? { width: 780, height: 360 } : { width: 1120, height: 640 })
     await press('#resume')
     await page.waitForFunction(() => document.getElementById('world').clientWidth === innerWidth)

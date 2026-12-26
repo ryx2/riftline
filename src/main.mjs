@@ -1,33 +1,20 @@
+import { dragScale } from './touch-aim.mjs'
 import { standings } from './standings.mjs'
 import { fieldHUD, feedEntry, elimination, updateMarkup } from './hud.mjs'
-import { eye, startSlide } from './stance.mjs'
+import { startSlide } from './stance.mjs'
 import { warnings, reticle } from './feedback.mjs'
 import { highlight } from './highlight.mjs'
 import { guestFire } from './guest-fire.mjs'
 import { playback } from './playback.mjs'
 import { retainEvents } from './stream.mjs'
-import { allies, squads, target, RADIUS, zoneColor } from './relay.mjs'
+import { squads, target, RADIUS, zoneColor } from './relay.mjs'
 import { invitation, inviteCard } from './invites.mjs'
 import { icon, modeIcon } from './insignia.mjs'
 import { createSound } from './audio.mjs'
 import { setup, selections, mapImage, briefing } from './setup.mjs'
 import { modes, perks } from './catalog.mjs'
 import { maps, district } from './maps.mjs'
-import {
-  newGame,
-  add,
-  bots,
-  tick,
-  walk,
-  dist,
-  clamp,
-  angle,
-  blank,
-  guns,
-  sight,
-  MAX,
-  activate,
-} from './sim.mjs'
+import { newGame, add, bots, tick, walk, dist, clamp, angle, blank, guns, MAX, activate } from './sim.mjs'
 import { grace } from './guest-link.mjs'
 import { room, randomCode, clean, loadPeer } from './room.mjs'
 import { createView } from './view.mjs'
@@ -99,9 +86,11 @@ let mouseAim = false,
   tapAim = false,
   hintsUntil = 0
 $('bindings').hidden = touch
+$('assistSettings').hidden = !touch
 for (const [id, choices] of Object.entries({
   aimKey: ['KeyQ', 'KeyE', 'KeyF', 'KeyC', 'Space'],
   aimMode: ['toggle', 'hold'],
+  aimAssist: ['light', 'off'],
 })) {
   const control = $(id)
   const saved = read(id, '')
@@ -564,11 +553,13 @@ if (/^[A-Z0-9]{6}$/.test(hash)) {
     connect(false, seat?.until > Date.now() ? seat.ticket : undefined)
   }
 }
-function look(x, y) {
+function look(x, y, finger = false) {
   if (!me || paused || !me.hp || game.over) return
   const s = (((touch ? 0.0054 : 0.0023) * $('sens').value) / 100) * (input.ads ? 0.48 : 1)
-  me.yaw = angle(me.yaw + x * s)
-  me.pitch = clamp(me.pitch - y * s, -1.35, 1.35)
+  const scale =
+    finger && input.ads && $('aimAssist').value === 'light' ? dragScale(me, game.players, x * s, -y * s) : 1
+  me.yaw = angle(me.yaw + x * s * scale)
+  me.pitch = clamp(me.pitch - y * s * scale, -1.35, 1.35)
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) {
@@ -679,7 +670,8 @@ window.addEventListener('pointermove', (e) => {
     old = points.get(id)
   if (!old) return
   if (stickId === id) stick(e)
-  if (lookId === id || fireId === id) look(e.clientX - old.clientX, e.clientY - old.clientY)
+  if (lookId === id || fireId === id)
+    look(e.clientX - old.clientX, e.clientY - old.clientY, e.pointerType === 'touch')
   points.set(id, e)
 })
 function endPointer(e) {
@@ -728,24 +720,6 @@ $('aim').onclick = () => {
 $('mag').onclick = () => (input.reload = true)
 $('closeBoard').onclick = () => keys.delete('Tab')
 $('scorebar').onclick = () => (keys.has('Tab') ? keys.delete('Tab') : keys.add('Tab'))
-function assist(dt) {
-  let best = 0.175,
-    dx = 0,
-    dy = 0
-  for (let p of game.players) {
-    if (p === me || allies(me, p) || !p.hp || p.shield) continue
-    let a = angle(Math.atan2(p.x - me.x, me.z - p.z) - me.yaw),
-      b = Math.atan2(eye(p) - eye(me) - 0.25, dist(me, p)) - me.pitch
-    let delta = Math.hypot(a, b)
-    if (delta < best && sight(me, p)) {
-      best = delta
-      dx = a
-      dy = b
-    }
-  }
-  me.yaw += dx * Math.min(1, dt * 6)
-  me.pitch += dy * Math.min(1, dt * 6)
-}
 function event(e, now) {
   let p = game.players.find((p) => p.id === e.by),
     q = game.players.find((p) => p.id === e.hit)
@@ -1013,7 +987,6 @@ function frame(now) {
     hintsUntil = 0
   }
   input.fire = held || tap
-  if (touch && (input.ads || input.fire) && me.hp && !game.over) assist(dt)
   netTime += dt
   if (net && !net.host) {
     const hadRunUp = me.runUp >= 1
