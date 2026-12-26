@@ -1,3 +1,4 @@
+import { eye } from './stance.mjs'
 import { warnings, reticle } from './feedback.mjs'
 import { highlight } from './highlight.mjs'
 import { guestFire } from './guest-fire.mjs'
@@ -128,7 +129,10 @@ for (const [section, symbol] of Object.entries({
   marker.innerHTML = icon(symbol)
   $(section).querySelector('h2').prepend(marker)
 }
+const crouchKey = () => ($('aimKey').value === 'KeyC' ? 'KeyV' : 'KeyC')
 function describeAim() {
+  const crouch = crouchKey().slice(-1)
+  $('crouchHint').textContent = crouch
   const key = $('aimKey').value.replace('Key', '')
   const action = $('aimMode').value === 'hold' ? 'Hold' : 'Tap'
   $('aimHint').textContent = action + ' ' + key + ' / RMB'
@@ -139,6 +143,7 @@ function describeAim() {
         ['ammo', 'Fire', 'Drag to track'],
         ['scope', 'Aim', 'Tap to toggle'],
         ['box', 'Reload', 'Circular arrow'],
+        ['crouch', 'Crouch', 'Tap to toggle'],
         ['rank', 'Standings', 'Tap the score'],
       ]
     : [
@@ -148,11 +153,12 @@ function describeAim() {
         ['Hold RMB', 'Aim'],
         ['Click', 'Lock & fire'],
         ['R', 'Reload'],
+        [crouch, 'Crouch'],
         ['Tab', 'Standings'],
         ['Esc', 'Unlock & pause'],
       ]
   $('briefControls').innerHTML = hints
-    .filter((_, n) => (touch ? n < 5 : [0, 1, 2, 4, 5].includes(n)))
+    .filter((_, n) => (touch ? n < 6 : [0, 1, 2, 4, 5, 6].includes(n)))
     .map(([id, label, tip]) =>
       touch
         ? '<span>' + icon(id) + (id === 'run' ? 'Move' : label) + '</span>'
@@ -245,6 +251,7 @@ function reset() {
   keys.clear()
   held = tap = manual = false
   input = blank()
+  syncStance()
   stickId = lookId = fireId = null
   $('nub').style.transform = ''
   keyAim = mouseAim = tapAim = false
@@ -418,6 +425,7 @@ function receive(g, id, resumed) {
       p.x = me.x
       p.z = me.z
     }
+    if (p.duck != null && me.duck != null) p.duck = me.duck
     p.yaw = me.yaw
     p.pitch = me.pitch
   }
@@ -572,6 +580,7 @@ window.addEventListener('keydown', (e) => {
     keyAim = $('aimMode').value === 'hold' || !keyAim
     syncAim()
   }
+  if (e.code === crouchKey() && !e.repeat) toggleStance()
   keys.add(e.code)
   if (e.code === 'KeyR') input.reload = true
 })
@@ -677,6 +686,19 @@ function endPointer(e) {
 }
 window.addEventListener('pointerup', endPointer)
 window.addEventListener('pointercancel', endPointer)
+function syncStance() {
+  $('crouch').classList.toggle('on', input.crouch)
+  $('crouch').setAttribute('aria-pressed', String(input.crouch))
+}
+function toggleStance() {
+  if (!me?.hp || paused || game.over || game.warmup) return
+  if (me.duck == null) return toast('Host needs to refresh to enable crouching')
+  input.crouch = !input.crouch
+  sound?.play('cloth', 0.12, input.crouch ? 1.31 : 1.6)
+  syncStance()
+}
+$('crouch').innerHTML = icon('crouch')
+$('crouch').onclick = toggleStance
 $('aim').onclick = () => {
   tapAim = !tapAim
   syncAim()
@@ -691,7 +713,7 @@ function assist(dt) {
   for (let p of game.players) {
     if (p === me || allies(me, p) || !p.hp || p.shield) continue
     let a = angle(Math.atan2(p.x - me.x, me.z - p.z) - me.yaw),
-      b = Math.atan2(-0.25, dist(me, p)) - me.pitch
+      b = Math.atan2(eye(p) - eye(me) - 0.25, dist(me, p)) - me.pitch
     let delta = Math.hypot(a, b)
     if (delta < best && sight(me, p)) {
       best = delta
@@ -892,6 +914,7 @@ function ui(now) {
           ? 'Fortify • Ready'
           : district(game.map, me.z) + ' / ' + perks[me.perk].name,
   )
+  $('stance').hidden = !input.crouch || dead || over
   str('hptext', me.shield ? '◆ Protected' : '+  ' + Math.ceil(me.hp) + ' HP')
   $('hp').style.width = me.hp + '%'
   $('hp').style.background = me.shield ? '#74eeff' : me.hp < 35 ? '#ff643c' : 'white'
@@ -1085,6 +1108,7 @@ function frame(now) {
         life: me.life,
         fire: input.fire,
         ads: input.ads,
+        crouch: input.crouch,
         reload: input.reload,
       })
       tap = input.reload = false

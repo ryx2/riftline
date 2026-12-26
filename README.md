@@ -79,6 +79,8 @@ On the Loadout tab, swipe the weapon to change guns, the perk to change perks, o
 
 ## Controls
 
+[Crouch behind cover](docs/crouch.jpg) by tapping C or the kneeling button above Aim. Tap again to stand. If C is your saved aim key, use V to crouch. This lowers your eyes and weapon by 54 cm, slows movement and lowers the area enemies can hit. Tall crates can conceal you while shorter barriers may leave your helmet exposed. The screenshot is a staged side view.
+
 Controls appear for five seconds after spawning. Change the keyboard aim key and choose toggle or hold in Controls. The browser remembers your choice on this device.
 
 - PC — WASD moves, Shift sprints, mouse looks, left click shoots, Q toggles aiming down sights, holding right click also aims, R reloads, Tab shows scores and Esc opens settings. Starting or resuming leaves your cursor free. Left-click the arena to capture it and press Esc to release it. If pointer lock is unavailable, drag while aiming to turn.

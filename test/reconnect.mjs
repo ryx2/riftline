@@ -85,6 +85,7 @@ async function client(touch) {
             ammo: p[14],
             team: p[25],
             kit: p[27],
+            duck: p[29],
           }
         }
         return send.call(this, data)
@@ -113,6 +114,11 @@ try {
   await guest.waitForSelector('#staging', { state: 'hidden' })
   await guest.waitForSelector('#loading', { state: 'hidden' })
   await guest.waitForFunction(() => !document.getElementById('touch').hidden)
+  await guest.tap('#crouch')
+  await host.waitForFunction(() => window.stats?.duck === 1000)
+  await guest.tap('#crouch')
+  await host.waitForFunction(() => window.stats?.duck === 0)
+  console.log('Host confirmed guest crouch and return to standing')
   await guest.tap('#shoot')
   await host.waitForFunction(() => window.stats?.shots > 0)
   const before = await host.evaluate(() => window.stats)

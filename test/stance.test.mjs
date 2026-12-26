@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { newGame, add, blank, walk, accept, tick, sight } from '../src/sim.mjs'
+import { eye, pace, EYE, DROP } from '../src/stance.mjs'
+import { encodeFrame, packet, decodeFrame } from '../src/stream.mjs'
+import { playback } from '../src/playback.mjs'
+
+function duel(cover = false) {
+  const g = newGame(26),
+    a = add(g, 'a', 'A'),
+    b = add(g, 'b', 'B')
+  Object.assign(a, { x: cover ? -18.3 : 0, z: cover ? 14 : 10, yaw: 0, pitch: 0, shield: 0 })
+  Object.assign(b, { x: a.x, z: 5.3, yaw: Math.PI, pitch: 0, shield: 0 })
+  a.input.ads = b.input.ads = true
+  return { g, a, b }
+}
+function advance(g, n) {
+  for (let i = 0; i < n; i++) tick(g, 1 / 60)
+}
+test('crouch lowers sight and the actual bullet origin behind a supply crate', () => {
+  const { g, a, b } = duel(true)
+  assert.ok(sight(a, b))
+  b.input.crouch = true
+  advance(g, 5)
+  assert.ok(eye(b) > EYE - DROP && eye(b) < EYE)
+  advance(g, 8)
+  assert.equal(eye(b), EYE - DROP)
+  assert.equal(sight(a, b), false)
+  assert.equal(sight(b, a), false)
+  a.pitch = Math.atan2(eye(b) - eye(a), a.z - b.z)
+  b.pitch = -a.pitch
+  a.input.fire = b.input.fire = true
+  advance(g, 1)
+  assert.equal(g.events.length, 2)
+  assert.ok(g.events.every((e) => !e.hit && e.y <= 1.36))
+  a.input.fire = b.input.fire = b.input.crouch = false
+  advance(g, 16)
+  assert.ok(sight(a, b))
+  a.pitch = 0
+  a.input.fire = true
+  advance(g, 1)
+  assert.equal(g.events.at(-1).hit, b.id)
+})
+
+test('standing-height shots clear a crouched helmet, lower shots register a head hit and respawn resets stance', () => {
+  const { g, a, b } = duel()
+  b.input.crouch = true
+  advance(g, 15)
+  a.input.fire = true
+  advance(g, 1)
+  assert.equal(b.hp, 100)
+  assert.ok(!g.events[0].hit)
+  a.pitch = Math.atan2(eye(b) - eye(a), a.z - b.z)
+  advance(g, 10)
+  assert.ok(g.events.at(-1).head)
+  assert.ok(b.hp < 100)
+  a.input.fire = false
+  b.hp = 0
+  b.dead = 0.01
+  advance(g, 1)
+  assert.equal(eye(b), EYE)
+  assert.equal(b.input.crouch, false)
+})
+test('guests send stance intent and the host clocks and serializes the transition', () => {
+  const { g, b } = duel()
+  b.remote = true
+  const wire = () => decodeFrame(JSON.parse(JSON.stringify(packet(encodeFrame(g), [], b.id, 0))))
+  const track = playback()
+  track.push(wire(), 0)
+  accept(b, { ...b, crouch: true, duck: 1 }, 0.04)
+  assert.equal(b.duck, 0)
+  advance(g, 4)
+  const frame = wire()
+  assert.ok(Math.abs(frame.players[1].duck - b.duck) < 0.001)
+  track.push(frame, 67)
+  const pose = track.sample(88).get(b.id)
+  assert.ok(pose.duck > 0 && pose.duck < b.duck)
+  advance(g, 12)
+  assert.equal(b.duck, 1)
+  accept(b, { ...b, crouch: 'true' }, 0.04)
+  advance(g, 15)
+  assert.equal(b.duck, 0)
+  const legacy = packet(encodeFrame(g), [], b.id, 0)
+  legacy.players[1].length = 28
+  const old = decodeFrame(legacy).players[1]
+  walk(old, blank(), 1 / 60)
+  assert.equal(old.duck, undefined)
+  assert.equal(eye(old), EYE)
+})
+test('crouch has a slower aimed pace, and a bot ducks while reloading behind cover', () => {
+  const input = { ...blank(), run: true, crouch: true }
+  assert.ok(pace(input) < pace(blank()))
+  assert.ok(pace({ ...input, ads: true }) < pace(input))
+  const { g, b } = duel(true)
+  b.bot = true
+  b.reloading = 0.55
+  advance(g, 15)
+  assert.equal(b.duck, 1)
+  advance(g, 40)
+  assert.equal(b.duck, 0)
+})

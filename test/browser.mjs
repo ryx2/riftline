@@ -169,6 +169,12 @@ try {
       await page.keyboard.up('e')
     }
     await page.waitForSelector('#cross')
+    const duck = () => (touch ? press('#crouch') : page.keyboard.press('c'))
+    await duck()
+    await page.waitForSelector('#stance')
+    assert.equal(await page.getAttribute('#crouch', 'aria-pressed'), 'true')
+    await duck()
+    await page.waitForSelector('#stance', { state: 'hidden' })
     assert.deepEqual(await attempts(), [])
     await press(touch ? '#shoot' : '#world')
     await page.waitForFunction(

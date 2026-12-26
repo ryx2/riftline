@@ -39,7 +39,8 @@ function packPlayer(p) {
     p.team ?? null,
     p.held == null ? null : milli(p.held),
     p.kit,
-    ...(p.away ? [1] : []),
+    +!!p.away,
+    milli(p.duck ?? 0),
   ]
 }
 function player([
@@ -72,6 +73,7 @@ function player([
   held,
   kit,
   away,
+  duck,
 ]) {
   return {
     id,
@@ -80,6 +82,7 @@ function player([
     perk,
     kit: validIndex(classes, kit),
     ...(away ? { away: true } : {}),
+    ...(Number.isInteger(duck) ? { duck: Math.max(0, Math.min(1, seconds(duck))) } : {}),
     bot: !!bot,
     life,
     k,
