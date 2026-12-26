@@ -44,6 +44,15 @@ try {
     })
     await page.goto(site)
     const press = (selector) => (touch ? page.tap(selector) : page.click(selector))
+    if (!touch) {
+      await press('#help')
+      assert.equal(await page.inputValue('#aimKey'), 'KeyQ')
+      await page.selectOption('#aimKey', 'KeyE')
+      await page.selectOption('#aimMode', 'hold')
+      await page.reload()
+      assert.equal(await page.inputValue('#aimKey'), 'KeyE')
+      assert.equal(await page.inputValue('#aimMode'), 'hold')
+    }
     await press('#edit')
     if (touch) {
       const cdp = await page.context().newCDPSession(page)
@@ -66,7 +75,19 @@ try {
     await page.waitForSelector('#ammo b')
     await page.waitForSelector('#loading', { state: 'hidden' })
     const rounds = Number(await page.textContent('#ammo b'))
-    if (!touch) await page.click('#world', { button: 'right' })
+    await page.waitForSelector(touch ? '#touch.labels #aim' : '#reminder')
+    if (touch) {
+      await press('#aim')
+      await page.waitForSelector('#cross', { state: 'hidden' })
+      await press('#aim')
+    } else {
+      await page.keyboard.down('e')
+      await page.waitForSelector('#cross', { state: 'hidden' })
+      await page.click('#world', { button: 'right' })
+      assert.equal(await page.isVisible('#cross'), false)
+      await page.keyboard.up('e')
+    }
+    await page.waitForSelector('#cross')
     assert.deepEqual(await attempts(), [])
     await press(touch ? '#shoot' : '#world')
     await page.waitForFunction(
