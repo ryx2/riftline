@@ -19,7 +19,8 @@ export function landscape(arena, region, mobile, fortress = false) {
   reflection.colorSpace = T.SRGBColorSpace
   reflection.mapping = T.EquirectangularReflectionMapping
   arena.userData.reflection = reflection
-  arena.background = load(panoramas[region] + (mobile ? '_sky_mobile' : '_sky'), true, (t) => {
+  const sky = fortress ? 'kloofendal_38d' : panoramas[region]
+  arena.background = load(sky + (mobile ? '_sky_mobile' : '_sky'), true, (t) => {
     const c = document.createElement('canvas')
     c.width = 512
     c.height = 256

@@ -61,6 +61,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [maps.mjs](src/maps.mjs) defines level geometry shared by rendering, navigation, collision and radar. Watchtowers use cylindrical collision. Other cover uses bounding boxes, so irregular props may block shots close to their edges.
 - [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
 - [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
+- [light.mjs](src/light.mjs) applies filmic tone mapping and tests weapon lighting against cover. Compatible desktop GPUs also use depth-based contact shadows and atmospheric scattering. Phones keep the direct rendering path.
 - [operator.mjs](src/operator.mjs) animates a shared skinned character mesh. Arm and leg positions follow weapon pose, player speed and travel direction.
 - [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.
 

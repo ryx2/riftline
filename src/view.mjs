@@ -1,3 +1,4 @@
+import { lighting, sunlight } from './light.mjs'
 import { loadOperators, poseOperator } from './operator.mjs'
 import { observatory } from './observatory.mjs'
 import { props } from './props.mjs'
@@ -817,6 +818,8 @@ export function createView(canvas, mobile) {
     hands = new T.Scene(),
     camera = new T.PerspectiveCamera(72, 1, 0.035, 160),
     cam2 = new T.PerspectiveCamera(60, 1, 0.02, 5)
+  const compose = lighting(renderer, mobile, camera)
+  let sunWeight = 1
   const sun = light(scene, true)
   if (mobile) sun.shadow.mapSize.set(1024, 1024)
   const key = light(hands, false)
@@ -829,6 +832,7 @@ export function createView(canvas, mobile) {
       scene.remove(arena)
       unload(arena)
     }
+    sunWeight = -1
     arena = group(scene)
     arena.name = String(index)
     world(arena, index, mobile)
@@ -865,7 +869,10 @@ export function createView(canvas, mobile) {
     scene.environment = hands.environment = arena.userData.reflection
     hands.environmentIntensity = 1.4
     scene.environmentIntensity = 0.43
-    scene.backgroundRotation.y = 0.6
+    // Match the direction of the photographed sun to the shadow cast by the key.
+    scene.backgroundRotation.y = index === REDOUBT ? -1.89 : 0.6
+    scene.environmentRotation.y = scene.backgroundRotation.y
+    scene.backgroundIntensity = index === REDOUBT ? 1.38 : 1
     scene.fog = arena.fog
   }
   const muzzle = new T.PointLight(0xffac49, 0, 3)
@@ -1022,12 +1029,19 @@ export function createView(canvas, mobile) {
         l.material.opacity -= dt * 10
         if (l.material.opacity <= 0) l.visible = false
       }
-    renderer.clear()
-    renderer.render(scene, camera)
+    if (compose && quality > 0.72) {
+      camera.updateMatrixWorld()
+      compose(scene, sun)
+    } else {
+      renderer.clear()
+      renderer.render(scene, camera)
+    }
     // Keep light direction consistent between the two render passes.
     key.position.copy(sun.position).applyQuaternion(camera.quaternion.clone().invert())
     key.color.copy(sun.color)
-    key.intensity = sun.intensity * 0.84
+    const lit = sunlight(me.x, me.z, sun)
+    sunWeight = sunWeight < 0 ? lit : sunWeight + (lit - sunWeight) * (1 - Math.exp(-12 * dt))
+    key.intensity = sun.intensity * (0.17 + 0.67 * sunWeight)
     hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
 
     weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, flashSprite(flare))

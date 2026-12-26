@@ -10,6 +10,7 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 
 - [Forest Slope](https://polyhaven.com/a/forest_slope) — Andreas Mischok
 - [Gqeberha Port](https://polyhaven.com/a/gqeberha_port) — Jenelle van Heerden, Greg Zaal
+- [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) — Greg Zaal, Jarod Guest
 - [Lago d'Isola](https://polyhaven.com/a/lago_disola) — Andreas Mischok
 - [Quarry 01](https://polyhaven.com/a/quarry_01) — Sergej Majboroda
 - [Joburg Central Sunset](https://polyhaven.com/a/sunset_jhbcentral) — Greg Zaal, Dimitrios Savva
