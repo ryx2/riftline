@@ -1,3 +1,4 @@
+import { pottery } from './pottery.mjs'
 import { canopy } from './maps.mjs'
 import { palms, escarpment } from './oasis.mjs'
 import { gallery } from './gallery.mjs'
@@ -144,7 +145,9 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
       metal(x, h + 2.1, z, 0.037, 0.04, 1.1, iron)
     }
   }
+  const feature = pottery(root, index, { wall, wood, metal, pipe, accent })
   function cover(o, i) {
+    if (feature(o)) return
     const { x, z, w, d, h } = o
     if (o.type === 'post') {
       wood(x, h / 2, z, w, h + 0.21, d, lumber, pipe)
