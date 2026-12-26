@@ -205,6 +205,7 @@ export function impacts(scene, mobile) {
     origin = new V(),
     tint = new T.Color()
   const removed = []
+  const struck = new Map()
   let chunks
   let index,
     region,
@@ -214,6 +215,7 @@ export function impacts(scene, mobile) {
     own = 0,
     remote = 0
   function clear() {
+    struck.clear()
     chunks?.clear()
     for (const { fruit, matrix } of removed) {
       fruit.node.setMatrixAt(fruit.i, matrix)
@@ -246,6 +248,41 @@ export function impacts(scene, mobile) {
     tint.setHex([0xe7f1ff, 0xc7ab8b, 0x665a55, 0x958063, 0x978c82][region])
     put(1, loose ? 0.58 : 0.31, loose ? 0.63 : 0.34)
     upload()
+  }
+  // One reaction per target, even if only a later pellet connects. Anchor
+  // to the interpolated model, which can lag behind the reported endpoint.
+  function fabric(p, e, model) {
+    if (e.volley != null && struck.get(e.hit) === e.volley) return false
+    if (struck.size > 16) struck.clear()
+    struck.set(e.hit, e.volley)
+    const dx = p.x - e.x,
+      dz = p.z - e.z
+    const r = Math.max(0.001, Math.hypot(dx, dz))
+    const nx = dx / r,
+      nz = dz / r
+    const edge = T.MathUtils.clamp((e.x - model.x) * nz - (e.z - model.z) * nx, -0.14, 0.14)
+    const depth = e.head ? 0.135 : 0.215
+    origin.set(model.x + nx * depth + nz * edge, e.y, model.z + nz * depth - nx * edge)
+    velocity.set(nx * 0.58, 0.2, nz * 0.58)
+    tint.setHex(e.armor ? 0xcbd4d2 : 0xbcad98)
+    put(1, e.armor ? 0.27 : 0.21, e.armor ? 0.47 : 0.34)
+    let seed = (e.n * 16807) % 2147483647
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let j = 0; j < (mobile ? 6 : 10); j++) {
+      const hot = e.armor && j % 2 === 0
+      const a = (j + rnd()) * 2.4
+      const speed = (hot ? 3.3 : 1.2) * (0.67 + rnd())
+      const forward = 0.52 + rnd() * (hot ? 2.7 : 1.1)
+      velocity.set(
+        nx * forward + nz * speed * Math.cos(a),
+        0.48 + Math.sin(a) * speed,
+        nz * forward - nx * speed * Math.cos(a),
+      )
+      tint.setHex(e.armor ? 0xdce2df : 0xb3a78f).multiplyScalar(0.28 + 0.89 * rnd())
+      put(hot ? 3 : 2, hot ? 0.09 + 0.075 * rnd() : 0.17 + 0.13 * rnd(), 0.012 + 0.014 * rnd())
+    }
+    upload()
+    return true
   }
   function hit(p, e, mine) {
     if (!index || e.hit || (mine ? own >= (mobile ? 4 : 7) : remote >= (mobile ? 2 : 4))) return
@@ -338,5 +375,5 @@ export function impacts(scene, mobile) {
     if (clock.value >= end) batch.visible = false
     own = remote = 0
   }
-  return { bind, hit, dust, clear, advance }
+  return { bind, hit, fabric, dust, clear, advance }
 }

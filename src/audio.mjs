@@ -156,6 +156,12 @@ export function createSound(ctx) {
     const out = p === me
     const rate = (e.head ? 1.11 : e.kill ? 0.8 : 0.94) * (0.91 + Math.random() * 0.18)
     const delay = out ? 0.046 : 0
+    if (e.armor) {
+      // A short, hard attack over the weight of the ordinary body hit.
+      play('clunk', 0.46, 1.65 * rate, 0, delay)
+      play('click', 0.32, 1.28 * rate, -0.09, delay + 0.008)
+      play('brass', 0.12, 1.92 * rate, 0.18, delay + 0.025)
+    }
     play('impact', out ? 0.66 : 0.45, rate, 0, delay, out ? 0 : 2600)
     play('impact', e.kill ? 0.39 : 0.25, rate * 0.68, 0, delay + 0.013, 680)
   }

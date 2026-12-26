@@ -159,3 +159,23 @@ test('jittered snapshots play more evenly than smoothing each new pose, without 
   }
   assert.ok(error < priorError * 0.4)
 })
+
+test('only the first damaging pellet breaks Fortify, including over the room connection', () => {
+  for (const mode of [0, 2]) {
+    const game = sim.newGame(0, mode)
+    const a = sim.add(game, 'a', 'Shooter', 11)
+    const b = sim.add(game, 'b', 'Defender', 0, false, 8)
+    Object.assign(a, { x: 19, z: -8, yaw: 0, pitch: -0.18 })
+    Object.assign(b, { x: 19, z: -10, shield: 0 })
+    a.input.fire = true
+    sim.tick(game, 1 / 60)
+    const msg = packet(encodeFrame(game), game.events, b.id, 0)
+    const hits = decodeFrame(wire(msg)).events.filter((e) => e.hit === b.id)
+    assert.ok(hits.length > (mode === 2 ? 0 : 1))
+    assert.equal(hits.filter((e) => e.armor).length, mode === 2 ? 0 : 1)
+    assert.equal(!!hits[0].armor, mode !== 2)
+    assert.equal(b.armor, false)
+    for (const row of msg.events) if (row.length > 10) row.pop()
+    assert.ok(decodeFrame(wire(msg)).events.every((e) => !e.armor))
+  }
+})

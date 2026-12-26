@@ -84,6 +84,14 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
   assert.equal(cues.length, 2)
   sound.impact({ ...e, volley: 13, hit: 'other' }, p, p)
   assert.equal(cues.length, 4)
+  const plate = { ...e, volley: 14, hit: 'other', armor: true }
+  cues.length = 0
+  sound.impact(plate, p, p)
+  sound.impact(plate, p, p)
+  assert.deepEqual(cues, [1.4, 0.78, 2.63, 15.3, 15.3])
+  cues.length = 0
+  sound.impact({ ...plate, by: 'other', hit: p.id }, { id: 'other' }, p)
+  assert.deepEqual(cues, [1.4, 0.78, 2.63, 15.3, 15.3])
   cues.length = 0
   newGame(26)
   Object.assign(p, { x: 0, z: 6 })

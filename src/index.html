@@ -79,6 +79,7 @@ article button{width:100%}
 #cross,#hit{top:50%;left:50%;transform:translate(-50%,-50%);width:25px;height:25px;filter:drop-shadow(0px 1px 1px #000)}
 #cross{background:radial-gradient(circle,#fff 0 1.5px,transparent 2px),linear-gradient(white,white) center/100% 2px no-repeat,linear-gradient(white,white) center/2px 100% no-repeat;mask-image:radial-gradient(circle closest-side,black 2px, transparent 2px calc(100% - 6px),black calc(100% - 6px))}
 #cross.confirmed{background:radial-gradient(circle,#fff 0 1.5px,transparent 2px)}
+#plate{position:absolute;top:50%;left:calc(50% + 24px);width:19px;height:21px;color:#80edff;filter:drop-shadow(0 1px 2px #051726)}
 #hit{transform:translate(-50%,-50%) rotate(45deg);color:white;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat;mask-image:radial-gradient(circle,transparent 5px,black 5px)}
 #kill{top:60%;font-size:15px;color:#ffdb9e;background:#08121da6;padding:8px 14px}
 #center{top:38%;font-size:clamp(18px,3vw,36px);width:100%}
@@ -309,7 +310,8 @@ th{color:#b8c6d7}
 <div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><div id="incoming" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
 <button id="pause" aria-label="Match menu">Ⅱ</button>
 <div id="health"><span id="stance" hidden>Crouched</span><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
-<div id="cross"></div><div id="hit" hidden></div><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
+<div id="cross"></div><div id="hit" hidden></div>
+<span id="plate" role="img" aria-label="Armor broken" hidden><svg viewBox="0 0 22 24" fill="currentColor"><path d="M1 4 11 1 6 10 10 11 6 20Q1 16 1 11Z"/><path d="M15 2 21 4V11Q21 18 10 23L15 12 10 10Z"/></svg></span><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
 <div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd id="crouchHint">C</kbd> Crouch / slide</span><span><kbd>Esc</kbd> Menu</span></div>
 <div id="touch" hidden>
 <div id="stick" aria-label="Move"><div id="nub"></div></div>

@@ -185,3 +185,22 @@ test('the wrist rolls with the magazine, then resets even when the reload is int
     assert.ok(magazine.matrix.equals(new T.Matrix4()))
   }
 })
+
+test('spent brass resets its dimensions when a pool slot changes weapon family', () => {
+  const root = new T.Group()
+  const pool = casings(root)
+  for (const [type, width, length] of [
+    ['Shotgun', 0.0221, 0.06708],
+    ['Pistol', 0.01, 0.02],
+    ['Rifle', 0.0096, 0.04288],
+    ['Sniper', 0.012, 0.05056],
+  ]) {
+    for (let j = 0; j < 6; j++) pool.eject(root, type)
+    const { geometry, scale } = root.children[0]
+    geometry.computeBoundingBox()
+    const size = geometry.boundingBox.getSize(new T.Vector3()).multiply(scale)
+    assert.ok(Math.abs(size.x - width) < 0.0001)
+    assert.ok(Math.abs(size.y - length) < 0.0001)
+    assert.equal(geometry.attributes.position.count, geometry.attributes.color.count)
+  }
+})
