@@ -1,3 +1,4 @@
+import { handLight } from './hand-light.mjs'
 import { fixtureAt } from './fixtures.mjs'
 import { sunPosition } from './sky-grid.mjs'
 import { skylight, skyAt, directAt } from './skylight.mjs'
@@ -297,6 +298,22 @@ function opponents(scene, mobile, puffMap) {
     )
   return slots
 }
+// On high-density phones with frame time to spare, add samples gradually.
+// Keep the initial ceiling for startup and revert under sustained pressure.
+export function resolution(width, height, dpr, mobile) {
+  const budget = mobile ? 1100000 : 2400000
+  const base = Math.min(dpr, mobile ? 1.45 : 1.65, Math.sqrt(budget / (width * height)))
+  const limit = mobile ? Math.min(1.24, dpr / base) : 1
+  return { base, limit }
+}
+
+export function adjustQuality(current, fps, limit) {
+  if (fps < 31) return Math.max(0.63, current - 0.12)
+  if (current > 1 && fps < 46) return Math.max(1, current - 0.06)
+  if (fps > 55) return Math.min(limit, current + 0.06)
+  return current
+}
+
 export function createView(canvas, mobile) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: !mobile, alpha: false })
   renderer.autoClear = false
@@ -313,7 +330,6 @@ export function createView(canvas, mobile) {
   const updateZone = beacon(scene)
   const compose = lighting(renderer, mobile, camera)
   const shade = scopeShade(hands)
-  let sunWeight = 1
   const sun = light(scene, true)
   if (mobile) sun.shadow.mapSize.set(1024, 1024)
   const key = light(hands, false)
@@ -321,12 +337,16 @@ export function createView(canvas, mobile) {
   const lampColor = new T.Color(),
     baseSky = handSky.color.clone()
   let environment = 1.4
-  key.position.set(-2, 4, 3)
-  key.intensity = 2.1
+  const handSun = handLight(key, mobile)
   let arena,
     loading = false
   function prepare(index, gun) {
-    weapons[gun] ??= weapon(hands, gun, pack, texture, false, muzzleFlash())
+    if (!weapons[gun]) {
+      const model = weapon(hands, gun, pack, texture, false, muzzleFlash())
+      weapons[gun] = model
+      handSun.bind(model.g)
+      model.ready.then(() => handSun.bind(model.g))
+    }
     setMap(index, weapons[gun].ready)
     return !loading
   }
@@ -336,7 +356,6 @@ export function createView(canvas, mobile) {
       scene.remove(arena)
       unload(arena)
     }
-    sunWeight = -1
     arena = group(scene)
     arena.name = String(index)
     // The same player IDs and life counters can appear in the next arena.
@@ -353,7 +372,6 @@ export function createView(canvas, mobile) {
       const reveal = () => {
         if (loaded !== arena) return
         loading = false
-        sunWeight = -1
       }
       const timeout = setTimeout(reveal, 7000)
       Promise.allSettled([
@@ -473,15 +491,12 @@ export function createView(canvas, mobile) {
   let quality = 1,
     frames = 0,
     seconds = 0
+  let qualityLimit = 1
   function resize() {
-    renderer.setPixelRatio(
-      quality *
-        Math.min(
-          devicePixelRatio,
-          mobile ? 1.45 : 1.65,
-          Math.sqrt((mobile ? 1100000 : 2400000) / (innerWidth * innerHeight)),
-        ),
-    )
+    const { base, limit } = resolution(innerWidth, innerHeight, devicePixelRatio, mobile)
+    qualityLimit = limit
+    quality = Math.min(quality, limit)
+    renderer.setPixelRatio(quality * base)
     renderer.setSize(innerWidth, innerHeight, false)
     cam2.aspect = camera.aspect = innerWidth / innerHeight
     cam2.updateProjectionMatrix()
@@ -547,7 +562,7 @@ export function createView(canvas, mobile) {
       seconds += dt
       if (seconds > 2.5) {
         const fps = frames / seconds
-        const adjusted = clamp(quality + (fps < 31 ? -0.12 : fps > 54 ? 0.06 : 0), 0.63, 1)
+        const adjusted = adjustQuality(quality, fps, qualityLimit)
         if (adjusted !== quality) {
           quality = adjusted
           resize()
@@ -680,17 +695,19 @@ export function createView(canvas, mobile) {
     }
     strikes.advance(dt)
     // Keep light direction consistent between the two render passes.
-    key.position.copy(sun.position).applyQuaternion(camera.quaternion.clone().invert())
-    key.color.copy(sun.color)
-    const lit = directAt(arena.userData.skyLight, me.x, me.z) ?? sunlight(me.x, me.z, sun)
-    sunWeight = sunWeight < 0 ? lit : sunWeight + (lit - sunWeight) * (1 - Math.exp(-12 * dt))
-    key.intensity = sun.intensity * (0.17 + 0.67 * sunWeight)
+    handSun.sync(sun, camera)
     const cover = skyAt(arena.userData.skyLight, me.x, me.z)
     hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
     handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
     fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor)
     handSky.color.copy(baseSky).add(lampColor.multiplyScalar(2.7 / handSky.intensity))
-    hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
+    // Three negates the environment angles before sampling the cube.
+    hands.environmentRotation.set(
+      -camera.rotation.x,
+      scene.environmentRotation.y + me.yaw,
+      -camera.rotation.z,
+      'YXZ',
+    )
 
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash, pistol, optic } = weapons[me.gun],
