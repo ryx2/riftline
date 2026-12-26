@@ -1,3 +1,4 @@
+import { gallery } from './gallery.mjs'
 import * as T from 'three'
 import { props } from './props.mjs'
 import { courtyard, shade } from './redoubt.mjs'
@@ -141,6 +142,8 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
   }
   function cover(o, i) {
     const { x, z, w, d, h } = o
+    if (o.type === 'arch' || o.type === 'pier') return
+    if (o.type === 'gallery') return gallery(root, o, blocks, wall, wood, metal, pipe, mobile, place)
     if (o.type === 'station' || o.type === 'relay') house(x, z, w, d, h, true, true)
     else if (o.type === 'crate') {
       if (i % 3 === 0) {
@@ -182,7 +185,11 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
     for (let j = 0; j < 3; j++) {
       const px = x + (random() - 0.5) * w,
         pz = z + pick(sides) * (d / 2 + random() * 0.3)
-      if (!mobile || j === 0) place('namaqualand_stones_01', px, -0.043, pz, 1.28, 0.18, 0.64, random() * 6)
+      if (!mobile || j === 0) {
+        const yaw = random() * 6
+        if (!mobile || index !== 6 || i % 2)
+          place('namaqualand_stones_01', px, -0.043, pz, 1.28, 0.18, 0.64, yaw)
+      }
       if (j === 0) place('grass_medium_01', px, -0.03, pz, 0.84, 0.4, 0.79, random() * 6)
       if (j === 1 && i % 2 === 0) place('shrub_02', px, -0.23, pz, 1.19, 0.98, 0.92, random() * 6)
     }
@@ -243,7 +250,7 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
     for (const j of [-1, 1])
       place('namaqualand_cliff_01', s * 42, -4, j * 17, 39, 23 + random() * 12, 21, -s * half)
     const cx = s * [12, 10, 7, 10, 9][index - 6],
-      cz = s * [9, 6, 7, -8, -5][index - 6]
+      cz = s * [11.6, 6, 7, -8, -5][index - 6]
     // Hang the fabric above the roofline and leave room for its sag.
     const h = Math.max(
       4.6,
@@ -260,9 +267,10 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
         wood(px, height / 2, pz, 0.098, height + 0.21, 0.098, lumber, pipe)
         metal(px, height, pz, 0.14, 0.12, 0.14, iron, pipe)
       }
+    const line = s * (index === 6 ? 15.3 : 10)
     for (const end of sides) {
       const px = end * 22.5,
-        pz = s * 10
+        pz = line
       wood(px, 4.28, pz, 0.21, 8.7, 0.21, lumber, pipe)
       for (const y of [7.87, 8.41]) {
         wood(px, y - 0.15, pz, 0.18, 0.16, 1.98, lumber)
@@ -275,10 +283,10 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
         far(
           (t - 0.5) * 45,
           8.14 - 4.1 * t * (1 - t) + offset,
-          s * 10,
+          line,
           1.64,
-          0.03,
-          0.03,
+          index === 6 ? 0.05 : 0.03,
+          index === 6 ? 0.05 : 0.03,
           iron,
           undefined,
           0,

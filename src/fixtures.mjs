@@ -9,7 +9,7 @@ export const w = width / 2,
   d = depth / 2,
   h = 16,
   spacing = cell * 2
-export const hasLights = (index) => maps[index].region === 2 || index === 21
+export const hasLights = (index) => maps[index].region === 2 || index === 21 || index === 6
 export const pixel = (x, z, y) => (Math.floor(y / 4) * d + z) * 4 * w + (y % 4) * w + x
 
 export function fixtures(root, index) {
@@ -43,9 +43,9 @@ export function fixtures(root, index) {
 
 export const localLightShader = `
   vec3 fixtureUV=(worldSite+outward*.19).xzy/vec3(${w * spacing},${d * spacing},${h * spacing})+vec3(.5,.5,0.);
-  float edge=max(max(abs(fixtureUV.x-.5),abs(fixtureUV.y-.5))*2.,fixtureUV.z);
+  float fixtureEdge=max(max(abs(fixtureUV.x-.5),abs(fixtureUV.y-.5))*2.,fixtureUV.z);
   vec3 power=texture(fixtureField,fixtureUV).rgb;
-  vec3 lamps=power*power*(1.-smoothstep(.9,1.,edge));
+  vec3 lamps=power*power*(1.-smoothstep(.9,1.,fixtureEdge));
   reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamps*(.65+.35*outward.y);
 `
 

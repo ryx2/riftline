@@ -1,3 +1,4 @@
+import { layoutVersions } from './maps.mjs'
 import { guestLink, grace, send } from './guest-link.mjs'
 import { FORMAT, encodeFrame, packet, congested } from './stream.mjs'
 import { MAX, add, accept, snapshot, newGame, bots, blank } from './sim.mjs'
@@ -157,6 +158,9 @@ export function room(Peer, code, host, profile, ui) {
       const now = performance.now()
       if (!v && m.type === 'join') {
         clearTimeout(timeout)
+        const revision = layoutVersions[game.map]
+        if (revision !== m.layouts?.[game.map]) return reject('update')
+        if (revision) send(c, { type: 'layout', map: game.map, revision })
         // A private ticket belongs only to the channel that received it.
         // Never use the name, public room code or a frame ID as identity.
         if (m.resume != null) {
