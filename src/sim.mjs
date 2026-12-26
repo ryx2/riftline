@@ -1,11 +1,11 @@
 import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
 import { classes, guns, modes, perks, validIndex } from './catalog.mjs'
 import { maps, layout, REDOUBT } from './maps.mjs'
-export { guns }
+import { EYE, eye, bend, pace, stance, DROP } from './stance.mjs'
+export { guns, EYE }
 export const LIMIT = 15,
   ROUND = 300,
   MAX = 8,
-  EYE = 1.56,
   R = 0.37
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 export const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x))
@@ -24,7 +24,8 @@ export function move(p, dx, dz) {
   if (free(p.x, p.z + dz)) p.z += dz
 }
 export function walk(p, i, dt) {
-  let v = (dt * speed(p) * (i.ads ? 3.3 : i.run && !i.fire ? 8.5 : 5.9)) / Math.max(1, Math.hypot(i.a, i.f)),
+  if (p.duck != null || i.crouch) stance(p, i, dt)
+  let v = (dt * speed(p) * pace(i)) / Math.max(1, Math.hypot(i.a, i.f)),
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw)
   move(p, (i.a * c + i.f * s) * v, (i.a * s - i.f * c) * v)
@@ -81,7 +82,8 @@ export function wall(x, y, z, dx, dy, dz) {
 }
 export function sight(p, q) {
   const d = dist(p, q) || 0.001
-  return wall(p.x, EYE, p.z, (q.x - p.x) / d, 0, (q.z - p.z) / d) > d
+  const y = eye(p)
+  return wall(p.x, y, p.z, (q.x - p.x) / d, (eye(q) - y) / d, (q.z - p.z) / d) > d
 }
 const originalSpawns = [
   [-20, 14],
@@ -171,7 +173,7 @@ function route(p, q) {
   return path
 }
 export function blank() {
-  return { a: 0, f: 0, ads: false, run: false, fire: false, reload: false }
+  return { a: 0, f: 0, ads: false, crouch: false, run: false, fire: false, reload: false }
 }
 const speed = (p) => (p.perk === 1 ? 1.18 : p.boost > 0 ? 1.25 : 1)
 export const reloadTime = (g, p) => guns[p.gun].reload * (p.perk === 0 ? 0.7 : 1) * (g.mode === 3 ? 0.5 : 1)
@@ -218,6 +220,7 @@ function spawn(g, p) {
   if (!zone && !others.length && g.map === 0 && p.life === 0) spot = { x: 0, z: -11.5 }
   Object.assign(p, spot, {
     hp: 100,
+    duck: 0,
     ammo: Math.ceil(guns[p.gun].clip * (p.perk === 11 ? 1.25 : 1)),
     armor: p.perk === 8,
     boost: 0,
@@ -278,6 +281,11 @@ function ai(g, p, dt) {
   let q = targets.find((t) => sight(p, t) && !t.shield),
     i = p.input
   i.fire = false
+  // Reload behind low cover if ducking would actually break line of sight.
+  if (!p.reloading) i.crouch = false
+  else if (q && !i.crouch && !sight({ ...p, duck: 1 }, q)) i.crouch = true
+  stance(p, i, dt)
+  if (i.crouch) return
   p.think -= dt
   const zone = g.relay && target(g.relay)
   const advance = zone && dist(p, zone) > RADIUS * 0.72
@@ -291,7 +299,7 @@ function ai(g, p, dt) {
       a = Math.atan2(q.x - p.x, p.z - q.z),
       delta = angle(a - p.yaw)
     p.yaw += clamp(delta, -dt * 4, dt * 4)
-    p.pitch = Math.atan2(-0.38, d)
+    p.pitch = Math.atan2(eye(q) - eye(p) - 0.38, d)
     i.fire = Math.abs(delta) < 0.11 && p.aimTime > 0.55 && p.aimTime % 2.1 < 1.65
     const side = Math.sin(g.time * 2 + p.gun) * dt * 2,
       step = clamp(d - (guns[p.gun].pellets > 1 ? 3 : 8), -1, 1) * dt * 2.3 * speed(p)
@@ -348,7 +356,8 @@ function pellet(g, p, gun, spread, n) {
   let dx = Math.sin(a),
     dz = -Math.cos(a),
     slope = Math.tan(b)
-  let reach = wall(p.x, EYE, p.z, dx, slope, dz),
+  const origin = eye(p)
+  let reach = wall(p.x, origin, p.z, dx, slope, dz),
     victim = null,
     head = false
   for (let q of g.players) {
@@ -357,10 +366,12 @@ function pellet(g, p, gun, spread, n) {
       z = q.z - p.z,
       t = x * dx + z * dz,
       w = Math.abs(x * dz - z * dx)
-    let h = EYE + slope * t
-    if (t > 0 && t < reach && h >= 0 && h < 1.91 && w < (h > 1.46 ? 0.265 : 0.39)) {
+    const h = origin + slope * t
+    const drop = DROP * bend(q)
+    const high = h > 1.46 - drop
+    if (t > 0 && t < reach && h >= 0 && h < 1.91 - drop && w < (high ? 0.265 : 0.39)) {
       victim = q
-      head = h > 1.46
+      head = high
       reach = t
     }
   }
@@ -371,7 +382,7 @@ function pellet(g, p, gun, spread, n) {
     n: ++g.serial,
     by: p.id,
     x: p.x + dx * reach,
-    y: EYE + slope * reach,
+    y: origin + slope * reach,
     z: p.z + dz * reach,
   }
   if (victim) {
@@ -438,6 +449,7 @@ export function tick(g, dt) {
     if (!p.hurt) p.hp = Math.min(100, p.hp + dt * 18)
     if (p.bot) ai(g, p, dt)
     else if (!p.remote) walk(p, p.input, dt)
+    else stance(p, p.input, dt)
     const gun = guns[p.gun],
       i = p.input
     if (p.reloading > 0) {
@@ -499,6 +511,7 @@ export function accept(p, m, elapsed) {
     command: Number.isSafeInteger(m.command) && m.command > 0 ? m.command : 0,
     ack: p.input.ack,
     ads: !!m.ads,
+    crouch: m.crouch === true,
     reload: !!m.reload || p.input.reload,
   }
 }

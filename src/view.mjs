@@ -23,7 +23,8 @@ import { landscape, unload, panorama } from './materials.mjs'
 import { redoubt } from './redoubt.mjs'
 import { maps, REDOUBT } from './maps.mjs'
 import * as T from 'three'
-import { blocks, guns, dist, sight, EYE, clamp, angle } from './sim.mjs'
+import { bend, eye, DROP } from './stance.mjs'
+import { blocks, guns, dist, sight, clamp, angle } from './sim.mjs'
 const ink = 0x111a28,
   ash = 0x526477,
   red = 0xe3491c
@@ -536,7 +537,7 @@ export function createView(canvas, mobile, onStep) {
     a.setXYZ(
       0,
       p.x + 0.74 * Math.sin(p.yaw) + 0.14 * Math.cos(p.yaw),
-      1.32,
+      eye(p) - 0.24,
       p.z - 0.74 * Math.cos(p.yaw) + 0.14 * Math.sin(p.yaw),
     )
     a.setXYZ(1, e.x, e.y, e.z)
@@ -615,7 +616,7 @@ export function createView(canvas, mobile, onStep) {
       settle,
     } = shoulder(aimTime, guns[me.gun], i.ads && !me.reloading && me.hp, dt)
     aimTime = time
-    sprint += ((i.run && !i.ads && !i.fire && !me.reloading ? speed : 0) - sprint) * accel
+    sprint += ((i.run && !i.crouch && !i.ads && !i.fire && !me.reloading ? speed : 0) - sprint) * accel
     const turn = angle(me.yaw - previousYaw),
       tilt = me.pitch - previousPitch
     sway += (clamp(turn, -0.1, 0.1) - sway) * accel
@@ -629,7 +630,7 @@ export function createView(canvas, mobile, onStep) {
     }
     camera.fov = baseFov + (guns[me.gun].zoom - 73) * focus + 4 * sprint * (1 - zoom)
     camera.updateProjectionMatrix()
-    camera.position.set(me.x, me.hp ? EYE + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : 0.54, me.z)
+    camera.position.set(me.x, me.hp ? eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : 0.54, me.z)
     camera.rotation.set(me.pitch, -me.yaw, motion.roll * 0.15, 'YXZ')
     let j = 0
     for (let p of g.players) {
@@ -637,6 +638,7 @@ export function createView(canvas, mobile, onStep) {
       const { g: m, actor, simple, glow, tag } = models[j++]
       const jump = m.userData.id !== p.id || m.userData.life !== p.life
       const pose = poses?.get(p.id) ?? p
+      const low = bend(pose)
       const blend = jump || poses || replaying ? 1 : accel
       const dx = (pose.x - m.position.x) * blend
       const dz = (pose.z - m.position.z) * blend
@@ -658,7 +660,7 @@ export function createView(canvas, mobile, onStep) {
           m.position.z,
           actor.skin.material.userData.lamps.value,
         )
-        const plant = actor.update(g, p, dt, dx, dz, jump)
+        const plant = actor.update(g, p, dt, dx, dz, jump, low)
         if (footsteps && plant) onStep(maps[g.map].region, m.position, me, plant)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
@@ -670,6 +672,8 @@ export function createView(canvas, mobile, onStep) {
         feet.add(actor, sun, beam, camera)
         glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
       } else if (simple) {
+        simple.g.position.y = -DROP * low
+        for (const leg of simple.legs) leg.scale.y = 1 - low * 0.625
         const moving = Math.hypot(dx, dz) > 0.008
         simple.legs[0].rotation.x = moving ? Math.sin(performance.now() * 0.014) * 0.6 : 0
         simple.legs[1].rotation.x = -simple.legs[0].rotation.x
@@ -682,6 +686,7 @@ export function createView(canvas, mobile, onStep) {
       glow.visible = p.hp > 0 && !jump && m.userData.flash > 0
       m.userData.flash = glow.visible ? m.userData.flash - dt : 0
       m.userData.shots = p.shots
+      tag.position.y = 2.075 - DROP * low
       tag.visible = !replaying && p.hp > 0 && sight(me, p)
       tag.material.color.setHex(friendly ? 0x52e3ff : p.shield ? (g.relay ? 0xffc044 : 0x50edff) : 0xff4516)
       // Remove the parent's yaw before billboarding so the marker stays legible.
@@ -730,6 +735,9 @@ export function createView(canvas, mobile, onStep) {
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash, pistol, optic } = weapons[me.gun],
       bob = speed * (1 - zoom)
+    // Shoulder inertia while changing levels. Keep the aimed optic centered.
+    const drop = me.duck ?? 0
+    const settleLow = 4 * drop * (1 - drop) * (1 - zoom) * (i.crouch ? 1 : -1)
     w.position.set(
       (1 - zoom) * Math.min(0.203, 0.255 * camera.aspect) +
         Math.cos(phase) * bob * 0.011 +
@@ -737,6 +745,7 @@ export function createView(canvas, mobile, onStep) {
         0.027 * arc,
       -0.272 +
         0.107 * zoom +
+        0.016 * settleLow +
         0.023 * arc +
         0.004 * settle +
         Math.sin(phase * 2) * bob * 0.01 -
@@ -752,7 +761,7 @@ export function createView(canvas, mobile, onStep) {
     w.rotation.set(
       0.081 * (1 - zoom) + 0.019 * arc - 0.008 * settle,
       0.107 * (1 - zoom) + 0.38 * sprint * (1 - zoom) - 0.023 * arc,
-      -0.045 * (1 - zoom) + 0.25 * sprint * (1 - zoom) - 0.151 * arc + 0.021 * settle,
+      -0.045 * (1 - zoom) - 0.065 * settleLow + 0.25 * sprint * (1 - zoom) - 0.151 * arc + 0.021 * settle,
     )
     applyRecoil(weapons[me.gun], motion, zoom)
     poseWeapon(weapons[me.gun], progress(g, me), motion.trigger, me.ammo, motion)

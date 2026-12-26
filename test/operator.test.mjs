@@ -256,3 +256,27 @@ test('footfalls use travel at high and low refresh rates and ignore pushing wall
     }
   }
 })
+
+test('the crouched pose lowers the head and weapon while keeping the boots planted', async () => {
+  const root = new Group()
+  const actor = poseOperator(root, await sourceRig(), 0, false)
+  const p = { hp: 100, gun: 0, kit: 0, perk: 0, shots: 0, reloading: 0, pitch: 0 }
+  const height = (node) => node.getWorldPosition(new Vector3()).y
+  const head = actor.rig.getObjectByName('head')
+  let prev = Infinity,
+    gun
+  for (let i = 0; i <= 12; i++) {
+    p.duck = i / 12
+    actor.update({ map: 26, mode: 0 }, p, 1 / 60, 0, 0, i === 0)
+    root.updateMatrixWorld(true)
+    if (!i) gun = height(actor.weapon)
+    assert.ok(height(head) < prev)
+    prev = height(head)
+    for (const leg of actor.contact.legs) {
+      assert.ok(Math.abs(height(leg.boot) - 0.109) < 0.012)
+      assert.ok(height(leg.knee) > 0.07)
+    }
+  }
+  assert.ok(prev > 0.9 && prev < 1.01)
+  assert.ok(gun - height(actor.weapon) > 0.46)
+})

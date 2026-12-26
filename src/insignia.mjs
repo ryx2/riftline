@@ -1,5 +1,6 @@
 // Compact line art remains legible on both a keycap and a full perk tile.
 const paths = {
+  crouch: 'M12 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0ZM5 14l5-6 5 4h6M10 8l-3 6 8 1 1 5h4M7 14l3 6H3',
   scope: 'M3 12h6m6 0h6M12 3v6m0 6v6M12 5a7 7 0 1 0 .01 0M12 12h.01',
   run: 'M14 5a1.5 1.5 0 1 0 0-.01 M5 10l4-3 5 2 2 4h5 M12 9l-3 5 5 2-1 5M9 14l-3 5H2',
   bolt: 'M14 2 4 14h7l-1 8 10-13h-7z',

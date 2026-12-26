@@ -1,7 +1,7 @@
 import { slices } from './slices.mjs'
 import * as T from 'three'
 import { finishTile } from './finishes.mjs'
-import { EYE } from './sim.mjs'
+import { eye } from './stance.mjs'
 
 const V = T.Vector3
 const cell = (a) => Math.floor(a / 2)
@@ -68,7 +68,7 @@ export function surfaceIndex(arena) {
     const pieces = cells.get(key(cell(e.x), cell(e.z)))
     if (!pieces) return
     target.set(e.x, e.y, e.z)
-    ray.ray.origin.set(p.x, EYE, p.z)
+    ray.ray.origin.set(p.x, eye(p), p.z)
     const length = ray.ray.origin.distanceTo(target)
     ray.ray.direction.subVectors(target, ray.ray.origin).normalize()
     ray.near = Math.max(0.03, length - 0.7)

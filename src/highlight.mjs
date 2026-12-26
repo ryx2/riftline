@@ -1,10 +1,28 @@
-import { angle, clamp, dist, EYE } from './sim.mjs'
+import { eye as eyeHeight } from './stance.mjs'
+import { angle, clamp, dist } from './sim.mjs'
 import { modes } from './catalog.mjs'
 
 // Each viewer keeps just over a second of poses locally. Never retain mutable
 // host objects, control packets, video frames or an entire match.
-function pose({ id, name, gun, kit, perk, life, shots, x, z, yaw, pitch, hp, ammo, reloading, shield }) {
-  return { id, name, gun, kit, perk, life, shots, x, z, yaw, pitch, hp, ammo, reloading, shield }
+function pose({
+  id,
+  name,
+  gun,
+  kit,
+  perk,
+  life,
+  shots,
+  x,
+  z,
+  yaw,
+  pitch,
+  hp,
+  ammo,
+  reloading,
+  shield,
+  duck = 0,
+}) {
+  return { id, name, gun, kit, perk, life, shots, x, z, yaw, pitch, hp, ammo, reloading, shield, duck }
 }
 const find = (frame, id) => frame.players.find((p) => p.id === id)
 function tween(p, q, t) {
@@ -13,6 +31,7 @@ function tween(p, q, t) {
     ...p,
     x: p.x + (q.x - p.x) * t,
     z: p.z + (q.z - p.z) * t,
+    duck: p.duck + (q.duck - p.duck) * t,
     yaw: p.yaw + angle(q.yaw - p.yaw) * t,
     pitch: p.pitch + (q.pitch - p.pitch) * t,
   }
@@ -91,14 +110,14 @@ export function highlight() {
     // into the optic, including off-axis pellets and bot spread.
     const focus = clamp(1 + at / 0.29, 0, 1)
     eye.yaw += angle(Math.atan2(e.x - eye.x, eye.z - e.z) - eye.yaw) * focus
-    eye.pitch += (Math.atan2(e.y - EYE, dist(eye, e)) - eye.pitch) * focus
+    eye.pitch += (Math.atan2(e.y - eyeHeight(eye), dist(eye, e)) - eye.pitch) * focus
     const hit = before < 0 && at >= 0,
       fired = eye.shots !== clip.shots
     clip.shots = eye.shots
     return {
       scene: { map: g.map, mode: g.mode, round: g.round, time, players, replay: true },
       eye,
-      input: { a: 0, f: Math.min(speed / 5, 1), ads: at > -0.57 },
+      input: { a: 0, f: Math.min(speed / 5, 1), crouch: eye.duck > 0.5, ads: at > -0.57 },
       dt: step,
       victim,
       e,

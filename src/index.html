@@ -94,7 +94,9 @@ th{color:#b8c6d7}
 #touch #shoot{width:86px;height:86px;right:max(6%,env(safe-area-inset-right));bottom:19%;background:#4c281778;border:2px solid #ffab70dc}
 #aim{right:calc(6% + 98px);bottom:17%}
 #mag{right:max(4%,env(safe-area-inset-right));bottom:calc(19% + 102px)}
-#touch #aim.on{background:#f56823}
+#crouch{right:calc(6% + 98px);bottom:calc(17% + 83px)}
+#stance{position:absolute;bottom:calc(100% + 2px);left:0;letter-spacing:.12em;font-size:10px;color:#ffc274}
+#touch #crouch.on,#touch #aim.on{background:#f56823}
 @media(pointer:coarse),(max-height:560px){
  #health,#ammo{padding:5px 10px;bottom:3%;font-size:11px}
  #health{min-width:110px}#ammo b{font-size:16px}
@@ -248,7 +250,7 @@ th{color:#b8c6d7}
 #touch button svg{width:53%;height:53%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;pointer-events:none;filter:drop-shadow(0 1px 3px #0008)}
 #touch button{display:grid;place-items:center}
 #touch #shoot:active{background:#f8692da6}
-#stick:before{content:"";position:absolute;width:11px;height:11px;left:calc(100% - 6px);top:8%;border-top:2px solid #fffe;border-right:2px solid #fffe;transform:rotate(-45deg)}
+#stick:before{content:"";position:absolute;width:11px;height:11px;left:calc(50% - 6px);top:8%;border-top:2px solid #fffe;border-right:2px solid #fffe;transform:rotate(-45deg)}
 
 #hud.replaying > :not(#highlight){display:none!important}
 #highlight{position:absolute;inset:0;background:linear-gradient(to bottom,#040d18a8,transparent 22%,transparent 72%,#030913db);border-block:2.6vh solid #060a0e}
@@ -265,7 +267,8 @@ th{color:#b8c6d7}
 #reminder{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.25vw,22px);background:linear-gradient(90deg,transparent,#081117c9 9%,#081117c9 91%,transparent);padding:12px 4vw;font-size:clamp(9px,.8vw,12px);white-space:nowrap}
 #reminder kbd{color:#ffdc95;margin-right:4px;font:inherit}
 #aim:after,#touch.labels button:after,#touch.labels #stick:after{content:attr(aria-label);font:800 10px Arial;letter-spacing:.08em;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;text-transform:uppercase}
-#touch.labels #mag:after{top:auto;bottom:calc(100% + 3px)}
+#touch.labels #crouch:after,#touch.labels #mag:after{top:auto;bottom:calc(100% + 3px)}
+#touch.labels #stick:after{top:auto;bottom:8%}
 #touch.labels #shoot:after{top:auto;bottom:6px}
 #touch.labels:before{content:'Drag to look';position:absolute;bottom:7%;left:50%;transform:translateX(-50%);font-size:10px}
 @media(max-width:960px){#reminder{bottom:16%;flex-wrap:wrap;width:80%}}
@@ -304,11 +307,12 @@ th{color:#b8c6d7}
 <div id="staging" role="status" hidden><div id="stageTitle"></div><strong id="stageValue"></strong><div id="stageMap"></div><div id="stageTrack"><div id="stageProgress"></div></div></div>
 <div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><div id="incoming" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
 <button id="pause" aria-label="Match menu">Ⅱ</button>
-<div id="health"><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
+<div id="health"><span id="stance" hidden>Crouched</span><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
 <div id="cross"></div><div id="hit" hidden></div><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
-<div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd>Esc</kbd> Menu</span></div>
+<div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd id="crouchHint">C</kbd> Crouch</span><span><kbd>Esc</kbd> Menu</span></div>
 <div id="touch" hidden>
 <div id="stick" aria-label="Move"><div id="nub"></div></div>
+<button id="crouch" aria-label="Crouch" aria-pressed="false"></button>
 <button id="aim" aria-label="Aim"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/><circle cx="16" cy="16" r=".9"/></svg></button>
 <button id="mag" aria-label="Reload"><svg viewBox="0 0 32 32"><path d="M24.5 7A12 12 0 1 0 28 17M25 2v7h-7"/><path d="M14 22V13l2-4 2 4v9zm0-3h4"/></svg></button>
 <button id="shoot" aria-label="Fire"><svg viewBox="0 0 36 36"><g transform="rotate(34 18 18)"><path fill="currentColor" stroke="none" d="M8 26V12l2-5 2 5v14zm8 0V10l2-6 2 6v16zm8 0V12l2-5 2 5v14z"/><path d="M8 29h4m4 0h4m4 0h4"/></g></svg></button>

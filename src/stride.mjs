@@ -1,3 +1,4 @@
+import { pace } from './stance.mjs'
 import { Vector3, MathUtils } from 'three'
 const { clamp, smoothstep } = MathUtils
 const up = new Vector3(0, 1, 0)
@@ -27,18 +28,18 @@ export function footwork() {
     return heading
   }
   function solve(i, target, pole, rot, euler, hips, step) {
-    const { phase, stride, run, cadence, contact, vx, vz, dx, dz, slump } = step
+    const { phase, stride, run, cadence, contact, vx, vz, dx, dz, slump, low } = step
     const sign = i ? 1 : -1
     const t = (phase / tau + i * 0.5) % 1
     const swing = clamp((t - contact) / (1 - contact), 0, 1)
     const lift = Math.sin(swing * Math.PI)
     const progress = t < contact ? 0.5 - t / contact : smoothstep(swing, 0, 1) - 0.5
     const scale = (progress * stride * tau * contact) / cadence
-    const width = sign * (0.173 - 0.034 * stride)
+    const width = sign * (0.173 - 0.034 * stride + 0.048 * low)
     // Resting feet are staggered. Rotate the base toward the movement
     // direction to give the trailing foot room to pass in a strafe.
     const x = width * Math.cos(heading) + vx * scale
-    const z = 0.028 - width * Math.sin(heading) + sign * 0.096 * (1 - stride) + vz * scale
+    const z = 0.028 - width * Math.sin(heading) + sign * (0.096 + 0.16 * low) * (1 - stride) + vz * scale
     const foot = feet[i]
     const anchor = foot.anchor
     const plant = t < contact && stride > 0.54 && slump === 0
@@ -55,10 +56,10 @@ export function footwork() {
     target.set(
       anchor.x - hips.position.x,
       0.109 + (0.127 + 0.106 * run) * lift * stride - hips.position.y,
-      anchor.z + slump * 0.32,
+      anchor.z + slump * 0.32 - 0.097 * low,
     )
     target.applyAxisAngle(up, -heading)
-    pole.set(sign * 0.22, 0, -1)
+    pole.set(sign * (0.22 + low * 0.29), 0, -1)
     rot.setFromEuler(euler.set(pitch, -sign * 0.11, 0, 'YXZ'))
   }
   return { orient, solve }
@@ -82,8 +83,7 @@ export function firstPersonStride() {
       side = 0
       return { phase, plant: 0, speed: 0 }
     }
-    const running = input.run && !input.ads && !input.fire
-    const speed = drive * (input.ads ? 3.3 : running ? 8.5 : 5.9)
+    const speed = drive * pace(input)
     const length = 1.21 + 0.105 * speed
     // Limit correction packets to at most one normal stride increment.
     const distance = drive ? Math.min(travel, (Math.max(1, Math.ceil(dt * 60)) / 60) * speed * 1.32) : 0
