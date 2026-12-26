@@ -46,3 +46,7 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 - [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01) — Jenelle van Heerden, Rico Cilliers
 - [Namaqualand Stones 01](https://polyhaven.com/a/namaqualand_stones_01) — Greg Zaal, Jenelle van Heerden
 - [Quiver Tree 01](https://polyhaven.com/a/quiver_tree_01) — James Ray Cock, Dario Barresi, Rico Cilliers
+
+## Sound effects
+
+The field.wav sample bank combines two original Sound generations for Riftline. The reports and handling sounds were cut into eleven cues, faded, level matched and converted to 32 kHz mono. The game layers and spatializes them at runtime.

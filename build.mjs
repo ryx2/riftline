@@ -8,8 +8,11 @@ const assets = standalone
   ? Object.fromEntries(
       readdirSync('src/assets').map((file) => [
         file,
-        (file.endsWith('.glb') ? 'data:model/gltf-binary;base64,' : 'data:image/webp;base64,') +
-          readFileSync('src/assets/' + file).toString('base64'),
+        (file.endsWith('.wav')
+          ? 'data:audio/wav;base64,'
+          : file.endsWith('.glb')
+            ? 'data:model/gltf-binary;base64,'
+            : 'data:image/webp;base64,') + readFileSync('src/assets/' + file).toString('base64'),
       ]),
     )
   : {}

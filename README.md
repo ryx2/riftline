@@ -8,6 +8,8 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 [Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
+[Aiming, recoil and reload with sound in a staged Redoubt test](docs/handling.mp4)
+
 ## Quick start
 
 1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 28 weapons and eight perks.
@@ -37,6 +39,10 @@ Controls appear for five seconds after spawning. Change the keyboard aim key and
 - PC — WASD moves, Shift sprints, mouse looks, left click shoots, Q toggles aiming down sights, holding right click also aims, R reloads, Tab shows scores and Esc opens settings. Starting or resuming leaves your cursor free. Left-click the arena to capture it and press Esc to release it. If pointer lock is unavailable, drag while aiming to turn.
 - Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag the cartridge button to shoot and turn. Tap Aim to toggle aiming down sights, the circular arrow to reload, or the score for standings.
 - The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. By default, health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
+
+## Weapon handling
+
+Each weapon class has its own aim speed. The camera follows the raised optic and eases back as the weapon lowers. The support hand swaps magazines or loads shells on the match clock, including Quickdraw and Blitz. Nearby shots are panned relative to your view. Distant shots lose volume and high frequencies.
 
 ## Networking and limitations
 

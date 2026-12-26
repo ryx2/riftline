@@ -15,12 +15,17 @@ try {
     })
     page.setDefaultTimeout(60000)
     const errors = []
-    let models = 0
+    let models = 0,
+      banks = 0
     page.on('response', (res) => {
+      if (res.url().endsWith('/field.wav') && res.ok()) banks++
       if (res.url().endsWith('/operator.glb') && res.ok()) models++
     })
     page.on('console', (msg) => {
-      if (msg.type() === 'error' || /backup character|Model unavailable/.test(msg.text()))
+      if (
+        msg.type() === 'error' ||
+        /backup character|Model unavailable|Sound bank unavailable/.test(msg.text())
+      )
         errors.push(msg.text())
     })
     page.on('pageerror', (err) => errors.push(err.message))
@@ -37,7 +42,7 @@ try {
       const url = route.request().url()
       if (url === site) return route.fulfill({ path: 'dist/index.html' })
       const path = url.slice(site.length)
-      if (url.startsWith(site) && /^assets\/[\w.-]+\.(webp|glb)$/.test(path))
+      if (url.startsWith(site) && /^assets\/[\w.-]+\.(webp|glb|wav)$/.test(path))
         return route.fulfill({ path: 'dist/' + path })
       errors.push(url)
       return route.abort()
@@ -95,6 +100,13 @@ try {
       rounds,
     )
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
+    if (touch) await press('#mag')
+    else await page.keyboard.press('r')
+    await page.waitForFunction(() => document.querySelector('#reload').textContent.includes('Reloading'))
+    await page.waitForFunction(
+      (full) => Number(document.querySelector('#ammo b').textContent) === full,
+      rounds,
+    )
     if (touch) await press('#pause')
     else await page.keyboard.press('Escape')
     await page.setViewportSize(touch ? { width: 780, height: 360 } : { width: 1120, height: 640 })
@@ -104,9 +116,13 @@ try {
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
     )
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
+    assert.equal(banks, 1)
     assert.equal(models, 1)
     assert.deepEqual(errors, [])
-    console.log(touch ? 'Touch' : 'Desktop', 'loadout, firing, mouse capture requests and resume passed')
+    console.log(
+      touch ? 'Touch' : 'Desktop',
+      'loadout, aim, firing, reload, audio bank, capture requests and resume passed',
+    )
     await page.close()
   }
 } finally {

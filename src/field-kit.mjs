@@ -58,7 +58,10 @@ function dial(texture) {
   return watchFace
 }
 const dialGeo = new T.CircleGeometry(0.052, 48)
-export function fieldKit(g, grip, pack, texture, metal, body, oval, bevel) {
+export function fieldKit(parent, grip, pack, texture, machined, body, oval, bevel) {
+  const g = new T.Group()
+  parent.add(g)
+  const metal = pack(g, false, machined)
   const fabric = pack(g, false, textile)
   const black = 0x191c1c,
     leather = 0x393730,
@@ -135,6 +138,35 @@ export function fieldKit(g, grip, pack, texture, metal, body, oval, bevel) {
     pad(-0.148, -0.087, z, 0.035, 0.073, 0.036, black, oval, 0.16, 0, 0.3)
     pad(-0.156, -0.089, z, 0.029, 0.044, 0.027, 0x5a5446, oval, 0.16, 0, 0.3)
   }
-  pad(0.03, -0.153, -grip - 0.039, 0.142, 0.179, 0.215, leather, oval, -0.51)
+  metal.end()
   fabric.end()
+  const trigger = pack(parent, false, textile)
+  trigger(0.042, -0.157, -0.027, 0.148, 0.209, 0.203, leather, oval, -0.36)
+  for (let i = 0; i < 3; i++) {
+    trigger(-0.012, -0.142 - i * 0.037, -0.067 + 0.009 * i, 0.126, 0.049, 0.09, black, oval, -0.21, 0, 0.15)
+    trigger(-0.039, -0.138 - i * 0.037, -0.062 + 0.009 * i, 0.081, 0.04, 0.083, leather, oval, -0.21)
+  }
+  trigger(0.035, -0.108, -0.124, 0.045, 0.042, 0.142, leather, oval, 0.045, -0.28)
+  // The firing hand stays attached to the frame as the other hand moves.
+  trigger(0.031, -0.171, 0.034, 0.19, 0.19, 0.17, leather, oval, -0.25)
+  trigger(-0.039, -0.106, -0.005, 0.085, 0.08, 0.178, canvas, oval, -0.23, 0.13, 0.26)
+  trigger(-0.067, -0.091, -0.068, 0.066, 0.063, 0.104, black, oval, 0.17, 0.29)
+  for (let i = 0; i < 3; i++) {
+    trigger(-0.072, -0.139 - i * 0.037, -0.048 + 0.01 * i, 0.043, 0.041, 0.102, leather, oval, -0.16, 0.25)
+    trigger(-0.089, -0.143 - i * 0.037, -0.064 + 0.01 * i, 0.014, 0.026, 0.051, black, oval, -0.22, 0.25)
+  }
+  const armAxis = vector(0.2, -0.55, 0.49).normalize()
+  const elbow = orientation(armAxis)
+  for (const [distance, w, d, col, geo] of [
+    [0.084, 0.179, 0.157, leather, body],
+    [0.155, 0.19, 0.076, black, body],
+    [0.204, 0.196, 0.054, canvas, body],
+    [0.23, 0.207, 0.025, leather, body],
+    [0.47, 1, 0.51, canvas, sleeve],
+  ]) {
+    const v = vector(0.042, -0.183, 0.045).addScaledVector(armAxis, distance)
+    trigger(v.x, v.y, v.z, w, d, w, col, geo, elbow.x, elbow.y, elbow.z)
+  }
+  trigger.end()
+  return g
 }

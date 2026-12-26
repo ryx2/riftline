@@ -1,0 +1,135 @@
+import * as T from 'three'
+import { guns, reloadTime } from './sim.mjs'
+
+const ease = (a, b, t) => T.MathUtils.smoothstep(t, a, b)
+const pulse = (a, b, c, t) => ease(a, b, t) - ease(b, c, t)
+export function progress(game, p) {
+  return p.reloading && p.hp ? T.MathUtils.clamp(1 - p.reloading / reloadTime(game, p), 0, 1) : 0
+}
+
+// Sample the host's reload clock directly so short reloads, late frames and
+// interrupted animations all return to the exact same grip without drift.
+export function poseWeapon(model, t, kick, ammo) {
+  const { g, magazine, action, support, grip, index } = model
+  const gun = guns[index],
+    pistol = gun.type === 'Pistol',
+    tube = gun.type === 'Shotgun',
+    box = gun.type === 'LMG'
+  const present = ease(0, 0.22, t) - ease(0.78, 1, t)
+  const grab = ease(0.03, 0.21, t) - ease(0.73, 0.93, t)
+  const clear = ease(0.21, 0.41, t) - ease(0.48, 0.69, t)
+  const release = pulse(0.17, 0.23, 0.31, t)
+  const seat = pulse(0.63, 0.695, 0.76, t)
+  const rack = pulse(0.75, 0.815, 0.865, t)
+  const bend = pulse(0.19, 0.46, 0.72, t)
+  const reach = pulse(0.04, 0.13, 0.21, t) + pulse(0.73, 0.82, 0.93, t)
+  g.position.x += present * 0.083 + release * 0.014 + seat * 0.025
+  g.position.y += present * (pistol ? 0.265 : 0.148) - bend * 0.033 + seat * 0.017
+  g.position.z -= present * (pistol ? 0.38 : 0.27) - bend * 0.05 + rack * 0.035
+  g.rotation.x += 0.14 * present - 0.056 * bend + 0.04 * seat
+  g.rotation.y += 0.51 * present - 0.115 * bend
+  g.rotation.z -= (pistol ? 1 : 0.79) * present + 0.12 * bend - 0.055 * release + 0.04 * seat
+
+  const pull = tube ? 0 : 0.76 * clear
+  const swing = tube ? 0 : 0.36 * pulse(0.26, 0.46, 0.625, t)
+  magazine.position.set(-swing, -pull, (pistol ? 0.26 : -0.14) * pull + 0.17 * swing)
+  const tx = box ? -0.072 : 0
+  const ty = pistol ? -0.222 : box ? -0.176 : -0.155
+  const tz = pistol ? 0.035 : -0.297
+  support.rotation.set(-grab * 0.19, grab * 0.12, grab * 0.77)
+  support.position.set(0, 0, -grip).applyQuaternion(support.quaternion)
+  support.position.x += tx * grab - 0.113 * reach + magazine.position.x
+  support.position.y += ty * grab - 0.092 * reach + magazine.position.y
+  support.position.z += grip + (tz - grip) * grab + magazine.position.z
+  if (!tube && !pistol) {
+    const thumb = pulse(0.72, 0.799, 0.905, t)
+    support.position.y += thumb * 0.267
+    support.position.z += thumb * (0.082 + 0.074 * rack)
+  }
+  if (tube) {
+    // Move the shell into the loading port, then withdraw the hand.
+    const count = Math.max(1, gun.clip - ammo)
+    const cycle = T.MathUtils.clamp((t - 0.17) / 0.56, 0, 1) * count
+    const phase = cycle % 1
+    const insert = pulse(0, 0.6, 1, phase)
+    magazine.visible = t >= 0.17 && t < 0.73 && phase < 0.69
+    magazine.position.set(-0.069 * (1 - insert), -0.173 + 0.099 * insert, -0.18 - 0.117 * insert)
+    support.position.y += grab * insert * 0.078
+    support.position.z += grab * (0.088 - insert * 0.081)
+  }
+  action.position.z = (pistol ? 0.069 : 0.088) * Math.max(rack, kick)
+}
+
+// Keep time linear for reversible input. The stock travels sideways first,
+// followed by cheek weld and camera magnification in the last part of the lift.
+export function shoulder(time, gun, aim, dt) {
+  const duration = {
+    Pistol: 0.185,
+    SMG: 0.215,
+    Rifle: 0.255,
+    DMR: 0.29,
+    Shotgun: 0.265,
+    LMG: 0.34,
+    Sniper: 0.375,
+  }[gun.type]
+  const t = T.MathUtils.clamp(time + ((aim ? 1 : -1.32) * dt) / duration, 0, 1)
+  const blend = ease(0, 1, t)
+  return {
+    time: t,
+    blend,
+    focus: ease(0.22, 1, t),
+    arc: 4 * blend * (1 - blend),
+    settle: pulse(0.55, 0.82, 1, t),
+  }
+}
+
+// Pool camera-space cases. Keep only the brief flight across the view.
+export function casings(root) {
+  const profile = [
+    [0, -0.032],
+    [0.012, -0.032],
+    [0.012, -0.029],
+    [0.01, -0.029],
+    [0.01, -0.026],
+    [0.012, -0.026],
+    [0.011, 0.017],
+    [0.008, 0.023],
+    [0.008, 0.032],
+    [0.006, 0.032],
+    [0.006, 0.02],
+    [0, 0.019],
+  ]
+  const shell = new T.LatheGeometry(
+    profile.map(([x, y]) => new T.Vector2(x, y)),
+    12,
+  )
+  const brass = new T.MeshStandardMaterial({ color: 0xd7a457, metalness: 0.71, roughness: 0.32 })
+  const cases = Array.from({ length: 6 }, () => {
+    const mesh = new T.Mesh(shell, brass)
+    mesh.visible = false
+    root.add(mesh)
+    return { mesh, origin: new T.Vector3() }
+  })
+  let cursor = 0
+  return {
+    eject(weapon, type) {
+      const c = cases[cursor++ % cases.length]
+      c.mesh.visible = true
+      c.origin.set(0.074, 0.038, -0.16).applyQuaternion(weapon.quaternion).add(weapon.position)
+      c.mesh.scale.y = type === 'Pistol' || type === 'SMG' ? 0.58 : 1
+      c.lift = 1.14 + Math.random() * 0.55
+      c.spin = 21 + Math.random() * 22
+      c.t = 0
+    },
+    step(dt, alive) {
+      for (const c of cases)
+        if (c.mesh.visible) {
+          const { t, mesh, origin } = c
+          mesh.visible = alive && t < 0.31
+          mesh.position.set(origin.x + t * 2.36, origin.y + c.lift * t - 4.9 * t * t, origin.z + 0.44 * t)
+          mesh.rotation.set(Math.PI / 2 + t * c.spin, t * 15, t * 24)
+          c.t += dt
+        }
+    },
+  }
+}

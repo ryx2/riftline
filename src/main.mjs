@@ -1,3 +1,4 @@
+import { createSound } from './audio.mjs'
 import { setup, selections } from './setup.mjs'
 import { modes, perks } from './catalog.mjs'
 import { maps, district } from './maps.mjs'
@@ -44,7 +45,7 @@ let input = blank(),
   held = false,
   tap = false
 let context,
-  noise,
+  sound,
   muted = false
 const hud = $('hud'),
   canvas = $('world'),
@@ -132,36 +133,10 @@ function soundSetup() {
   try {
     if (!context) {
       context = new (window.AudioContext || window.webkitAudioContext)()
-      noise = context.createBuffer(1, Math.floor(context.sampleRate * 0.24), context.sampleRate)
-      let a = noise.getChannelData(0)
-      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1
+      sound = createSound(context)
     }
     if (context.state === 'suspended') context.resume()
   } catch {}
-}
-function fx(hz, end, len, vol, isNoise = false) {
-  if (!context || muted) return
-  const t = context.currentTime,
-    node = isNoise ? context.createBufferSource() : context.createOscillator(),
-    env = context.createGain()
-  if (isNoise) {
-    node.buffer = noise
-    let f = context.createBiquadFilter()
-    f.type = 'lowpass'
-    f.frequency.value = hz
-    node.connect(f)
-    f.connect(env)
-  } else {
-    node.type = 'triangle'
-    node.frequency.setValueAtTime(hz, t)
-    node.frequency.exponentialRampToValueAtTime(end, t + len)
-    node.connect(env)
-  }
-  env.gain.setValueAtTime(vol, t)
-  env.gain.exponentialRampToValueAtTime(0.0001, t + len)
-  env.connect(context.destination)
-  node.start(t)
-  node.stop(t + len)
 }
 function audioUI() {
   $('waves').setAttribute('d', muted ? 'M17 9l5 6m-5 0 5-6' : 'M16 8q4 4 0 8m3-11q7 7 0 14')
@@ -174,7 +149,8 @@ $('sound').onclick = $('mute').onclick = () => {
   save('mute', +muted)
   audioUI()
   soundSetup()
-  fx(570, 800, 0.09, 0.05)
+  sound?.mute(muted)
+  sound?.play('click', 0.16)
 }
 function ensure() {
   soundSetup()
@@ -528,21 +504,16 @@ function event(e, now) {
     q = game.players.find((p) => p.id === e.hit)
   if (!p) return
   view.shot(p, e, p === me)
-  let vol = p === me ? 0.26 : 0.12 / (1 + dist(me, p) * 0.2)
-  if (!e.extra) {
-    const w = guns[e.gun]
-    fx(210 - w.len * 85, 38, Math.min(0.24, w.rate + 0.07), vol)
-    fx(1100 + 150 / w.rate, 0, 0.175, vol, true)
-  }
+  if (!e.extra) sound?.shot(p, me, e.gun)
   if (!q) return
   if (q === me) {
     hurtUntil = now + 210
-    fx(96, 33, 0.24, 0.18)
+    if (!e.extra) sound?.play('clunk', 0.32, 0.64, 0, 0, 900)
   }
   if (p === me) {
     hitUntil = now + 145
     $('hit').style.color = e.kill ? '#ff5522' : 'white'
-    fx(e.head ? 1750 : 1010, 610, 0.085, 0.09)
+    if (!e.extra || e.kill) sound?.play('catch', 0.27, e.head ? 1.7 : 1.31, 0, 0.052)
     if (e.kill) {
       killUntil = now + 1400
       $('kill').textContent =
@@ -550,7 +521,7 @@ function event(e, now) {
         '  •  ' +
         clean(q.name) +
         (e.streak > 1 ? '  /  ' + e.streak + ' streak' : '')
-      fx(740, 1550, 0.26, 0.095)
+      sound?.play('brass', 0.22, 1.15, 0, 0.074)
     }
   }
   if (e.kill) feed.unshift({ t: now + 3900, text: clean(p.name) + '  ×  ' + clean(q.name) })
@@ -768,6 +739,7 @@ function frame(now) {
       event(e, now)
       seq = e.n
     }
+  sound?.update(game, me, input)
   ui(now)
   view.draw(game, me, input, dt)
   spawnHints(now)
