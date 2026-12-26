@@ -97,6 +97,7 @@ Controls appear for five seconds after spawning. Change the keyboard aim key and
 
 - PC — WASD moves, Shift sprints, mouse looks, left click shoots, Q toggles aiming down sights, holding right click also aims, R reloads, Tab shows scores and Esc opens settings. Starting or resuming leaves your cursor free. Left-click the arena to capture it and press Esc to release it. If pointer lock is unavailable, drag while aiming to turn.
 - Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag the cartridge button to shoot and turn. Tap Aim to toggle aiming down sights, the circular arrow to reload, or the score for standings.
+- Touch aim assist defaults to **Light**. While aiming down sights, dragging toward a visible enemy within about 2° slows your swipe by up to 15%. There is no automatic tracking, hip-fire assist or pull toward the body. Select **Controls → Aim assist → Off** for unchanged drag speed. Your choice is saved on this device.
 - The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. By default, health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
 
 ## Weapon handling
