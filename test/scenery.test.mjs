@@ -270,3 +270,36 @@ test('Redoubt binds different projection shaders for towers, walls and bare trim
   assert.equal(other.userData.plaster, undefined)
   unload(other)
 })
+
+test('Summit shares curved cladding, batches antenna ribs and releases its lab atlas', () => {
+  const root = new Group()
+  root.userData.lamps = []
+  const place = () => {}
+  place.finish = () => {}
+  let released = 0
+  alpine(root, 0, layout(0), landscape(root, 0, true), pack, true, place, (width, height) => {
+    const map = new Texture()
+    if (width === 1024 && height === 320) map.addEventListener('dispose', () => released++)
+    return map
+  })
+  let batches = 0,
+    shells = 0,
+    ribs = 0
+  root.traverse((node) => {
+    if (node.isMesh || node.isPoints) batches++
+    if (node.geometry?.name === 'Summit cladding') {
+      shells++
+      assert.equal(node.count, 2)
+      assert.equal(node.geometry.attributes.position.count, node.geometry.attributes.color.count)
+    }
+  })
+  root.userData.dish.traverse((mesh) => {
+    if (mesh.isInstancedMesh && mesh.count === 144) ribs++
+  })
+  assert.equal(shells, 4)
+  assert.equal(ribs, 1)
+  assert.ok(batches <= 48)
+  assert.equal(root.userData.lamps.length, 22)
+  unload(root)
+  assert.equal(released, 1)
+})

@@ -155,6 +155,7 @@ export function landscape(arena, region, mobile, fortress = false) {
 }
 export function unload(arena) {
   arena.userData.disposeStreet?.()
+  arena.userData.disposeLab?.()
   arena.userData.disposeMarket?.()
   arena.userData.disposeBags?.()
   arena.userData.disposeSnow?.()
