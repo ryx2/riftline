@@ -4,6 +4,10 @@
 
 Riftline is an original first-person arena shooter for 1–8 players. Run a private room with friends on phones and computers, fill empty slots with bots, or practice solo.
 
+![Redoubt in a live desktop practice match](docs/redoubt.jpg)
+
+[Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg)
+
 ## Quick start
 
 1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 28 weapons and eight perks.
