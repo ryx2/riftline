@@ -449,7 +449,13 @@ function ai(g, p, dt) {
       a = Math.atan2(q.x - p.x, p.z - q.z),
       delta = angle(a - p.yaw)
     p.yaw += clamp(delta, -dt * 4, dt * 4)
-    p.pitch = Math.atan2(eye(q) - eye(p) - 0.38, d)
+    // A visible opponent may have cover across their chest. Keep the
+    // normal spread and reaction time, but lift the shot to the visible
+    // opening when the nominal line would terminate in the sill.
+    const y = eye(p),
+      rise = eye(q) - y
+    const behindSill = d > 0.01 && wall(p.x, y, p.z, (q.x - p.x) / d, (rise - 0.38) / d, (q.z - p.z) / d) < d
+    p.pitch = Math.atan2(rise - (behindSill ? 0.11 : 0.38), d)
     i.fire = Math.abs(delta) < 0.11 && p.aimTime > 0.55 && p.aimTime % 2.1 < 1.65
     const side = Math.sin(g.time * 2 + p.gun) * dt * 2,
       step = clamp(d - (guns[p.gun].pellets > 1 ? 3 : 8), -1, 1) * dt * 2.3 * speed(p)
