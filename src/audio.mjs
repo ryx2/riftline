@@ -217,11 +217,11 @@ export function createSound(ctx) {
     play('impact', e.kill ? 0.39 : 0.25, rate * 0.68, 0, delay + 0.013, 680)
   }
   const takes = new WeakMap()
-  function step(region, p, me, speed, slide = false, map) {
+  function step(region, p, me, speed, slide = false, map, under = p.under) {
     const own = p === me,
       d = own ? 0 : dist(p, me)
     if (!me.hp || d >= 16 || speed < 0.5 || !buffer || !bus.gain.value) return
-    const behindCover = !own && !sight(me, p)
+    const behindCover = !own && !sight(me, under ? { ...p, under } : p)
     const weight = Math.min(1, speed / 8.5)
     const volume = (own ? 0.16 : 0.29 / (1 + 0.29 * d)) * (0.36 + 0.64 * weight)
     const fade = own ? 1 : Math.min(1, (16 - d) / 6)
@@ -233,7 +233,8 @@ export function createSound(ctx) {
     takes.set(mover, index)
     const cutoff = behindCover ? 870 : 10500 / (1 + 0.12 * d)
     const boards = inLodge(map, p.x, p.z)
-    const surface = boards || inLab(map, p.x, p.z) ? 'stone' : floor[region]
+    const masonry = map === 10 && floorAt(p.x, p.z)?.bridge
+    const surface = boards || masonry || inLab(map, p.x, p.z) ? 'stone' : floor[region]
     const pan = own ? 0 : direction(p, me, d)
     const level = volume * fade * (behindCover ? 0.43 : 1)
     // Layer a low, hollow knock beneath the heel on wooden boards.

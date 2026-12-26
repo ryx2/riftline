@@ -4,11 +4,13 @@ import { wall, EYE } from './sim.mjs'
 
 // Sample the same occluders as the game. The view model is in its own scene,
 // so it cannot directly receive a shadow from the arena's shadow atlas.
-export function sunlight(x, z, sun) {
+export function sunlight(x, z, sun, under) {
   const axis = sun.position
   const length = Math.hypot(axis.x, axis.z)
   if (length < 0.0001) return 1
-  return wall(x, ground(x, z) + EYE - 0.12, z, axis.x / length, axis.y / length, axis.z / length) < 70 ? 0 : 1
+  return wall(x, ground(x, z, under) + EYE - 0.12, z, axis.x / length, axis.y / length, axis.z / length) < 70
+    ? 0
+    : 1
 }
 
 // Use the existing world depth for short-range contact occlusion. Skip the

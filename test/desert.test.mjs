@@ -24,11 +24,11 @@ test('Scorpion arcades and Sun Dial porticos allow end to end movement', () => {
     assert.ok(!free(0, q.z + 1.26))
   }
 })
-test('Dust Bowl grandstand overlooks low ground and fountain cover', () => {
+test('Dust Bowl aqueduct overlooks low ground and fountain cover', () => {
   newGame(10)
   const p = { x: -14, z: -7 }
   move(p, 14, 0)
-  assert.equal(ground(p.x, p.z), 2.7)
+  assert.equal(ground(p.x, p.z), 3.65)
   move(p, 14, 0)
   assert.equal(p.x, 14)
   assert.ok(wall(0, EYE, 0, 0, 0, 1) > 9)

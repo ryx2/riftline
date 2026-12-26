@@ -83,7 +83,7 @@ export const layoutVersions = {
   7: 2,
   8: 2,
   9: 2,
-  10: 2,
+  10: 3,
   11: 1,
   12: 1,
   13: 2,
@@ -315,7 +315,7 @@ const districts = {
 export const inLodge = (index, x, z) =>
   index === 18 && Math.abs(z) <= 3 && Math.abs(x) >= 4.3 && Math.abs(x) <= 9.7
 
-export function district(index, z, x = 0) {
+export function district(index, z, x = 0, under = false) {
   if (inLab(index, x, z)) return x < 0 ? 'Array lab' : 'Operations'
   if (index === 0 && x >= -2.28 && x <= 9.5 && Math.abs(z - 9.5) < 1.355) return 'Skybridge'
   if (index === MAYDAY) {
@@ -333,7 +333,7 @@ export function district(index, z, x = 0) {
     return z < 0 ? 'East arcade' : 'West arcade'
   if (index === 9 && Math.abs(x) < 5 && Math.abs(Math.abs(z) - 7.3) < 1.83)
     return z < 0 ? 'North portico' : 'South portico'
-  if (index === 10 && Math.abs(z + 7) < 2.4 && Math.abs(x) < 13.3) return 'Grandstand'
+  if (index === 10 && Math.abs(z + 7) < 2.4 && Math.abs(x) < 13.3) return under ? 'Vaults' : 'Aqueduct'
   if (index === 12 && Math.max(Math.abs(x), Math.abs(z)) < 4.2) return 'Lantern court'
   if (index === 16 && Math.abs(x) < 7 && Math.abs(z) < 4) return 'Sawmill'
   if (index === 17 && Math.abs(x) < 3.1 && Math.abs(z) < 3.1) return 'Fire tower'

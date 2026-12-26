@@ -1,12 +1,15 @@
 // Each ramp is a footprint clipped by a plane. Heights are derived from
 // the same active layout on both peers, including when scrubbing a replay.
 let floors = []
+export let crossing
+export const below = (z, under) => crossing && (under || z < crossing.t || z > crossing.b)
 export function setFloors(blocks) {
   floors = blocks.filter((o) => o.type === 'deck')
+  crossing = floors.find((o) => o.crossing)
 }
 export const topAt = (o, x, z) => o.h + o.gx * (x - o.x) + o.gz * (z - o.z)
-export function ground(x, z) {
-  const o = floorAt(x, z)
+export function ground(x, z, under) {
+  const o = floorAt(x, z, under)
   return o ? Math.max(0, topAt(o, x, z)) : 0
 }
 
@@ -40,6 +43,7 @@ export function flatSite({ x, z }, radius) {
   return !floors.some((o) => x > o.l - radius && x < o.r + radius && z > o.t - radius && z < o.b + radius)
 }
 
-export function floorAt(x, z) {
+export function floorAt(x, z, under) {
+  if (under) return
   for (const o of floors) if (x >= o.l && x <= o.r && z >= o.t && z <= o.b) return o
 }

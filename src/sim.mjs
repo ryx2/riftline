@@ -1,4 +1,4 @@
-import { flatSite, ground, setFloors, topAt } from './elevation.mjs'
+import { below, crossing, flatSite, ground, setFloors, topAt } from './elevation.mjs'
 import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
 import { classes, guns, modes, perks, validIndex } from './catalog.mjs'
 import { maps, layout, REDOUBT } from './maps.mjs'
@@ -12,22 +12,34 @@ export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 export const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export let blocks
-export const free = (x, z, r = R) =>
-  !blocks.some((o) =>
-    o.base || o.type === 'deck'
-      ? false
-      : o.type === 'tower'
-        ? (x - o.x) ** 2 + (z - o.z) ** 2 < (o.w / 2 + r) ** 2
-        : x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r,
-  )
+// A crossing has two disjoint paths. Approach from the sides at street
+// level, or from the ramp ends on top. Never trust a guest-supplied height.
+const inside = (x, z) => crossing && x >= crossing.l && x <= crossing.r && z >= crossing.t && z <= crossing.b
+function blocksPath(o, lower) {
+  if (o.type === 'deck') return false
+  if (o.railing) return !lower
+  if (o.type === 'abutment') return lower
+  return !o.base
+}
+export function free(x, z, r = R, under) {
+  const clear = (lower) =>
+    !blocks.some(
+      (o) =>
+        blocksPath(o, lower) &&
+        (o.type === 'tower'
+          ? (x - o.x) ** 2 + (z - o.z) ** 2 < (o.w / 2 + r) ** 2
+          : x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r),
+    )
+  return clear(below(z, under)) || !!(under == null && inside(x, z) && clear(true))
+}
 // Sweep the player's full radius along each axis. Checking only the final
 // position allowed a long step to pass a thin obstacle or skim a curved wall.
-function sweep(start, side, delta, horizontal) {
+function sweep(start, side, delta, horizontal, lower) {
   if (!delta) return start
   let end = start + delta
   const positive = delta > 0
   for (const o of blocks) {
-    if (o.base || o.type === 'deck') continue
+    if (!blocksPath(o, lower)) continue
     const low = horizontal ? o.t : o.l,
       high = horizontal ? o.b : o.r
     if (side <= low - R || side >= high + R) continue
@@ -44,8 +56,10 @@ function sweep(start, side, delta, horizontal) {
   return end
 }
 export function move(p, dx, dz) {
-  p.x = sweep(p.x, p.z, dx, true)
-  p.z = sweep(p.z, p.x, dz, false)
+  const lower = below(p.z, p.under)
+  p.x = sweep(p.x, p.z, dx, true, lower)
+  p.z = sweep(p.z, p.x, dz, false, lower)
+  if (crossing) p.under = !!(lower && inside(p.x, p.z))
 }
 export function walk(p, i, dt) {
   if (p.slide > 0 && i.crouch) {
@@ -72,7 +86,7 @@ export function walk(p, i, dt) {
   runUp(p, i.run && i.f > 0.55 && !i.ads && !i.fire && !i.crouch, (p.x - x) * s - (p.z - z) * c)
 }
 // Slab intersection shared by hitscan shots, visibility and movement validation.
-export function wall(x, y, z, dx, dy, dz, moving = false) {
+export function wall(x, y, z, dx, dy, dz, moving = false, lower = below(z)) {
   let best = 110
   dx = dx || 1e-10
   dz = dz || 1e-10
@@ -92,8 +106,9 @@ export function wall(x, y, z, dx, dy, dz, moving = false) {
       }
       continue
     }
-    if (moving && o.type === 'deck') continue
-    if (o.base && y < o.base && dy <= 1e-10) continue
+    if (moving && !blocksPath(o, lower)) continue
+    const base = moving ? 0 : o.base || 0
+    if (base && y < base && dy <= 1e-10) continue
     // Intersect the footprint first for a sloped surface, then clip the
     // interval against y <= h(x,z). This also covers side hits from below.
     if (o.gx || o.gz) {
@@ -117,7 +132,7 @@ export function wall(x, y, z, dx, dy, dz, moving = false) {
       bx = (o.r - x) / dx,
       az = (o.t - z) / dz,
       bz = (o.b - z) / dz,
-      ay = ((o.base || 0) - y) / dy,
+      ay = (base - y) / dy,
       by = (o.h - y) / dy
     let a = Math.max(Math.min(ax, bx), Math.min(az, bz), Math.min(ay, by), 0)
     const end = Math.min(Math.max(ax, bx), Math.max(az, bz), Math.max(ay, by))
@@ -125,10 +140,11 @@ export function wall(x, y, z, dx, dy, dz, moving = false) {
     if (o.type === 'arch') {
       // Inside the semicircular opening, only the exit from the cylinder
       // can hit stone. A ray leaving the slab first passes under the arch.
-      const u = o.w > o.d ? x - o.x : z - o.z
-      const du = o.w > o.d ? dx : dz
+      const along = o.vault || o.w > o.d
+      const u = along ? x - o.x : z - o.z
+      const du = along ? dx : dz
       const v = y - o.base
-      const r = Math.max(o.w, o.d) / 2
+      const r = (along ? o.w : o.d) / 2
       const A = du * du + dy * dy,
         B = u * du + v * dy,
         C = u * u + v * v - r * r
@@ -191,14 +207,29 @@ export function activate(index) {
           [21, 7],
         ]
   nav = []
-  for (let x = -21; x <= 21; x++)
-    for (let z = -16; z <= 16; z++) if (free(x, z, 0.49)) nav.push({ x, z, near: [] })
-  grid = new Map(nav.map((p) => [p.x * 100 + p.z, p]))
-  for (let p of nav)
-    for (let offset of [100, -100, 1, -1]) {
-      let q = grid.get(p.x * 100 + p.z + offset)
+  for (let x = -21; x <= 21; x++) {
+    for (let z = -16; z <= 16; z++) {
+      if (free(x, z, 0.49, false)) nav.push({ x, z, near: [] })
+      if (inside(x, z) && free(x, z, 0.49, true)) nav.push({ x, z, under: true, near: [] })
+    }
+  }
+  grid = new Map(nav.map((p) => [tileKey(p.x, p.z, p.under), p]))
+  for (const p of nav) {
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x = p.x + dx,
+        z = p.z + dz
+      const q = grid.get(tileKey(x, z, below(p.z, p.under) && inside(x, z)))
       if (q) p.near.push(q)
     }
+  }
+}
+function tileKey(x, z, under) {
+  return x * 100 + z + (under ? 10000 : 0)
 }
 activate(0)
 function reachable() {
@@ -212,8 +243,12 @@ export function connectedSpawns() {
 }
 function closest(p) {
   return (
-    grid.get(Math.round(p.x) * 100 + Math.round(p.z)) ||
-    nav.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b))
+    grid.get(tileKey(Math.round(p.x), Math.round(p.z), p.under)) ||
+    nav.reduce((a, b) => {
+      // At the edge of an opening the nearest planar tile may be upstairs.
+      if (crossing && !!a.under !== !!b.under) return !!a.under === !!p.under ? a : b
+      return dist(p, a) < dist(p, b) ? a : b
+    })
   )
 }
 // Treat a teammate's planned route as a cost rather than a closed door.
@@ -235,7 +270,7 @@ function traffic(players, p) {
       for (let step = 1; step <= 3; step++) {
         const x = Math.round(mate.x + Math.sin(mate.yaw) * step)
         const z = Math.round(mate.z - Math.cos(mate.yaw) * step)
-        mark(grid.get(x * 100 + z), 6)
+        mark(grid.get(tileKey(x, z, mate.under)), 6)
       }
     }
   }
@@ -276,6 +311,7 @@ function squadMove(players, p, dt, stepX, stepZ) {
     z = 0
   for (const mate of players) {
     if (mate === p || !mate.hp || mate.away || !allies(mate, p)) continue
+    if (crossing && Math.abs(ground(p.x, p.z, p.under) - ground(mate.x, mate.z, mate.under)) > 2) continue
     const dx = p.x - mate.x,
       dz = p.z - mate.z
     if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue
@@ -384,6 +420,7 @@ function spawn(g, p) {
   const courtyardStart = !zone && !others.length && g.map === REDOUBT && p.life === 0
   if (courtyardStart) spot = { x: -0.36, z: 12.3 }
   if (!zone && !others.length && g.map === 0 && p.life === 0) spot = { x: 0, z: -11.5 }
+  delete p.under
   Object.assign(p, spot, {
     hp: 100,
     duck: 0,
@@ -551,7 +588,7 @@ function pellet(g, p, gun, spread, n) {
       z = q.z - p.z,
       t = x * dx + z * dz,
       w = Math.abs(x * dz - z * dx)
-    const h = origin + slope * t - ground(q.x, q.z)
+    const h = origin + slope * t - ground(q.x, q.z, q.under)
     const drop = lowering(q)
     const high = h > 1.46 - drop
     if (t > 0 && t < reach && h >= 0 && h < 1.91 - drop && w < (high ? 0.265 : 0.39)) {
@@ -681,14 +718,16 @@ export function accept(p, m, elapsed) {
   const earned = 9 * clamp(elapsed, 0, 0.4)
   const travel = Math.min(3.7, p.travel + earned)
   const cost = d / speed(p)
+  const lower = below(p.z, p.under)
+  const under = !!(lower && inside(m.x, m.z))
   // A regular update can include one 90 ms frame plus just under 1/30 s
   // accumulated since the previous send, at 8.5 m/s sprint speed.
   if (
     cost <= Math.min(travel, Math.max(1.06, earned + 0.1)) &&
     Math.abs(m.x) < 22 &&
     Math.abs(m.z) < 17 &&
-    free(m.x, m.z) &&
-    (!d || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d, true) > d)
+    free(m.x, m.z, R, under) &&
+    (!d || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d, true, lower) > d)
   ) {
     if (m.sliding === true && m.crouch === true && !p.input.crouch) startSlide(p)
     p.travel = travel - cost
@@ -696,6 +735,7 @@ export function accept(p, m, elapsed) {
     runUp(p, m.run === true && !m.crouch && !m.ads && !m.fire, forward)
     p.x = m.x
     p.z = m.z
+    if (crossing) p.under = under
   } else {
     p.travel = 0
     p.runUp = 0

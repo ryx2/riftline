@@ -659,6 +659,7 @@ test('Dry Gulch galleries connect both axes and use curved stone hit surfaces', 
 for (const [map, staleLayouts] of [
   [0, undefined],
   [6, undefined],
+  [10, { 10: 2 }],
   [13, { 13: 1 }],
 ]) {
   test(maps[map].name + ' peers agree on the layout before taking a seat', async (t) => {

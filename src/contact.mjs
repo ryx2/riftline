@@ -41,7 +41,7 @@ export function contacts(scene, mobile) {
   mesh.renderOrder = 1
   scene.add(mesh)
   let n = 0
-  function patch(x, z, u, v, r, alpha) {
+  function patch(x, z, u, v, r, alpha, under) {
     if (alpha <= 0.001) return
     const length = Math.hypot(u - x, v - z)
     const c = length ? (u - x) / length : 1,
@@ -53,24 +53,24 @@ export function contacts(scene, mobile) {
       const d = a * (half + 1)
       const px = (x + u) * 0.5 + r * (c * d - s * b),
         pz = (z + v) * 0.5 + r * (s * d + c * b)
-      const floor = floorAt(x, z)
+      const floor = floorAt(x, z, under)
       p.setXYZ(n, px, (floor ? topAt(floor, px, pz) : 0) + 0.008, pz)
       uv.setXYZW(n++, d, b, half, alpha)
     }
   }
   const a = new T.Vector3(),
     b = new T.Vector3()
-  function add(actor, sun, lit, camera) {
+  function add(actor, sun, lit, camera, under) {
     actor.rig.updateWorldMatrix(true, true)
-    shadows?.add(actor, sun, lit, camera)
+    shadows?.add(actor, sun, lit, camera, under)
     const { pelvis, legs } = actor.contact
     a.setFromMatrixPosition(pelvis.matrixWorld)
-    patch(a.x, a.z - 0.12, a.x, a.z + 0.12, 0.56, 0.26)
+    patch(a.x, a.z - 0.12, a.x, a.z + 0.12, 0.56, 0.26, under)
     for (const leg of legs) {
       a.setFromMatrixPosition(leg.boot.matrixWorld)
       b.set(0, 0, -0.19).applyMatrix4(leg.boot.matrixWorld)
-      const lift = Math.max(0, a.y - ground(a.x, a.z) - 0.11)
-      patch(a.x, a.z, b.x, b.z, 0.128 + 0.42 * lift, 0.79 * Math.max(0, 1 - 4.4 * lift))
+      const lift = Math.max(0, a.y - ground(a.x, a.z, under) - 0.11)
+      patch(a.x, a.z, b.x, b.z, 0.128 + 0.42 * lift, 0.79 * Math.max(0, 1 - 4.4 * lift), under)
     }
   }
   function finish(renderer) {

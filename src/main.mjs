@@ -464,6 +464,7 @@ function receive(g, id, resumed) {
     if (p.correction === me.correction && dist(me, p) < 2.4) {
       p.x = me.x
       p.z = me.z
+      p.under = me.under
     }
     if (p.duck != null && me.duck != null) p.duck = me.duck
     if (p.slide != null && me.slide != null && p.correction === me.correction) {
@@ -899,7 +900,7 @@ function ui(now) {
           ? 'Overdrive • ' + Math.ceil(me.boost) + 's'
           : me.armor
             ? 'Fortify • Ready'
-            : district(game.map, me.z, me.x) + ' / ' + perks[me.perk].name,
+            : district(game.map, me.z, me.x, me.under) + ' / ' + perks[me.perk].name,
   )
   str('stance', me.slide > 0 ? 'Sliding' : 'Crouched')
   const slideReady = me.slide === 0 && !input.crouch && me.runUp >= 1
