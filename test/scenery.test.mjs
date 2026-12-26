@@ -3,7 +3,7 @@ import { metro } from '../src/metro.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Group, Texture, Raycaster, Vector3, BufferGeometry, Float32BufferAttribute } from 'three'
+import { Box3, Group, Texture, Raycaster, Vector3, BufferGeometry, Float32BufferAttribute } from 'three'
 import { alpine } from '../src/alpine.mjs'
 import { woodlands } from '../src/woodlands.mjs'
 import { badlands } from '../src/badlands.mjs'
@@ -326,4 +326,30 @@ test('Kiln shares animated grates and smoke across both towers while keeping the
     assert.ok(Math.abs(hit[0].distance - 2.7) < 0.01)
   }
   unload(root)
+})
+
+test('Timberline moves one load above the fight and releases its dust when switching maps', () => {
+  const root = new Group()
+  root.userData.lamps = []
+  const place = () => {}
+  place.finish = () => {}
+  woodlands(root, 16, layout(16), landscape(root, 3, true), pack, true, place)
+  assert.equal(root.userData.lamps.length, 4)
+  const load = root.getObjectByName('Timberline carriage')
+  assert.equal(load.children.length, 3)
+  const range = new Box3()
+  for (let t = 0; t < 16; t += 0.25) {
+    root.userData.lift(-t)
+    const bounds = new Box3().setFromObject(load)
+    range.union(bounds)
+    assert.ok(bounds.min.y > 2.6 && bounds.max.x < 5.8 && bounds.min.x > -5.8)
+  }
+  assert.ok(range.max.x > 5 && range.min.x < -5)
+  const dust = root.children.find(
+    (node) => node.isPoints && node.material.uniforms.clock === root.userData.sceneryTime,
+  )
+  let released = 0
+  for (const asset of [dust.geometry, dust.material]) asset.addEventListener('dispose', () => released++)
+  unload(root)
+  assert.equal(released, 2)
 })
