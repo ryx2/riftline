@@ -1,3 +1,4 @@
+import { flatSite, ground, setFloors, topAt } from './elevation.mjs'
 import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
 import { classes, guns, modes, perks, validIndex } from './catalog.mjs'
 import { maps, layout, REDOUBT } from './maps.mjs'
@@ -13,7 +14,7 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export let blocks
 export const free = (x, z, r = R) =>
   !blocks.some((o) =>
-    o.base
+    o.base || o.type === 'deck'
       ? false
       : o.type === 'tower'
         ? (x - o.x) ** 2 + (z - o.z) ** 2 < (o.w / 2 + r) ** 2
@@ -26,7 +27,7 @@ function sweep(start, side, delta, horizontal) {
   let end = start + delta
   const positive = delta > 0
   for (const o of blocks) {
-    if (o.base) continue
+    if (o.base || o.type === 'deck') continue
     const low = horizontal ? o.t : o.l,
       high = horizontal ? o.b : o.r
     if (side <= low - R || side >= high + R) continue
@@ -71,7 +72,7 @@ export function walk(p, i, dt) {
   runUp(p, i.run && i.f > 0.55 && !i.ads && !i.fire && !i.crouch, (p.x - x) * s - (p.z - z) * c)
 }
 // Slab intersection shared by hitscan shots, visibility and movement validation.
-export function wall(x, y, z, dx, dy, dz) {
+export function wall(x, y, z, dx, dy, dz, moving = false) {
   let best = 110
   dx = dx || 1e-10
   dz = dz || 1e-10
@@ -91,7 +92,27 @@ export function wall(x, y, z, dx, dy, dz) {
       }
       continue
     }
+    if (moving && o.type === 'deck') continue
     if (o.base && y < o.base && dy <= 1e-10) continue
+    // Intersect the footprint first for a sloped surface, then clip the
+    // interval against y <= h(x,z). This also covers side hits from below.
+    if (o.gx || o.gz) {
+      const x0 = (o.l - x) / dx,
+        x1 = (o.r - x) / dx,
+        z0 = (o.t - z) / dz,
+        z1 = (o.b - z) / dz
+      let enter = Math.max(0, Math.min(x0, x1), Math.min(z0, z1))
+      const exit = Math.min(best, Math.max(x0, x1), Math.max(z0, z1))
+      if (exit < enter) continue
+      const gap = y - topAt(o, x, z)
+      const speed = dy - o.gx * dx - o.gz * dz
+      if (gap + enter * speed > 0) {
+        if (speed >= 0) continue
+        enter = -gap / speed
+      }
+      if (enter <= exit && y + enter * dy >= 0) best = enter
+      continue
+    }
     const ax = (o.l - x) / dx,
       bx = (o.r - x) / dx,
       az = (o.t - z) / dz,
@@ -146,6 +167,7 @@ export let spawns
 export function activate(index) {
   if (currentMap === index) return
   blocks = layout(index)
+  setFloors(blocks)
   currentMap = index
   spawns =
     index === 0
@@ -224,7 +246,16 @@ export function newGame(map = 0, mode = 0) {
   return {
     map,
     mode,
-    ...(mode === RELAY ? { relay: relayState(sites(reachable(), free)) } : {}),
+    ...(mode === RELAY
+      ? {
+          relay: relayState(
+            sites(
+              Array.from(reachable()).filter((p) => flatSite(p, RADIUS)),
+              free,
+            ),
+          ),
+        }
+      : {}),
     players: [],
     time: modes[mode].time,
     over: 0,
@@ -409,7 +440,7 @@ function pellet(g, p, gun, spread, n) {
       z = q.z - p.z,
       t = x * dx + z * dz,
       w = Math.abs(x * dz - z * dx)
-    const h = origin + slope * t
+    const h = origin + slope * t - ground(q.x, q.z)
     const drop = lowering(q)
     const high = h > 1.46 - drop
     if (t > 0 && t < reach && h >= 0 && h < 1.91 - drop && w < (high ? 0.265 : 0.39)) {
@@ -536,7 +567,7 @@ export function accept(p, m, elapsed) {
     Math.abs(m.x) < 22 &&
     Math.abs(m.z) < 17 &&
     free(m.x, m.z) &&
-    (!d || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d) > d)
+    (!d || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d, true) > d)
   ) {
     if (m.sliding === true && m.crouch === true && !p.input.crouch) startSlide(p)
     const forward = (m.x - p.x) * Math.sin(p.yaw) - (m.z - p.z) * Math.cos(p.yaw)

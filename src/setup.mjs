@@ -80,7 +80,7 @@ export function setup(read, save, show) {
     map: maps.map(({ name }, i) => {
       const b = tile('mapGrid', i, '<span>' + name + '</span>', () => choose('map', i))
       b.style.backgroundImage = mapImage(i)
-      if ([11, 13, 14, 15].includes(i)) {
+      if ([11, 13, 14, 15, 23, 25].includes(i)) {
         const marker = document.createElement('i')
         marker.textContent = 'New layout'
         b.appendChild(marker)
@@ -96,7 +96,7 @@ export function setup(read, save, show) {
     mode: modes.map(({ name }, i) => tile('modeGrid', i, modeIcon(i) + name, () => choose('mode', i))),
     count: lists.count.map((_, i) => tile('botGrid', i, String(i), () => choose('count', i))),
   }
-  for (const i of [12, 11, 15, REDOUBT, 13, 14]) $('mapGrid').prepend(buttons.map[i])
+  for (const i of [12, 11, 15, REDOUBT, 13, 23, 14, 25]) $('mapGrid').prepend(buttons.map[i])
   function plan(floor) {
     $('preview').hidden = !floor
     $('planLabel').textContent = floor ? 'View photo' : 'Floor plan'
@@ -278,6 +278,26 @@ export function setup(read, save, show) {
 export function floorPlan(ctx, map) {
   const region = regions[maps[map].region]
   for (const b of layout(map)) {
+    if (b.type === 'deck') {
+      ctx.fillStyle = '#3d8194'
+      ctx.fillRect(b.l, b.t, b.w, b.d)
+      if (b.gx || b.gz) {
+        ctx.save()
+        ctx.translate(b.x, b.z)
+        ctx.rotate(Math.atan2(b.gz, b.gx))
+        ctx.strokeStyle = '#abeafa'
+        ctx.lineWidth = 0.23
+        for (const i of [-1, 0, 1]) {
+          ctx.beginPath()
+          ctx.moveTo(i - 0.33, -0.8)
+          ctx.lineTo(i + 0.25, 0)
+          ctx.lineTo(i - 0.33, 0.8)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
+      continue
+    }
     if (b.base) {
       // A covered passage keeps its open floor. Outline the canopy to
       // distinguish a roof from cover at eye height.

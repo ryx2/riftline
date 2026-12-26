@@ -1,3 +1,4 @@
+import { portPlan } from './port-plan.mjs'
 import { cityPlan } from './lanes.mjs'
 // The compact fallback plans are nine columns by seven rows. Empty lanes between cells
 // leave enough clearance for the one-metre navigation grid.
@@ -58,9 +59,9 @@ export const maps = [
   ['Lookout', 3, '..T.S.T.. .R..|..R. ..c...c.. .-.---.-. ..c...c.. .R..|..R. ..T.S.T..'],
   ['Drydock', 4],
   ['Freight', 4, '..-..-... .|..-..|. .|.-..-|. ...|.|... .|-..-.|. .|..-..|. ...-..-..'],
-  ['High Tide', 4, '...|.|... .-.|.|.-. .c.....c. S..---..S .c.....c. .-.|.|.-. ...|.|...'],
+  ['High Tide', 4],
   ['Pier Nine', 4, '.S.c.c.S. ......... .|.|.|.|. .|.|R|.|. .|.|.|.|. ......... .S.c.c.S.'],
-  ['Breakwater', 4, '..-...-.. .|.c.c.|. .|..-..|. ...|.|... .-..S..-. ..c...c.. .S..-..S.'],
+  ['Breakwater', 4],
   ['Redoubt', 1],
 ].map(([name, region, plan]) => ({ name, region, plan }))
 const shapes = {
@@ -73,7 +74,20 @@ const shapes = {
 }
 // Bump a map's revision when passages or cover move. Unchanged maps
 // still accept guests from before the layout handshake.
-export const layoutVersions = { 6: 2, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1, 13: 1, 14: 1, 15: 1, [REDOUBT]: 1 }
+export const layoutVersions = {
+  6: 2,
+  7: 1,
+  8: 1,
+  9: 1,
+  10: 1,
+  11: 1,
+  13: 1,
+  14: 1,
+  15: 1,
+  23: 1,
+  25: 1,
+  [REDOUBT]: 1,
+}
 
 export function canopy(index, side) {
   return { x: side * [12, 10, 7, 10, 9][index - 6], z: side * [11.6, 6, 7, -8, -5][index - 6] }
@@ -204,6 +218,8 @@ export function layout(index) {
       B(-2, -4, 2, 1.8, 1.24)
     }
     box(0, 0, 3.7, 3.7, 3.2, 'relay')
+  } else if (index === 23 || index === 25) {
+    portPlan(index, box, blocks)
   } else {
     maps[index].plan.split(' ').forEach((row, i) =>
       [...row].forEach((symbol, j) => {
@@ -259,6 +275,14 @@ const districts = {
   21: ['North shed', 'Pump house', 'South shed'],
 }
 export function district(index, z, x = 0) {
+  if (index === 23) {
+    if (Math.abs(x + 10) <= 2.25 && Math.abs(z) <= 10.8) return 'Sea wall'
+    return x < -10 ? 'West quay' : x > 7 ? 'Reefer yard' : 'Customs'
+  }
+  if (index === 25) {
+    if (Math.abs(z - 6.5) <= 2.1 && Math.abs(x) <= 12.5) return 'Causeway'
+    return z > 6.5 ? 'Maintenance' : z < -9 ? 'North depot' : 'Tank farm'
+  }
   if (index === 13 && Math.abs(z) < 3.5 && x > 9 && x < 13.2) return 'Bus shelter'
   if (index === 14 && Math.abs(z) <= 5.25) {
     if (Math.abs(x) > 7.8) return x < 0 ? 'West alley' : 'East alley'

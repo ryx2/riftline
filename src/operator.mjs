@@ -1,3 +1,4 @@
+import { floorAt } from './elevation.mjs'
 import { fadeParts } from './clearance.mjs'
 import { coat } from './uniform-shade.mjs'
 import { remoteFinish, opticParts } from './remote-optics.mjs'
@@ -490,7 +491,26 @@ export function poseOperator(root, source, index, mobile) {
       -0.68 * reload + (0.31 + 0.102 * lead) * hurry,
       'YXZ',
     )
-    const step = { phase, stride, run, cadence, contact, vx, vz, dx: x, dz: z, slump, low, slide }
+    // Rotate the local ground gradient into the operator's frame for foot IK.
+    const floor = floorAt(root.position.x, root.position.z)
+    const gradeX = floor ? floor.gx * Math.cos(turn) - floor.gz * Math.sin(turn) : 0
+    const gradeZ = floor ? floor.gx * Math.sin(turn) + floor.gz * Math.cos(turn) : 0
+    const step = {
+      gradeX,
+      gradeZ,
+      phase,
+      stride,
+      run,
+      cadence,
+      contact,
+      vx,
+      vz,
+      dx: x,
+      dz: z,
+      slump,
+      low,
+      slide,
+    }
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1
       const support = i === 0

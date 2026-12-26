@@ -82,9 +82,19 @@ export function footwork() {
       target.y += (0.112 - hips.position.y - target.y) * slide
       target.z += ((i ? -0.386 : -0.835) - target.z) * slide
     }
+    const { gradeX = 0, gradeZ = 0 } = step
+    const soleAngle = heading - sign * 0.11
+    const incline = gradeX * Math.sin(soleAngle) + gradeZ * Math.cos(soleAngle)
+    const bank = gradeX * Math.cos(soleAngle) - gradeZ * Math.sin(soleAngle)
+    target.y += (gradeX * anchor.x + gradeZ * anchor.z) * (1 - slump)
     pole.set(sign * (0.22 + low * 0.29), slide, -1 + slide * 0.72)
     rot.setFromEuler(
-      euler.set(pitch + slide * (i ? 0.26 : 1.04), heading - hips.rotation.y - sign * 0.11, 0, 'YXZ'),
+      euler.set(
+        pitch - Math.atan(incline) + slide * (i ? 0.26 : 1.04),
+        soleAngle - hips.rotation.y,
+        Math.atan(bank),
+        'YXZ',
+      ),
     )
   }
   return { orient, solve }

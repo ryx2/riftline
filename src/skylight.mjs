@@ -1,3 +1,4 @@
+import { ground } from './elevation.mjs'
 import { forestAir } from './air.mjs'
 import { fixtures, localLightShader } from './fixtures.mjs'
 import * as T from 'three'
@@ -110,7 +111,7 @@ export function skylight(root, index) {
 // The hands use a separate camera. Sample a horizontal slice at chest
 // height with bilinear filtering to avoid stepping between cells.
 export function directAt(volume, x, z) {
-  if (!volume?.userData.ready) return
+  if (!volume?.userData.ready || ground(x, z) > 0) return
   return skyAt(volume, x, z, layers - 1)
 }
 export function skyAt(volume, x, z, slice = 6) {
