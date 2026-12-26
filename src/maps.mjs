@@ -72,7 +72,11 @@ const shapes = {
 }
 // Bump a map's revision when passages or cover move. Unchanged maps
 // still accept guests from before the layout handshake.
-export const layoutVersions = { 6: 1 }
+export const layoutVersions = { 6: 2, 7: 1, 8: 1, 9: 1, 10: 1, [REDOUBT]: 1 }
+
+export function canopy(index, side) {
+  return { x: side * [12, 10, 7, 10, 9][index - 6], z: side * [11.6, 6, 7, -8, -5][index - 6] }
+}
 
 export function layout(index) {
   const blocks = []
@@ -109,6 +113,17 @@ export function layout(index) {
       B(-9.4, -12.2, 3.7, 2.95, 2.25, 'rock')
       B(-16, -12.9, 2.6, 2.1, 1.35, 'supply')
       B(0.85, -13.8, 2.7, 1.04, 1.12, 'barrier')
+    }
+    // The four corner drums overlap the outer walls. Their crenellations
+    // project beyond the playable masonry at ground level.
+    for (const s of [-1, 1]) {
+      for (const j of [-1, 1]) {
+        box(s * 22.6, j * 18.5, 8.4, 8.4, 8.25, 'tower')
+        blocks.at(-1).outer = true
+        box(s * 6.86, j * 3.55, 1.15, 0.46, 2.43, 'grille')
+      }
+      box(s * 3.57, s * 7.6, 0.52, 0.45, 3.5, 'trunk')
+      box(-s * 8.95, s * 11.7, 0.54, 0.5, 3.5, 'trunk')
     }
   } else if (index === 0) {
     for (let s of [-1, 1]) {
@@ -192,6 +207,25 @@ export function layout(index) {
         if (symbol !== '.') box((j - 4) * 4.5, (i - 3) * 4.4, ...shapes[symbol])
       }),
     )
+  }
+  if (maps[index].region === 1 && index !== REDOUBT) {
+    for (const side of [-1, 1]) {
+      const { x, z } = canopy(index, side)
+      const roof = Math.max(
+        4.6,
+        ...blocks
+          .filter(
+            (o) =>
+              o.type !== 'post' && Math.abs(x - o.x) < 4.6 + o.w / 2 && Math.abs(z - o.z) < 3.1 + o.d / 2,
+          )
+          .map((o) => o.h + 1.45),
+      )
+      for (const a of [-1, 1])
+        for (const b of [-1, 1]) {
+          box(x + a * 4.5, z + b * 3, 0.098, 0.098, roof + 0.34 * a * b, 'post')
+          Object.assign(blocks.at(-1), { roof, side })
+        }
+    }
   }
   return blocks
 }

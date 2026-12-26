@@ -1,3 +1,4 @@
+import { canopy } from './maps.mjs'
 import { palms, escarpment } from './oasis.mjs'
 import { gallery } from './gallery.mjs'
 import * as T from 'three'
@@ -145,6 +146,11 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
   }
   function cover(o, i) {
     const { x, z, w, d, h } = o
+    if (o.type === 'post') {
+      wood(x, h / 2, z, w, h + 0.21, d, lumber, pipe)
+      metal(x, h, z, 0.14, 0.12, 0.14, iron, pipe)
+      return
+    }
     if (o.type === 'arch' || o.type === 'pier') return
     if (o.type === 'gallery') return gallery(root, o, blocks, wall, wood, metal, pipe, mobile, place)
     if (o.type === 'station' || o.type === 'relay') house(x, z, w, d, h, true, true)
@@ -241,24 +247,9 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
         }
       }
     }
-    const cx = s * [12, 10, 7, 10, 9][index - 6],
-      cz = s * [11.6, 6, 7, -8, -5][index - 6]
-    // Hang the fabric above the roofline and leave room for its sag.
-    const h = Math.max(
-      4.6,
-      ...blocks
-        .filter((o) => Math.abs(cx - o.x) < 4.6 + o.w / 2 && Math.abs(cz - o.z) < 3.1 + o.d / 2)
-        .map((o) => o.h + 1.45),
-    )
+    const { x: cx, z: cz } = canopy(index, s)
+    const h = blocks.find((o) => o.type === 'post' && o.side === s).roof
     shade(root, cx, cz, 9, 6, h, s === 1 ? accent : 0xd6985d)
-    for (const a of sides)
-      for (const b of sides) {
-        const height = h + 0.34 * a * b
-        const px = cx + a * 4.5,
-          pz = cz + b * 3
-        wood(px, height / 2, pz, 0.098, height + 0.21, 0.098, lumber, pipe)
-        metal(px, height, pz, 0.14, 0.12, 0.14, iron, pipe)
-      }
     const line = s * (index === 6 ? 15.3 : 10)
     for (const end of sides) {
       const px = end * 22.5,

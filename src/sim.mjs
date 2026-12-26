@@ -19,9 +19,32 @@ export const free = (x, z, r = R) =>
         ? (x - o.x) ** 2 + (z - o.z) ** 2 < (o.w / 2 + r) ** 2
         : x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r,
   )
+// Sweep the player's full radius along each axis. Checking only the final
+// position allowed a long step to pass a thin obstacle or skim a curved wall.
+function sweep(start, side, delta, horizontal) {
+  if (!delta) return start
+  let end = start + delta
+  const positive = delta > 0
+  for (const o of blocks) {
+    if (o.base) continue
+    const low = horizontal ? o.t : o.l,
+      high = horizontal ? o.b : o.r
+    if (side <= low - R || side >= high + R) continue
+    let edge
+    if (o.type === 'tower') {
+      const offset = side - (horizontal ? o.z : o.x)
+      const extent = Math.sqrt(Math.max(0, (o.w / 2 + R) ** 2 - offset ** 2))
+      edge = (horizontal ? o.x : o.z) + (positive ? -extent : extent)
+    } else edge = positive ? (horizontal ? o.l : o.t) - R : (horizontal ? o.r : o.b) + R
+    // Leave one micrometre of clearance for floating-point roundoff.
+    if (positive && start <= edge && end >= edge) end = Math.max(start, edge - 1e-6)
+    if (!positive && start >= edge && end <= edge) end = Math.min(start, edge + 1e-6)
+  }
+  return end
+}
 export function move(p, dx, dz) {
-  if (free(p.x + dx, p.z)) p.x += dx
-  if (free(p.x, p.z + dz)) p.z += dz
+  p.x = sweep(p.x, p.z, dx, true)
+  p.z = sweep(p.z, p.x, dz, false)
 }
 export function walk(p, i, dt) {
   if (p.slide > 0 && i.crouch) {
@@ -513,7 +536,7 @@ export function accept(p, m, elapsed) {
     Math.abs(m.x) < 22 &&
     Math.abs(m.z) < 17 &&
     free(m.x, m.z) &&
-    (d < 0.5 || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d) > d)
+    (!d || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d) > d)
   ) {
     if (m.sliding === true && m.crouch === true && !p.input.crouch) startSlide(p)
     const forward = (m.x - p.x) * Math.sin(p.yaw) - (m.z - p.z) * Math.cos(p.yaw)
