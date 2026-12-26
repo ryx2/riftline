@@ -5,6 +5,7 @@ import { fieldHUD, feedEntry, elimination, updateMarkup, weaponMark } from './hu
 import { startSlide } from './stance.mjs'
 import { warnings, reticle } from './feedback.mjs'
 import { highlight } from './highlight.mjs'
+import { guestMotion } from './guest-motion.mjs'
 import { guestFire } from './guest-fire.mjs'
 import { playback } from './playback.mjs'
 import { retainEvents } from './stream.mjs'
@@ -24,6 +25,7 @@ const $ = (id) => document.getElementById(id),
 const display = phoneDisplay(touch)
 let highlights,
   timeline,
+  prediction,
   trigger,
   view,
   game,
@@ -316,7 +318,7 @@ function exit(msg) {
   ++session
   display.leave()
   game = me = null
-  highlights = timeline = trigger = null
+  highlights = timeline = prediction = trigger = null
   paused = false
   net?.stop()
   net = null
@@ -372,6 +374,7 @@ function begin(g, id) {
   seq = g.serial
   timeline = net && !net.host ? playback() : null
   trigger = timeline ? guestFire(me) : null
+  prediction = timeline ? guestMotion(me) : null
   timeline?.push(g, performance.now())
   feed = []
   incoming.clear()
@@ -461,17 +464,16 @@ function receive(g, id, resumed) {
   retainEvents(game, g, seq)
   timeline.push(g, performance.now())
   if (me.life === p.life && p.hp && me.hp && !g.over) {
-    if (p.correction === me.correction && dist(me, p) < 2.4) {
-      p.x = me.x
-      p.z = me.z
-      p.under = me.under
-    }
-    if (p.duck != null && me.duck != null) p.duck = me.duck
-    if (p.slide != null && me.slide != null && p.correction === me.correction) {
+    const keep = prediction.reconcile(me, p, g.ack)
+    if (keep && p.duck != null && me.duck != null) p.duck = me.duck
+    if (keep && p.slide != null && me.slide != null) {
       p.slide = me.slide
       p.slideYaw = me.slideYaw
       p.runUp = me.runUp
-    } else if (p.slide) p.slideYaw = p.yaw
+    } else {
+      p.runUp = 0
+      if (p.slide) p.slideYaw = p.yaw
+    }
     p.yaw = me.yaw
     p.pitch = me.pitch
   }
@@ -1063,8 +1065,10 @@ function frame(now) {
     }
     // Report crossing the sprint threshold before a slide can be requested.
     if ((!hadRunUp && me.runUp >= 1) || netTime >= 1 / 30 || tap || input.reload || held !== trigger.held) {
+      const command = trigger.sent(held, input.reload)
+      prediction.remember(command, me)
       net.input({
-        command: trigger.sent(held, input.reload),
+        command,
         held,
         x: me.x,
         z: me.z,
