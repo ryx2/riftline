@@ -6,7 +6,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 ![Redoubt courtyard in a staged desktop duel with the HUD hidden](docs/courtyard.jpg)
 
-[Desktop practice HUD](docs/redoubt.jpg) · [Relay on touch in Chrome emulation, earlier layout](docs/field-hud.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
+[Desktop practice HUD](docs/redoubt.jpg) · [Firewatch in Relay on emulated touch controls](docs/firewatch-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
 [Timberline sawmill](src/assets/map16.webp) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 
@@ -14,7 +14,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 ## Quick start
 
-1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 12 classes, 28 weapons and 12 perks.
+1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 12 classes, 28 weapons and 12 perks. In [Match](docs/woodlands-menu.jpg), tap a region to narrow the gallery. **Shuffle** picks another map in that region. **All 27** restores the full gallery.
 2. Select **Practice with bots** for a solo round. Phone matches open in landscape. If your browser keeps the screen upright, turn the phone sideways with the top edge on the left.
 3. For multiplayer, choose **Create room**. Friends can scan the QR code, open a shared link or type the six-character code under **Join room**. Use **Share** on supported devices or **Copy link** anywhere online. Scanning an invite opens the game so friends can pick a loadout before joining. The host controls the arena, mode and bot count.
 4. Press **Start match**. If everyone is on the current version, the host waits up to 45 seconds after loading for friends to get ready. A [shared ready screen](docs/staging.jpg) counts down the final three seconds. Late arrivals can replace bots. Keep the host tab open and in front. Closing it ends the session.

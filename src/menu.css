@@ -212,16 +212,41 @@
   letter-spacing: 0.04em;
   line-height: 1.15;
 }
-#mapGrid button i {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  font: 800 clamp(7px, 0.7vw, 10px) Arial;
-  letter-spacing: 0.06em;
-  padding: 3px 5px;
-  color: #bdefff;
-  background: #042432e8;
-  border-left: 2px solid #72dbff;
+#atlas {
+  container-type: inline-size;
+}
+#regions {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+#regions button {
+  flex: 1 0 auto;
+  width: auto;
+  height: 34px;
+  padding: 0 3px;
+  gap: 3px;
+  font:
+    700 clamp(10px, 2.85cqw, 13px) Arial,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #c8d5df;
+}
+#regions button[aria-pressed='true'] {
+  background: #402b21;
+  color: #fff2e6;
+  border-color: var(--orange);
+  box-shadow: inset 0 -2px var(--orange);
+}
+@container (width < 323px) {
+  #regions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #regions button {
+    height: 28px;
+  }
 }
 #mapGrid button span {
   padding: 8px;

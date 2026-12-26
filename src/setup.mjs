@@ -74,17 +74,11 @@ export function setup(read, save, show) {
     $(id).value = String(i)
     refresh()
   }
-  $('totalMaps').textContent = '/ ' + maps.length
   $('botHeading').innerHTML = icon('bots') + ' Bots'
   const buttons = {
     map: maps.map(({ name }, i) => {
       const b = tile('mapGrid', i, '<span>' + name + '</span>', () => choose('map', i))
       b.style.backgroundImage = mapImage(i)
-      if ([1, 2, 3, 4, 5].includes(i)) {
-        const marker = document.createElement('i')
-        marker.textContent = 'New layout'
-        b.appendChild(marker)
-      }
       return b
     }),
     perk: perks.map(({ name, detail }, i) =>
@@ -96,8 +90,19 @@ export function setup(read, save, show) {
     mode: modes.map(({ name }, i) => tile('modeGrid', i, modeIcon(i) + name, () => choose('mode', i))),
     count: lists.count.map((_, i) => tile('botGrid', i, String(i), () => choose('count', i))),
   }
-  for (const i of [12, 11, 15, 13, REDOUBT, 23, 14, 25, 22, 24, 5, 1, 2, 3, 4])
-    $('mapGrid').prepend(buttons.map[i])
+  // Feature one route per region. Keep the original indices for saves and invitations.
+  for (const i of [19, 14, 24, 7, 17, 4, REDOUBT]) $('mapGrid').prepend(buttons.map[i])
+  const filters = ['All <span id="totalMaps">' + maps.length + '</span>', ...regions.map((r) => r.name)].map(
+    (name, i) => tile('regions', i - 1, name, () => filter(i - 1)),
+  )
+  function filter(region) {
+    filters.forEach((b, i) => b.setAttribute('aria-pressed', String(i - 1 === region)))
+    buttons.map.forEach((b, i) => {
+      b.hidden = region !== -1 && maps[i].region !== region
+    })
+    $('mapGrid').scrollTop = 0
+  }
+  filter(-1)
   function plan(floor) {
     $('preview').hidden = !floor
     $('planLabel').textContent = floor ? 'View photo' : 'Floor plan'
@@ -164,7 +169,11 @@ export function setup(read, save, show) {
     $('armory').scrollTop = 0
     $('done').textContent = active === 'Map' ? 'Save match' : 'Equip ' + classes[slot].name
     display?.play(active === 'Gun')
-    if (active === 'Map') buttons.map[selections().map].scrollIntoView?.({ block: 'nearest' })
+    if (active === 'Map') {
+      const selected = buttons.map[selections().map]
+      if (selected.hidden) filter(-1)
+      selected.scrollIntoView?.({ block: 'nearest' })
+    }
   }
   for (const name of Object.keys(panels)) $('tab' + name).onclick = () => tab(name)
   function open(name) {
@@ -201,8 +210,14 @@ export function setup(read, save, show) {
   })
   $('browseHint').textContent = touch ? 'Swipe to change weapon' : '← → Weapon    ↑ ↓ Perk    1–9 0 − = Class'
   $('shuffle').onclick = () => {
-    for (const id of $('arenas').hidden ? ['gun', 'perk'] : ['map'])
-      $(id).value = String(Math.floor(Math.random() * lists[id].length))
+    if (!$('arenas').hidden) {
+      const candidates = buttons.map.filter((b) => !b.hidden && b.dataset.index !== $('map').value)
+      const pick = candidates[Math.floor(Math.random() * candidates.length)]
+      choose('map', Number(pick.dataset.index))
+      pick.scrollIntoView?.({ block: 'nearest' })
+      return
+    }
+    for (const id of ['gun', 'perk']) $(id).value = String(Math.floor(Math.random() * lists[id].length))
     refresh()
   }
   function refresh() {
