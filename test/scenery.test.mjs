@@ -303,3 +303,27 @@ test('Summit shares curved cladding, batches antenna ribs and releases its lab a
   unload(root)
   assert.equal(released, 1)
 })
+
+test('Kiln shares animated grates and smoke across both towers while keeping the fire lane open', () => {
+  const root = new Group()
+  root.userData.lamps = []
+  const place = () => {}
+  place.finish = () => {}
+  badlands(root, 7, layout(7), landscape(root, 1, true), pack, true, place)
+  const clock = root.userData.firingTime
+  const effects = root.children.filter((mesh) => mesh.material?.uniforms?.clock === clock)
+  assert.equal(effects.length, 2)
+  assert.equal(effects.find((mesh) => mesh.material.transparent).count, 2)
+  assert.equal(effects.find((mesh) => !mesh.material.transparent).count, 8)
+  assert.equal(root.userData.lamps.length, 8)
+  const pair = root.children.find((mesh) => mesh.material?.customProgramCacheKey() === 'fired-clay')
+  assert.equal(pair.count, 2)
+  root.updateMatrixWorld()
+  const lane = new Raycaster(new Vector3(0, 1.6, 6), new Vector3(0, 0, -1), 0, 12)
+  assert.equal(lane.intersectObject(pair).length, 0)
+  for (const side of [-1, 1]) {
+    const hit = new Raycaster(new Vector3(0, 1.6, 0), new Vector3(side, 0, 0)).intersectObject(pair)
+    assert.ok(Math.abs(hit[0].distance - 2.7) < 0.01)
+  }
+  unload(root)
+})
