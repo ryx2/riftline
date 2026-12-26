@@ -49,7 +49,7 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
       pan.push(value)
       return { ...node(), pan: value }
     },
-    decodeAudioData: async (bytes) => ({ bytes }),
+    decodeAudioData: async (bytes) => ({ bytes, duration }),
     createBufferSource: () => ({
       ...node(),
       playbackRate: param(),
@@ -65,6 +65,15 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
     p = { x: 0, z: 0, yaw: 0, life: 1, ammo: 0, hp: 100 }
   sound.shot({ ...p, x: -5 }, p, 0)
   assert.ok(pan[0].value < 0)
+  sound.shatter({ ...p, x: 4 }, p)
+  assert.equal(cues.at(-1), 21.25)
+  assert.ok(pan.at(-1).value > 0)
+  const count = cues.length
+  sound.shatter({ ...p, x: 32 }, p)
+  sound.mute(true)
+  sound.shatter(p, p)
+  sound.mute(false)
+  assert.equal(cues.length, count)
   for (const [gun, w] of guns.entries()) {
     p.gun = gun
     sound.shot(p, p, gun)

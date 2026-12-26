@@ -97,11 +97,17 @@ export function highlight() {
         players: frame.players.map((p) => (p === shooter ? { ...p, gun: e.gun } : p)),
       }
     }
+    // The pellet that killed the player can follow the one that broke the
+    // glass. Replay all the breaks from this trigger pull on the same frame.
+    const glass =
+      e.volley == null
+        ? e.glass
+        : g.events.filter((shot) => shot.volley === e.volley && shot.glass).flatMap((shot) => shot.glass)
     clip = {
       tape,
       personal,
       life: victim.life,
-      e: { ...e, extra: false, previewed: false },
+      e: { ...e, ...(glass?.length ? { glass } : {}), extra: false, previewed: false },
       victim: victim.name,
       lead,
       end: g.time,
@@ -122,7 +128,7 @@ export function highlight() {
     const killed = last && me && !me.hp && me.dead > 1.9 && find(last, me.id)?.hp
     if (last && !g.over && !killed && last.time - g.time < 0.049) return
     if (last && last.time - g.time > 0.25) frames = []
-    const frame = { time: g.time, serial: g.serial, players: g.players.map(pose) }
+    const frame = { time: g.time, broken: g.broken, serial: g.serial, players: g.players.map(pose) }
     frames.push(frame)
     while (frames[0].time - g.time > 1.32) frames.shift()
     if (g.over) {
@@ -170,7 +176,7 @@ export function highlight() {
     clip.shots = eye.shots
     return {
       personal,
-      scene: { map: g.map, mode: g.mode, round: g.round, time, players, replay: true },
+      scene: { map: g.map, mode: g.mode, round: g.round, time, players, broken: a.broken, replay: true },
       eye,
       input: { a: 0, f: Math.min(speed / 5, 1), crouch: eye.duck > 0.5, ads: at > -0.57 },
       dt: step,

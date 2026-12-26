@@ -120,10 +120,12 @@ function packEvent(e) {
     row.push(e.hit, +!!e.head, e.kill ? e.streak : 0)
     if (e.armor) row.push(1)
   }
+  if (e.glass) row[11] = e.glass
   return row
 }
-function event([n, volley, gun, by, x, y, z, hit, head, streak, armor]) {
+function event([n, volley, gun, by, x, y, z, hit, head, streak, armor, glass]) {
   const e = { n, volley, gun, by, x: seconds(x), y: seconds(y), z: seconds(z), extra: n !== volley }
+  if (Array.isArray(glass) && glass.length <= 6) e.glass = glass
   if (hit) Object.assign(e, { hit, head: !!head })
   if (hit && armor === 1) e.armor = true
   if (streak) Object.assign(e, { kill: true, streak })
@@ -142,6 +144,7 @@ export function encodeFrame(game) {
     serial,
     players: players.map(packPlayer),
   }
+  if (game.broken) frame.broken = game.broken
   if (game.warmup) frame.warmup = game.warmup
   if (relay) frame.relay = { ...relay, remaining: seconds(milli(relay.remaining)) }
   return frame
@@ -174,6 +177,7 @@ export function decodeFrame(frame) {
     players: players.map(player),
     ...(Number.isSafeInteger(frame.ack) && frame.ack >= 0 ? { ack: frame.ack } : {}),
     events: events.map(event),
+    ...(frame.broken ? { broken: frame.broken } : {}),
     ...(relay ? { relay } : {}),
     ...(frame.warmup ? { warmup: frame.warmup } : {}),
   }

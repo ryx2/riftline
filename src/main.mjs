@@ -780,7 +780,8 @@ function event(e, now) {
     return
   }
   if (e.kill && q === me && me.dead > 1.9 && $('replayMode').value === 'on') view.prepare(game.map, e.gun)
-  view.shot(p, e, p === me)
+  const glass = view.shot(p, e, p === me, me)
+  if (glass) sound?.shatter(glass, me)
   if (!e.extra && !e.previewed) sound?.shot(p, me, e.gun)
   if (!q) return
   sound?.impact(e, p, me)
@@ -979,7 +980,8 @@ function replay(dt) {
     landed ? (e.head ? 'Headshot' : 'Elimination') : clip.personal ? 'Kill replay' : 'Winning shot',
   )
   if (hit) {
-    view.shot(eye, e, true)
+    const glass = view.shot(eye, e, true)
+    if (glass) sound?.shatter(glass, eye)
     sound?.impact({ ...e, volley: -e.n }, eye, eye)
   } else if (fired) view.fire(eye.gun, eye.shots)
   if (hit || fired) sound?.shot(eye, eye, eye.gun)
