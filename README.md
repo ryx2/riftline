@@ -28,7 +28,7 @@ Open **Map & loadout**. Use **Arena & mode** to change the map or match rules. O
 
 ## Controls
 
-- PC — WASD moves, Shift sprints, mouse looks, left click shoots, right click aims, R reloads, Tab shows scores and Esc opens settings. Click the arena to capture the mouse. If pointer lock is unavailable, drag while aiming to turn.
+- PC — WASD moves, Shift sprints, mouse looks, left click shoots, right click aims, R reloads, Tab shows scores and Esc opens settings. Starting or resuming leaves your cursor free. Left-click the arena to capture it and press Esc to release it. If pointer lock is unavailable, drag while aiming to turn.
 - Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag Fire to shoot and turn. Tap Aim to toggle zoom, Reload for a new magazine, or the score for standings.
 - The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. By default, health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
 
@@ -49,6 +49,8 @@ python3 -m http.server 8080 --directory dist
 ```
 
 Open [localhost](http://localhost:8080). Run `npm run build` after editing the source. Tests rebuild the game, simulate peer traffic and check game rules, spawn connectivity, weapon handling, scene construction and both control schemes. The renderer in the unit tests is a stub.
+
+With Chrome installed, run `npm run test:browser` for a headless Playwright check of the WebGL game. It runs desktop and touch controls in isolated profiles, serves local files in memory, mutes audio and counts pointer lock requests without capturing your mouse.
 
 For a self-contained offline practice file, run `npm run standalone` and open `Riftline.html`. Multiplayer requires internet access. To deploy on Vercel, import this repository. The included configuration builds and serves `dist`.
 

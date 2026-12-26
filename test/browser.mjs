@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--mute-audio', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+})
+try {
+  for (const touch of [false, true]) {
+    const page = await browser.newPage({
+      viewport: touch ? { width: 844, height: 390 } : { width: 1280, height: 720 },
+      hasTouch: touch,
+      isMobile: touch,
+    })
+    const errors = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    await page.addInitScript(() => {
+      // Observe each request without letting Chrome lock the cursor.
+      window.captureAttempts = []
+      Element.prototype.requestPointerLock = async function () {
+        window.captureAttempts.push(this.id)
+      }
+    })
+    const attempts = () => page.evaluate(() => window.captureAttempts)
+    const site = 'https://riftline.test/'
+    await page.route('**/*', (route) => {
+      const url = route.request().url()
+      if (url === site) return route.fulfill({ path: 'dist/index.html' })
+      const path = url.slice(site.length)
+      if (url.startsWith(site) && /^assets\/[\w.-]+\.(webp|glb)$/.test(path))
+        return route.fulfill({ path: 'dist/' + path })
+      errors.push(url)
+      return route.abort()
+    })
+    await page.goto(site)
+    const press = (selector) => (touch ? page.tap(selector) : page.click(selector))
+    await press('#edit')
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page)
+      const box = await page.locator('#showcase').boundingBox()
+      for (const [type, fraction] of [
+        ['touchStart', 0.75],
+        ['touchMove', 0.5],
+        ['touchMove', 0.25],
+        ['touchEnd', 0],
+      ]) {
+        const point = { x: box.x + box.width * fraction, y: box.y + box.height / 2 }
+        await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fraction ? [point] : [] })
+      }
+    } else {
+      await page.keyboard.press('ArrowRight')
+    }
+    assert.equal(await page.inputValue('#gun'), '1')
+    await press('#done')
+    await press('#solo')
+    await page.waitForSelector('#ammo b')
+    await page.waitForSelector('#loading', { state: 'hidden' })
+    const rounds = Number(await page.textContent('#ammo b'))
+    if (!touch) await page.click('#world', { button: 'right' })
+    assert.deepEqual(await attempts(), [])
+    await press(touch ? '#shoot' : '#world')
+    await page.waitForFunction(
+      (before) => Number(document.querySelector('#ammo b').textContent) < before,
+      rounds,
+    )
+    assert.deepEqual(await attempts(), touch ? [] : ['world'])
+    if (touch) await press('#pause')
+    else await page.keyboard.press('Escape')
+    await press('#resume')
+    assert.deepEqual(await attempts(), touch ? [] : ['world'])
+    assert.deepEqual(errors, [])
+    console.log(touch ? 'Touch' : 'Desktop', 'loadout, firing, mouse capture requests and resume passed')
+    await page.close()
+  }
+} finally {
+  await browser.close()
+}
