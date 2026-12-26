@@ -1,3 +1,4 @@
+import { fadeParts } from './clearance.mjs'
 import { coat } from './uniform-shade.mjs'
 import { remoteFinish, opticParts } from './remote-optics.mjs'
 import { headGeometry, headMaterial, uniformBody, portraits, dye } from './headgear.mjs'
@@ -530,6 +531,7 @@ export function poseOperator(root, source, index, mobile) {
   }
   return {
     rig,
+    fade: fadeParts(skin, face, gear, weapon),
     skin,
     gear,
     contact: contactRig,

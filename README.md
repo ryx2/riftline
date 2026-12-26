@@ -31,9 +31,9 @@ The [loading screen](docs/briefing.jpg) shows your start position and facing, th
 
 **Play together** by selecting **Match → Relay** and hosting a room. Tap a name in the lobby to change sides. For two friends against two bots, set the bot count to two and put both friends on the same team. Bots fill the smaller side. Each team fits four players. Switching into a full team swaps seats with its last player.
 
-Follow the arrow to the ring. It moves every 30 seconds. Your side scores one point per second while at least one teammate and no opponents are inside. Entering removes spawn protection. Friendly fire is off. Cyan squares are allies and orange diamonds are opponents. Tap the score or hold Tab to see time held. Equal team scores at the buzzer are a draw.
+Follow the arrow to the ring. It moves every 30 seconds. Your side scores one point per second while at least one teammate and no opponents are inside. Entering removes spawn protection. Friendly fire is off. Cyan chevrons identify teammates. An ally crossing your sight at arm’s length fades near the reticle. Opponents keep their diamond markers. Equal team scores at the buzzer are a draw.
 
-The gold radar cone follows the lens and clips against cover at eye height. Cyan arrows are teammates. Orange diamonds mark detected enemies. Your score is on the left, with the leading opponent or opposing team on the right. Tap the score or hold Tab to see the standings. [Relay results](docs/relay-standings.jpg) rank each squad by time on the objective. This example uses a staged eight-player finish.
+The gold radar cone follows the lens and clips against cover at eye height. On the radar, cyan arrows show teammate headings and orange diamonds mark detected enemies. Your score is on the left, with the leading opponent or opposing team on the right. Tap the score or hold Tab to see the standings. [Relay results](docs/relay-standings.jpg) rank each squad by time on the objective. This example uses a staged eight-player finish.
 
 Every third elimination in a life grants an eight-second radar scan. Signal reduces this to two. When time runs out, the highest score wins. In individual modes, fewer deaths break ties. The next round begins after eight seconds.
 

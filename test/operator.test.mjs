@@ -558,3 +558,26 @@ test('spray starts at the planted boot and expires in place even during a sprint
   pool.advance(0, true)
   assert.equal(geo.instanceCount, 0)
 })
+
+test('ally clearance shares one mask across the outfit without fading another slot', async () => {
+  const { clearance } = await import('../src/clearance.mjs')
+  const source = await sourceRig()
+  const a = poseOperator(new Group(), source, 0, true)
+  const b = poseOperator(new Group(), source, 1, true)
+  assert.equal(clearance(false, 0.1, 1), 0)
+  assert.equal(clearance(true, 0.4, 0), 1)
+  assert.equal(clearance(true, 2.5, 1), 0)
+  assert.ok(clearance(true, 1.2, 1) > clearance(true, 1.2, 0))
+  a.fade.value = 1
+  assert.equal(b.fade.value, 0)
+  const keys = new Set()
+  for (const actor of [a, b])
+    for (const part of [actor.skin, actor.gear, actor.weapon, actor.rig.getObjectByName('Class head')]) {
+      const shader = { uniforms: {}, vertexShader: '', fragmentShader: '#include <clipping_planes_fragment>' }
+      part.material.onBeforeCompile(shader)
+      keys.add(part.material.customProgramCacheKey())
+      assert.equal(shader.uniforms.allyFade, actor.fade)
+      assert.match(shader.fragmentShader, /discard/)
+    }
+  assert.equal(keys.size, 4)
+})

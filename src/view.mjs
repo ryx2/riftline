@@ -1,3 +1,4 @@
+import { clearance } from './clearance.mjs'
 import { trails, stopAtCover } from './trails.mjs'
 import { firstPersonStride } from './stride.mjs'
 import { handLight } from './hand-light.mjs'
@@ -250,6 +251,29 @@ function fallbackOperator(root) {
   return { g, legs }
 }
 
+function markerMap(friendly) {
+  return texture(64, 64, (c) => {
+    c.beginPath()
+    c.moveTo(32, 56)
+    if (friendly) {
+      c.lineTo(5, 15)
+      c.lineTo(32, 26)
+      c.lineTo(59, 15)
+    } else {
+      c.lineTo(8, 32)
+      c.lineTo(32, 8)
+      c.lineTo(56, 32)
+    }
+    c.closePath()
+    c.lineJoin = 'round'
+    c.lineWidth = 8
+    c.strokeStyle = '#07121d'
+    c.stroke()
+    c.fillStyle = 'white'
+    c.fill()
+  })
+}
+
 function opponents(scene, mobile, puffMap) {
   const shadowMat = new T.MeshBasicMaterial({
     color: 0x1b100b,
@@ -259,11 +283,17 @@ function opponents(scene, mobile, puffMap) {
     depthWrite: false,
   })
   const shadowGeo = new T.PlaneGeometry(1.43, 0.97).rotateX(-Math.PI / 2)
-  const marker = new T.PlaneGeometry(0.105, 0.105)
+  const marker = new T.PlaneGeometry()
+  const arrow = markerMap(true),
+    diamond = markerMap(false)
   const slots = Array.from({ length: 7 }, () => {
     const g = group(scene)
     g.visible = false
-    const tag = new T.Mesh(marker, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    const tag = new T.Mesh(
+      marker,
+      new T.MeshBasicMaterial({ map: diamond, alphaTest: 0.43, toneMapped: false }),
+    )
+    tag.userData = { arrow, diamond }
     tag.position.y = 2.075
     const contact = new T.Mesh(shadowGeo, shadowMat)
     contact.position.y = 0.013
@@ -474,7 +504,7 @@ export function createView(canvas, mobile, onStep) {
   muzzle.position.set(0, 0.18, -1.36)
   hands.add(muzzle)
   const weapons = []
-  // Radial glow behind opponent markers.
+  // Ground contact for fallback models.
   const puffMap = texture(64, 64, (c) => {
     const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32)
     grad.addColorStop(0, 'rgba(255,255,255,.8)')
@@ -676,7 +706,10 @@ export function createView(canvas, mobile, onStep) {
       m.rotation.y += angle(-pose.yaw - m.rotation.y) * blend
       m.visible = p.hp > 0 || (!!actor && !actor.fallen && !jump)
       const friendly = allies(me, p)
+      const separation = dist(me, m.position)
+      const fade = clearance(friendly && me.hp > 0 && !replaying, separation, focus)
       if (actor && m.visible) {
+        actor.fade.value = fade
         actor.skin.material.userData.friendly.value = Number(friendly)
         actor.skin.material.userData.skyAccess.value = skyAt(
           arena.userData.skyLight,
@@ -693,7 +726,7 @@ export function createView(canvas, mobile, onStep) {
         if (footsteps && plant && !pose.slide) onStep(maps[g.map].region, m.position, me, plant)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
-        actor.gear.visible = !mobile || focus > 0.25 || dist(me, m.position) < (actor.gear.visible ? 15 : 13)
+        actor.gear.visible = !mobile || focus > 0.25 || separation < (actor.gear.visible ? 15 : 13)
         const beam = mobile
           ? (directAt(arena.userData.skyLight, m.position.x, m.position.z) ??
             sunlight(m.position.x, m.position.z, sun))
@@ -703,13 +736,14 @@ export function createView(canvas, mobile, onStep) {
         // located by a reflection leaking through the coarse mirror.
         if (arena.userData.reflectPlayer && sight(me, pose)) {
           arena.userData.reflectPlayer(actor, camera)
-          if (dist(me, m.position) < 12) {
+          if (separation < 12) {
             if (plant && !pose.slide) spray.land(actor, dx, dz, plant)
             if (dragging) spray.emit(m.position.x, m.position.z, dx, dz, 7)
           }
         }
         glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
       } else if (simple) {
+        simple.g.visible = fade < 0.5
         simple.g.position.y = -lowering(pose)
         for (const leg of simple.legs) leg.scale.y = 1 - low * 0.625
         const moving = Math.hypot(dx, dz) > 0.008
@@ -721,7 +755,7 @@ export function createView(canvas, mobile, onStep) {
         glow.material.rotation = Math.random() * Math.PI
         glow.scale.setScalar(0.46 + Math.random() * 0.32)
       }
-      glow.visible = p.hp > 0 && !jump && m.userData.flash > 0
+      glow.visible = fade < 0.5 && p.hp > 0 && !jump && m.userData.flash > 0
       if (glow.visible) {
         glow.material.opacity = m.userData.flash / 0.047
         glow.getWorldPosition(tip)
@@ -732,11 +766,15 @@ export function createView(canvas, mobile, onStep) {
       m.userData.flash = glow.visible ? m.userData.flash - dt : 0
       m.userData.shots = p.shots
       tag.position.y = 2.075 - lowering(pose)
-      tag.visible = !replaying && p.hp > 0 && sight(me, p)
+      tag.visible = fade < 0.5 && !replaying && p.hp > 0 && sight(me, p)
       tag.material.color.setHex(friendly ? 0x52e3ff : p.shield ? (g.relay ? 0xffc044 : 0x50edff) : 0xff4516)
       // Remove the parent's yaw before billboarding so the marker stays legible.
       tag.quaternion.copy(m.quaternion).invert().multiply(camera.quaternion)
-      if (!friendly) tag.rotateZ(Math.PI / 4)
+      tag.material.map = friendly ? tag.userData.arrow : tag.userData.diamond
+      // Constrain screen size across both scope zoom and distance. Keep
+      // depth testing so the marker never floats in front of cover.
+      const pixel = (2 * separation) / (innerHeight * camera.projectionMatrix.elements[5])
+      tag.scale.setScalar(clamp(0.145, pixel * 10, pixel * 18))
       m.userData.id = p.id
       m.userData.life = p.life
     }
