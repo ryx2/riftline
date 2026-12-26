@@ -542,14 +542,16 @@
     height: 18px;
   }
 }
-#assistSettings {
+#assistSettings,
+#replaySettings {
   display: grid;
   align-items: center;
   grid-template-columns: 1fr minmax(106px, 38%);
   gap: 8px;
   font-size: 12px;
 }
-#assistSettings small {
+#assistSettings small,
+#replaySettings small {
   display: block;
   color: #bdcfde;
   font-size: 11px;
@@ -616,7 +618,7 @@
   }
   #options:has(#bindings[hidden]) #guide {
     grid-column: 1;
-    grid-row: 1/7;
+    grid-row: 1/8;
     align-self: center;
   }
   #options:has(#bindings[hidden]) button,

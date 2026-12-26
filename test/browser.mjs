@@ -89,6 +89,8 @@ try {
     const press = (selector) => (touch ? page.tap(selector) : page.click(selector))
     await press('#help')
     assert.equal(await page.isVisible('#assistSettings'), touch)
+    assert.equal(await page.inputValue('#replayMode'), 'on')
+    await press('#replayModeChoices [data-value="off"]')
     if (touch) {
       assert.equal(await page.inputValue('#aimAssist'), 'light')
       await press('#aimAssistChoices [data-value="off"]')
@@ -280,6 +282,9 @@ try {
     if (touch) await page.waitForFunction(() => window.rainStarts === 1)
     if (touch) await press('#pause')
     else await page.keyboard.press('Escape')
+    assert.equal(await page.inputValue('#replayMode'), 'off')
+    await press('#replayModeChoices [data-value="on"]')
+    assert.equal(await page.inputValue('#replayMode'), 'on')
     if (touch) {
       await page.waitForFunction(() => window.rainStops === 1)
       assert.equal(await page.getAttribute('#aimAssistChoices [aria-pressed="true"]', 'data-value'), 'off')

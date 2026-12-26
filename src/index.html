@@ -224,7 +224,15 @@ article button{width:100%}
 #replayTitle,#replayInfo{position:absolute;left:max(4vw,env(safe-area-inset-left))}
 #replayTitle{top:5%;font:900 italic clamp(17px,3.3vh,28px)/1 Arial;letter-spacing:.025em}
 #replayTitle:before{content:"";display:inline-block;width:.48em;height:.48em;border-radius:50%;background:#ff562a;margin:0 .55em .1em 0;box-shadow:0 0 12px #ff410b90}
-#replayInfo{bottom:6%;border-left:3px solid var(--orange);padding-left:12px;max-width:58vw}
+#replayInfo{bottom:6%;border-left:3px solid var(--orange);max-width:62vw;display:flex;gap:12px;align-items:center;background:linear-gradient(90deg,#071019ed 50%,#07101980);padding-right:14px}
+#replayPhoto{height:clamp(44px,11vh,78px)}
+#replayPhoto .portrait{background-color:#233443}
+#replayIdentity{min-width:0}
+#replayWeapon{padding-left:12px;border-left:1px solid #ffffff40;display:flex}
+#replayWeapon .weaponMark{width:clamp(63px,13vw,122px)}
+#replayTimer{position:absolute;right:max(4vw,env(safe-area-inset-right));top:5%;display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.12em}
+#replayTime{font:800 18px monospace;color:#ffae75}
+@media(max-width:550px){#replayWeapon{display:none}}
 #replayName{font:900 italic clamp(17px,4vh,36px)/1 Arial;letter-spacing:-.025em}
 #replayDetail{color:#ffe6c9;font-size:clamp(9px,1.6vh,13px);margin-top:5px}
 #replayName,#replayDetail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -272,7 +280,8 @@ article button{width:100%}
 <div id="briefInfo"><div id="briefMode"></div><strong id="briefTitle"></strong><p id="briefGoal"></p></div>
 <div id="briefPlan"><canvas id="briefChart" width="624" height="504" aria-label="Overhead view of the arena and your start position"></canvas><div id="briefKey"></div></div>
 <div id="briefControls"></div><div id="briefStatus">Loading arena</div></div>
-<div id="highlight" hidden><div id="replayTitle"></div><div id="replayInfo"><div id="replayName"></div><div id="replayDetail"></div></div><button id="skipReplay" aria-label="Skip replay"></button><div id="replayLine"></div></div>
+<div id="highlight" hidden><div id="replayTitle"></div><div id="replayTimer" hidden>Respawn <b id="replayTime"></b></div>
+<div id="replayInfo"><div id="replayPhoto"></div><div id="replayIdentity"><div id="replayName"></div><div id="replayDetail"></div></div><div id="replayWeapon"></div></div><button id="skipReplay" aria-label="Skip replay"></button><div id="replayLine"></div></div>
 <div id="staging" role="status" hidden><div id="stageTitle"></div><strong id="stageValue"></strong><div id="stageMap"></div><div id="stageTrack"><div id="stageProgress"></div></div></div>
 <div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><div id="incoming" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="420" height="330"></canvas><button id="scorebar" aria-controls="board" title="Standings"></button><div id="feed"></div>
 <button id="audioRetry" hidden>Retry sound</button>
@@ -367,6 +376,10 @@ article button{width:100%}
 <input type="hidden" id="aimAssist">
 <div><b>Aim assist</b><small>Slows drags near targets while aiming</small></div>
 <div id="aimAssistChoices" class="segmented" role="group" aria-label="Aim assist"></div>
+</div>
+<div id="replaySettings">
+<input type="hidden" id="replayMode"><div><b>Kill replay</b><small>See the shot before respawning</small></div>
+<div id="replayModeChoices" class="segmented" role="group" aria-label="Kill replay"></div>
 </div>
 <label>Look sensitivity <output id="sensLabel" for="sens"></output><input id="sens" type="range" min="30" max="220" step="5" value="100"></label>
 <button id="mute">Sound on</button><button id="invite">Copy invite</button>

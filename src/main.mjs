@@ -1,7 +1,7 @@
 import { phoneDisplay, axes } from './phone.mjs'
 import { dragScale } from './touch-aim.mjs'
 import { standings } from './standings.mjs'
-import { fieldHUD, feedEntry, elimination, updateMarkup } from './hud.mjs'
+import { fieldHUD, feedEntry, elimination, updateMarkup, weaponMark } from './hud.mjs'
 import { startSlide } from './stance.mjs'
 import { warnings, reticle } from './feedback.mjs'
 import { highlight } from './highlight.mjs'
@@ -12,7 +12,7 @@ import { squads, target, RADIUS, zoneColor } from './relay.mjs'
 import { invitation, inviteCard } from './invites.mjs'
 import { icon, modeIcon } from './insignia.mjs'
 import { createSound } from './audio.mjs'
-import { setup, selections, mapImage, briefing } from './setup.mjs'
+import { setup, selections, mapImage, briefing, portrait } from './setup.mjs'
 import { modes, perks } from './catalog.mjs'
 import { maps, district } from './maps.mjs'
 import { newGame, add, bots, tick, walk, dist, clamp, angle, blank, guns, MAX, activate } from './sim.mjs'
@@ -93,6 +93,7 @@ for (const [id, choices] of Object.entries({
   aimKey: ['KeyQ', 'KeyE', 'KeyF', 'KeyC', 'Space'],
   aimMode: ['toggle', 'hold'],
   aimAssist: ['light', 'off'],
+  replayMode: ['on', 'off'],
 })) {
   const control = $(id)
   const saved = read(id, '')
@@ -770,6 +771,12 @@ function event(e, now) {
   let p = game.players.find((p) => p.id === e.by),
     q = game.players.find((p) => p.id === e.hit)
   if (!p) return
+  // Keep the feed current without mixing live gunshots and tracers into a replay.
+  if (!$('highlight').hidden && !me.hp) {
+    if (e.kill && q) feed.unshift({ t: now + 3900, html: feedEntry(me, p, q, e) })
+    return
+  }
+  if (e.kill && q === me && me.dead > 1.9 && $('replayMode').value === 'on') view.prepare(game.map, e.gun)
   view.shot(p, e, p === me)
   if (!e.extra && !e.previewed) sound?.shot(p, me, e.gun)
   if (!q) return
@@ -941,7 +948,7 @@ function ui(now) {
 }
 $('skipReplay').onclick = () => highlights?.skip()
 function replay(dt) {
-  const clip = highlights.sample(game, dt)
+  const clip = highlights.sample(game, dt, $('replayMode').value === 'on' ? me : null)
   if (!clip) {
     if (!$('highlight').hidden) {
       hud.classList.remove('replaying')
@@ -950,16 +957,24 @@ function replay(dt) {
     return false
   }
   const { e, scene, eye, input: camera, hit, fired, landed, elapsed, victim } = clip
-  if ($('highlight').hidden) {
+  if ($('highlight').hidden || $('highlight').dataset.event !== String(e.n)) {
     reset()
+    $('highlight').dataset.event = String(e.n)
+    $('replayTimer').hidden = !clip.personal
+    $('replayPhoto').innerHTML = portrait(eye.kit ?? 0)
+    $('replayWeapon').innerHTML = weaponMark(e.gun)
     hud.classList.add('replaying')
     $('highlight').hidden = false
     str('replayName', clean(eye.name))
-    str('replayDetail', guns[e.gun].name + '  /  ' + clean(victim))
+    str('replayDetail', guns[e.gun].name + (clip.personal ? '' : '  /  ' + clean(victim)))
     str('skipReplay', touch ? 'Skip  »' : 'Space  /  Skip')
   }
   $('replayLine').style.transform = 'scaleX(' + Math.min(1, elapsed) + ')'
-  str('replayTitle', landed ? (e.head ? 'Headshot' : 'Elimination') : 'Winning shot')
+  if (clip.personal) str('replayTime', me.dead.toFixed(1) + 's')
+  str(
+    'replayTitle',
+    landed ? (e.head ? 'Headshot' : 'Elimination') : clip.personal ? 'Kill replay' : 'Winning shot',
+  )
   if (hit) {
     view.shot(eye, e, true)
     sound?.impact({ ...e, volley: -e.n }, eye, eye)
