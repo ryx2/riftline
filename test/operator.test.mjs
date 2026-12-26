@@ -425,3 +425,50 @@ test('the fitted uniform and webbing share complete normalized occlusion samples
   }
   assert.ok(collar.size > 30)
 })
+
+test('sprinting lifts the trailing heel, transfers weight and holds ground contact across refresh rates', async () => {
+  const source = await sourceRig()
+  const p = { gun: 0, shots: 0, perk: 0, pitch: 0, hp: 100, reloading: 0 }
+  for (const hz of [24, 30, 60, 90, 144]) {
+    const root = new Group()
+    const actor = poseOperator(root, source, 0, true)
+    const { boot, arm } = actor.contact.legs[0]
+    const foot = new Vector3(),
+      last = new Vector3(),
+      point = new Vector3()
+    let contacts = 0,
+      trailing = false,
+      minZ = Infinity,
+      maxZ = -Infinity
+    for (let i = 0; i < hz * 3; i++) {
+      root.position.z -= 8.5 / hz
+      actor.update({ mode: 0, map: 15 }, p, 1 / hz, 0, -8.5 / hz, !i)
+      if (i < hz) continue
+      boot.getWorldPosition(foot)
+      if (foot.y > 0.36 && foot.z - root.position.z > 0.39) trailing = true
+      if (Math.abs(foot.y - 0.109) < 0.001 && Math.abs(last.y - 0.109) < 0.001) {
+        assert.ok(foot.distanceTo(last) < 0.002, hz + ' Hz')
+        contacts++
+      }
+      last.copy(foot)
+      assert.ok(boot.localToWorld(point.set(0, -0.108, -0.215)).y >= -0.001)
+      const shoulder = arm.getWorldPosition(point).z - root.position.z
+      minZ = Math.min(minZ, shoulder)
+      maxZ = Math.max(maxZ, shoulder)
+    }
+    assert.ok(contacts > 1 && trailing && maxZ - minZ > 0.05, hz + ' Hz')
+  }
+})
+
+test('both knee pads blend the shin and thigh without changing the total weight', async () => {
+  const actor = poseOperator(new Group(), await sourceRig(), 0, true)
+  const { skinIndex, skinWeight } = actor.gear.geometry.attributes
+  const bones = actor.gear.skeleton.bones
+  const pairs = new Set()
+  for (let i = 0; i < skinWeight.count; i++) {
+    assert.equal(skinWeight.getX(i) + skinWeight.getY(i), 1)
+    if (skinWeight.getY(i) <= 0.2 || skinWeight.getY(i) >= 0.8) continue
+    pairs.add([bones[skinIndex.getX(i)].name, bones[skinIndex.getY(i)].name].join('/'))
+  }
+  assert.deepEqual(pairs, new Set(['shinL/thighL', 'shinR/thighR']))
+})

@@ -233,11 +233,21 @@ function build(bones) {
     box(s * 175, 1015, 111, 19, 92, 6, black)
     const side = s < 0 ? 'L' : 'R'
     attach('shin' + side)
+    const cap = position.length / 3
     const k = s * 145
     oval(k, 496, -107, 153, 162, 65, strap)
     oval(k, 496, -125, 128, 128, 62, black)
     for (let j = -1; j <= 1; j++) box(k, 496 + j * 24, -153 + j * j * 4, 85, 8, 7, 0x484a43)
     for (const t of [-1, 1]) drum(k + t * 46, 503, -147, 9, 9, 9, metal, half)
+    // Match the cloth's thigh-to-shin transition. A rigid shin mount
+    // swings away from the knee at full heel lift.
+    const thigh = jointNames.indexOf('thigh' + side)
+    for (let i = cap; i < position.length / 3; i++) {
+      const blend = T.MathUtils.smoothstep(position[i * 3 + 1], 0.385, 0.625)
+      joints[i * 4 + 1] = thigh
+      weights[i * 4] = 1 - blend
+      weights[i * 4 + 1] = blend
+    }
     const x = s * 171
     attach('boot' + side)
     // The outsole extends below the original, smooth boot.
@@ -260,7 +270,14 @@ function build(bones) {
   ])
     geo.setAttribute(name, new T.Float32BufferAttribute(arr, 3))
   geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4))
-  geo.setAttribute('skinWeight', new T.Uint8BufferAttribute(weights, 4))
+  geo.setAttribute(
+    'skinWeight',
+    new T.Uint8BufferAttribute(
+      weights.map((w) => Math.round(w * 255)),
+      4,
+      true,
+    ),
+  )
   geo.setIndex(indices)
   applyShade(geo, kit)
   return geo
