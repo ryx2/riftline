@@ -1,3 +1,4 @@
+import { coat, kit as webbing } from '../src/uniform-shade.mjs'
 import { firstPersonStride } from '../src/stride.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -396,4 +397,31 @@ test('skinned fingers follow all weapon families through recoil and reloading wi
     const [restored] = sample(true)
     assert.ok(restored[0].distanceTo(support[0]) < 0.001)
   }
+})
+
+test('the fitted uniform and webbing share complete normalized occlusion samples', async () => {
+  const source = await sourceRig()
+  const actor = poseOperator(new Group(), source, 0, true)
+  const other = poseOperator(new Group(), source, 11, false)
+  for (const [part, encoded] of [
+    ['skin', coat],
+    ['gear', webbing],
+  ]) {
+    const { position, skyVisibility } = actor[part].geometry.attributes
+    assert.equal(other[part].geometry.attributes.skyVisibility, skyVisibility)
+    assert.equal(skyVisibility.count, position.count)
+    assert.equal(skyVisibility.normalized, true)
+    assert.ok(Buffer.from(encoded, 'base64').equals(skyVisibility.array))
+    assert.ok(Math.min(...skyVisibility.array) < 100 && Math.max(...skyVisibility.array) > 220)
+  }
+  assert.equal(actor.contact.shadowSource.hasAttribute('skyVisibility'), false)
+  const {
+    index,
+    attributes: { position },
+  } = actor.skin.geometry
+  const collar = new Set()
+  for (const i of index.array) {
+    if (Math.abs(position.getY(i) - 1.569) < 0.00001) collar.add(i)
+  }
+  assert.ok(collar.size > 30)
 })

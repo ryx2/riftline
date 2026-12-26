@@ -512,6 +512,58 @@ export function headMaterial(map, neon) {
   return m
 }
 
+// Join each cut shoulder to a short collar. The exported shirt is split
+// along UV seams, so match coincident edges by position, not vertex ID.
+// Reuse discarded head vertices in the private copy made by fitGloves.
+function closeCollar(body, skeleton, sourceCount) {
+  const { position: p, normal, uv, skinIndex, skinWeight } = body.attributes
+  const indices = Array.from(body.index.array)
+  const chest = skeleton.bones.findIndex((b) => b.name === 'chest')
+  const edges = new Map()
+  const key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1000)).join(',')
+  for (let i = 0; i < indices.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = indices[i + j],
+        b = indices[i + ((j + 1) % 3)]
+      if (p.getY(a) < 1.46 || p.getY(b) < 1.46) continue
+      const id = [key(a), key(b)].sort().join('/')
+      if (!edges.delete(id)) edges.set(id, [a, b])
+    }
+  }
+  let spare = 0
+  const rings = new Map()
+  function over(k) {
+    const id = key(k)
+    const x = p.getX(k),
+      z = p.getZ(k)
+    // The shoulder belongs to the coat, not to the rotating jaw.
+    const sleeve = skeleton.bones.findIndex((b) => b.name === (x > 0 ? 'armR' : 'armL'))
+    const blend = T.MathUtils.smoothstep(Math.abs(x), 0.14, 0.225) * 0.31
+    skinIndex.setXYZW(k, chest, sleeve, 0, 0)
+    skinWeight.setXYZW(k, 1 - blend, blend, 0, 0)
+    if (rings.has(id)) return [k, ...rings.get(id).slice(1)]
+    const ring = [k]
+    for (let j = 0; j < 2; j++) {
+      while (spare < sourceCount && p.getY(spare) < 1.55) spare++
+      if (spare >= sourceCount) throw Error('Operator collar ran out of vertices')
+      const r = spare++
+      p.setXYZ(r, x * (j ? 0.41 : 0.83), j ? 1.569 : 1.551, z * (j ? 0.58 : 0.91))
+      normal.setXYZ(r, x * 2.8, 0.85, z * 3.8)
+      uv.setXY(r, -8, j ? 0.28 : 0.77)
+      skinIndex.setXYZW(r, chest, 0, 0, 0)
+      skinWeight.setXYZW(r, 1, 0, 0, 0)
+      ring.push(r)
+    }
+    rings.set(id, ring)
+    return ring
+  }
+  for (const [a, b] of edges.values()) {
+    const u = over(a),
+      v = over(b)
+    for (let i = 0; i < 2; i++) indices.push(v[i], u[i], u[i + 1], v[i], u[i + 1], v[i + 1])
+  }
+  body.setIndex(indices)
+}
 const bodies = new WeakMap()
 // Keep the original skeleton and garment attributes. Replace hands and
 // triangles above the neckline. The rolled scarf covers the join at the neck.
@@ -528,6 +580,7 @@ export function uniformBody(geo, skeleton) {
   }
   body.setIndex(index)
   fitGloves(body, skeleton)
+  closeCollar(body, skeleton, p.count)
   bodies.set(geo, body)
   return body
 }

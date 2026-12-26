@@ -1,3 +1,4 @@
+import { kit } from './uniform-shade.mjs'
 import * as T from 'three'
 import { finishTile } from './finishes.mjs'
 
@@ -111,6 +112,56 @@ function build(bones) {
   attach('chest')
   // Load-bearing webbing around the existing pouches, shoulder pads and pack.
   for (const s of [-1, 1]) {
+    // Sweep a padded strap continuously from the front buckle to the pack.
+    const web = [
+      [125, 1432, -184],
+      [137, 1478, -164],
+      [145, 1519, -126],
+      [148, 1541, -80],
+      [151, 1558, -21],
+      [151, 1560, 34],
+      [149, 1554, 88],
+      [140, 1526, 129],
+      [128, 1480, 152],
+      [126, 1425, 166],
+    ]
+    const profile = [
+      [-27, -31],
+      [-27, 2],
+      [-22, 7],
+      [-18, 7],
+      [18, 7],
+      [22, 7],
+      [27, 2],
+      [27, -31],
+    ]
+    const start = position.length / 3
+    for (let i = 0; i < web.length; i++) {
+      const [x, y, z] = web[i],
+        a = web[Math.max(0, i - 1)],
+        b = web[Math.min(web.length - 1, i + 1)]
+      const normalY = b[2] - a[2],
+        normalZ = a[1] - b[1],
+        length = Math.hypot(normalY, normalZ)
+      for (let j = 0; j < profile.length; j++) {
+        const [u, v] = profile[j]
+        position.push(
+          (s * x + u) * 0.001,
+          (y + (v * normalY) / length) * 0.001,
+          (z + (v * normalZ) / length) * 0.001,
+        )
+        const nx = [-1, -0.82, -0.3, 0, 0, 0.3, 0.82, 1][j]
+        const ny = Math.sqrt(1 - nx * nx) / length
+        normals.push(nx, normalY * ny, normalZ * ny)
+        color.push(...tint.setHex(j === 2 || j === 5 ? edge : v < 0 ? ink : strap).toArray())
+        joints.push(joint, 0, 0, 0)
+        weights.push(1, 0, 0, 0)
+        if (!i) continue
+        const k = start + i * 8 + j,
+          l = start + i * 8 + ((j + 1) % 8)
+        indices.push(k - 8, k, l - 8, k, l, l - 8)
+      }
+    }
     const tilt = s * 0.2
     box(124 * s, 1413, -176, 48, 138, 23, strap, 0.17, -tilt, -s * 0.2)
     box(125 * s, 1429, -193, 55, 32, 15, ink, 0.17, -tilt, -s * 0.2)
@@ -187,12 +238,11 @@ function build(bones) {
     oval(k, 496, -125, 128, 128, 62, black)
     for (let j = -1; j <= 1; j++) box(k, 496 + j * 24, -153 + j * j * 4, 85, 8, 7, 0x484a43)
     for (const t of [-1, 1]) drum(k + t * 46, 503, -147, 9, 9, 9, metal, half)
-    drum(k, 424, 14, 176, 21, 204, 0x3d4038)
-    attach('boot' + side)
     const x = s * 171
+    attach('boot' + side)
     // The outsole extends below the original, smooth boot.
     box(x, 14, -38, 113, 24, 297, black)
-    oval(x, 27, -153, 122, 61, 132, 0x484138)
+    oval(x + s * 12, 27, -152, 128, 56, 128, 0x484138)
     for (let j = 0; j < 9; j++) box(x, 7, 96 - j * 35, 124, 15, 23, ink, 0, s * 0.1)
 
     oval(x + s * 6, 118, -65, 82, 132, 48, strap, 0.62)
@@ -212,17 +262,31 @@ function build(bones) {
   geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4))
   geo.setAttribute('skinWeight', new T.Uint8BufferAttribute(weights, 4))
   geo.setIndex(indices)
+  applyShade(geo, kit)
   return geo
+}
+
+// Both the uniform and its equipment are shared across every player.
+// During an art rebuild the old sample count can differ. Use full ambient
+// light until the updated bake is loaded.
+export function applyShade(geo, bytes) {
+  const count = geo.attributes.position.count
+  const decoded = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))
+  const data = decoded.length === count ? decoded : new Uint8Array(count).fill(255)
+  geo.setAttribute('skyVisibility', new T.Uint8BufferAttribute(data, 1, true))
 }
 
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.73, metalness: 0.14 })
 material.onBeforeCompile = (shader) => {
   shader.uniforms.grain = { value: finishTile() }
   shader.vertexShader =
-    'varying vec3 vRest;\n' +
-    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest=position;')
+    'attribute float skyVisibility; varying float vSky; varying vec3 vRest;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n vRest=position; vSky=skyVisibility;',
+    )
   shader.fragmentShader =
-    'uniform sampler2D grain; varying vec3 vRest;\n' +
+    'uniform sampler2D grain; varying float vSky; varying vec3 vRest;\n' +
     shader.fragmentShader.replace(
       '#include <color_fragment>',
       `
@@ -230,6 +294,7 @@ material.onBeforeCompile = (shader) => {
     vec4 wear=texture2D(grain,(vRest.xy+vRest.z*vec2(.41,.71))*3.8);
     diffuseColor.rgb*=.67+.47*wear.r+.42*wear.b;
     diffuseColor.rgb+=vec3(.031)*wear.g;
+    diffuseColor.rgb*=mix(.26,1.09,vSky);
   `,
     )
 }
