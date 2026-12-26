@@ -1,3 +1,4 @@
+import { remoteFinish, opticParts } from './remote-optics.mjs'
 import { headGeometry, headMaterial, uniformBody, portraits, dye } from './headgear.mjs'
 import { classes, validIndex } from './catalog.mjs'
 import { bend, skid } from './stance.mjs'
@@ -17,7 +18,7 @@ const V = T.Vector3
 const pi = Math.PI
 const faces = new WeakMap()
 const profiles = new Map()
-const weaponMaterial = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.49 })
+const weaponMaterial = remoteFinish()
 
 // One vertex-colored draw per remote weapon. Share receivers of the same class.
 function longarm(type) {
@@ -222,28 +223,8 @@ export function remoteWeapons(scene) {
       geo.setAttribute(key, new T.Float32BufferAttribute(data, 3))
     geo.setIndex(g.index)
     geo.computeBoundingBox()
-    const parts = [geo]
-    function sight(x, y, z, w, h, d, round = false) {
-      const p = round ? new T.CylinderGeometry(0.5, 0.5, 1, 12).rotateX(pi / 2) : new T.BoxGeometry()
-      p.scale(w, h, d).translate(x, y, z)
-      p.deleteAttribute('uv')
-      p.setAttribute(
-        'color',
-        new T.Float32BufferAttribute(Array(p.attributes.position.count * 3).fill(0.043), 3),
-      )
-      parts.push(p)
-    }
-    if (gun.type !== 'Pistol') {
-      sight(0, 0.052, -0.081, 0.049, 0.021, 0.166)
-      if (gun.type === 'Sniper' || gun.type === 'DMR') {
-        sight(0, 0.085, -0.08, 0.065, 0.065, 0.236, true)
-        sight(0, 0.085, -0.173, 0.084, 0.084, 0.071, true)
-        sight(0, 0.123, -0.05, 0.043, 0.034, 0.041)
-      } else {
-        for (const s of [-1, 1]) sight(0.025 * s, 0.086, -0.084, 0.009, 0.058, 0.044)
-        sight(0, 0.115, -0.084, 0.059, 0.009, 0.044)
-      }
-    }
+    geo.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2))
+    const parts = [geo, ...opticParts(gun.type)]
     arsenal.set(gun.name, { geo: mergeGeometries(parts), end: -geo.boundingBox.min.z - 0.048 })
   }
   return arsenal
