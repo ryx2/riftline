@@ -688,3 +688,36 @@ test('a new guest cannot walk through solid buildings on a legacy host', async (
   await wait()
   assert.match(failure, /Refresh both browsers/)
 })
+
+test('a rejoining player gets time to draw the arena without pausing a live round', async (t) => {
+  const { host, guest, log, pipe } = await recoveryFixture(t, true)
+  let now = performance.now()
+  t.mock.method(performance, 'now', () => now)
+  host.start()
+  await wait()
+  guest.staging(true)
+  await wait()
+  host.staging(true)
+  now += 3100
+  host.staging(true)
+  await wait()
+  assert.equal(host.game.warmup, undefined)
+  pipe.close()
+  t.mock.timers.tick(350)
+  await wait()
+  assert.ok(log.frames.at(-1).resumed)
+  // Neither side processes channel traffic while the renderer is busy.
+  // The seven-second in-game silence limit must not close this new link.
+  now += 47000
+  t.mock.timers.tick(47000)
+  await wait()
+  assert.equal(host.game.warmup, undefined)
+  assert.deepEqual(log.retries, [1])
+  guest.staging(true)
+  await wait()
+  // A silent channel after the first fully loaded frame still recovers.
+  now += 9000
+  t.mock.timers.tick(2000)
+  await wait()
+  assert.deepEqual(log.retries, [1, 1])
+})

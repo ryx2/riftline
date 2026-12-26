@@ -195,6 +195,9 @@ export function room(Peer, code, host, profile, ui) {
             seats.set(v.ticket, v)
           }
         }
+        // Late joins and page reloads cannot pause a running match. Give
+        // only the incoming channel the longer load timeout until it draws.
+        v.loading = started && m.syncLoad === true
         Object.assign(v, { channel: c, serial: game.serial, last: now, move: now })
         members.set(c, v)
         if (v.ticket) send(c, { type: 'ticket', value: v.ticket })
@@ -207,7 +210,10 @@ export function room(Peer, code, host, profile, ui) {
           return
         }
         v.last = now
-        if (game.warmup && m.type === 'loaded') v.loaded = true
+        if ((game.warmup || v.loading) && m.type === 'loaded') {
+          v.loaded = true
+          v.loading = false
+        }
         if (started && !game.warmup && !game.over && m.type === 'input') {
           accept(v.player, m, (now - v.move) / 1000)
           v.move = now
@@ -245,7 +251,7 @@ export function room(Peer, code, host, profile, ui) {
     if (!ready || done) return
     for (const [c, v] of members) {
       const idle = performance.now() - v.last
-      if (idle > (game.warmup ? 55000 : v.ticket ? 7000 : 18000)) c.close()
+      if (idle > (game.warmup || v.loading ? 55000 : v.ticket ? 7000 : 18000)) c.close()
       if (!started || game.warmup) send(c, { type: 'ping' })
     }
   }, 2000)

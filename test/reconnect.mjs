@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
 const origin = process.argv[2] || 'https://riftline.test/'
+const arena = Number(process.env.RIFT_ARENA ?? 21)
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
@@ -26,7 +27,8 @@ async function client(touch) {
   page.setDefaultTimeout(60000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (/GL_INVALID|shader error|Sky grid unavailable|Fixture lighting unavailable/.test(m.text())) errors.push(m.text())
+    if (/GL_INVALID|shader error|Sky grid unavailable|Fixture lighting unavailable/.test(m.text()))
+      errors.push(m.text())
   })
   if (!process.argv[2]) {
     await page.route('https://riftline.test/**', (route) => {
@@ -36,39 +38,55 @@ async function client(touch) {
       return route.abort()
     })
   }
-  await page.addInitScript((touch) => {
-    Element.prototype.requestPointerLock = async () => {}
-    for (const [key, value] of Object.entries({
-      name: touch ? 'Guest' : 'Host',
-      arena: 21,
-      mode: 4,
-      bots: 0,
-      slot: touch ? 3 : 0,
-      gun3: 0,
-      perk3: 0,
-    }))
-      localStorage.setItem('rift-' + key, value)
-    const send = RTCDataChannel.prototype.send
-    window.joins = 0
-    RTCDataChannel.prototype.send = function (data) {
-      const text = typeof data === 'string' ? data : new TextDecoder().decode(data)
-      let msg
-      try {
-        msg = JSON.parse(text)
-      } catch {
+  await page.addInitScript(
+    ({ touch, arena }) => {
+      Element.prototype.requestPointerLock = async () => {}
+      for (const [key, value] of Object.entries({
+        name: touch ? 'Guest' : 'Host',
+        arena,
+        mode: 4,
+        bots: 0,
+        slot: touch ? 3 : 0,
+        gun3: 0,
+        perk3: 0,
+      }))
+        localStorage.setItem('rift-' + key, value)
+      const send = RTCDataChannel.prototype.send
+      window.joins = 0
+      window.readyFrames = 0
+      RTCDataChannel.prototype.send = function (data) {
+        const text = typeof data === 'string' ? data : new TextDecoder().decode(data)
+        let msg
+        try {
+          msg = JSON.parse(text)
+        } catch {
+          return send.call(this, data)
+        }
+        if (msg.type === 'loaded') window.readyFrames++
+        if (msg.type === 'join') {
+          window.joins++
+          window.drop = () => this.close()
+        }
+        if (msg.type === 'frames-1' && msg.players.length === 2) {
+          const p = msg.players[1]
+          window.stats = {
+            map: msg.map,
+            kills: p[6],
+            deaths: p[7],
+            id: p[0],
+            gun: p[2],
+            life: p[5],
+            shots: p[8],
+            ammo: p[14],
+            team: p[25],
+            kit: p[27],
+          }
+        }
         return send.call(this, data)
       }
-      if (msg.type === 'join') {
-        window.joins++
-        window.drop = () => this.close()
-      }
-      if (msg.type === 'frames-1' && msg.players.length === 2) {
-        const p = msg.players[1]
-        window.stats = { id: p[0], gun: p[2], life: p[5], shots: p[8], ammo: p[14], team: p[25], kit: p[27] }
-      }
-      return send.call(this, data)
-    }
-  }, touch)
+    },
+    { touch, arena },
+  )
   await page.goto(origin)
   return page
 }
@@ -92,6 +110,7 @@ try {
   await guest.tap('#shoot')
   await host.waitForFunction(() => window.stats?.shots > 0)
   const before = await host.evaluate(() => window.stats)
+  assert.equal(before.map, arena)
   assert.equal(before.team, 0)
   assert.equal(before.kit, 3)
   console.log('Host confirmed guest shot')
@@ -110,10 +129,12 @@ try {
   await guest.waitForSelector('#loading', { state: 'hidden' })
   await guest.waitForFunction((ammo) => +document.querySelector('#ammo b').textContent === ammo, before.ammo)
   assert.deepEqual(await host.evaluate(() => window.stats), before)
+  await guest.waitForSelector('#menu', { state: 'hidden' })
   await guest.tap('#shoot')
   await host.waitForFunction((n) => window.stats.shots > n, before.shots)
   const after = await host.evaluate(() => window.stats)
   assert.equal(after.id, before.id)
+  assert.equal(await guest.evaluate(() => window.readyFrames), 1, 'one ready message after reload')
   assert.equal(after.team, before.team)
   assert.equal(after.life, before.life)
   assert.ok(after.ammo < before.ammo)
