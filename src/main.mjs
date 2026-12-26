@@ -280,6 +280,7 @@ function begin(g, id) {
   activate(g.map)
   game = g
   me = g.players.find((p) => p.id === id)
+  $('staging').hidden = true
   lastLife = me.life
   hintsUntil = 0
   seq = g.serial
@@ -387,7 +388,12 @@ async function connect(host) {
   try {
     const Peer = await loadPeer()
     if (session !== attempt) return
-    net = room(Peer, code, host, profile(), { fail: exit, lobby: updateLobby, state: receive })
+    net = room(Peer, code, host, profile(), {
+      syncStart: true,
+      fail: exit,
+      lobby: updateLobby,
+      state: receive,
+    })
   } catch {
     if (session === attempt) exit('Matchmaking unavailable. Check your internet or practice offline.')
   } finally {
@@ -891,6 +897,27 @@ function frame(now) {
     input.f = +keys.has('KeyW') - keys.has('KeyS')
     input.a = +keys.has('KeyD') - keys.has('KeyA')
     input.run = keys.has('ShiftLeft') || keys.has('ShiftRight')
+  }
+  if (game.warmup) {
+    const { seconds, count, total } = game.warmup
+    $('staging').hidden = false
+    $('touch').hidden = true
+    $('reminder').hidden = true
+    input.fire = tap = held = input.reload = false
+    ui(now)
+    $('cross').hidden = true
+    str('stageTitle', seconds ? 'Match starts in' : 'Waiting for players')
+    str('stageValue', seconds ? String(seconds) : count + ' / ' + total)
+    str('stageMap', maps[game.map].name + '  /  ' + modes[game.mode].name)
+    $('stageProgress').style.transform = 'scaleX(' + (seconds ? (4 - seconds) / 3 : count / total) + ')'
+    view.draw(game, me, blank(), dt)
+    net.staging($('loading').hidden)
+    return
+  }
+  if (!$('staging').hidden) {
+    $('staging').hidden = true
+    $('touch').hidden = !touch
+    hintsUntil = 0
   }
   input.fire = held || tap
   if (touch && (input.ads || input.fire) && me.hp && !game.over) assist(dt)

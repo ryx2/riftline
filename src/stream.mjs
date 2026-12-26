@@ -119,6 +119,7 @@ export function encodeFrame(game) {
     serial,
     players: players.map(packPlayer),
   }
+  if (game.warmup) frame.warmup = game.warmup
   if (relay) frame.relay = { ...relay, remaining: seconds(milli(relay.remaining)) }
   return frame
 }
@@ -150,6 +151,7 @@ export function decodeFrame(frame) {
     players: players.map(player),
     events: events.map(event),
     ...(relay ? { relay } : {}),
+    ...(frame.warmup ? { warmup: frame.warmup } : {}),
   }
 }
 
