@@ -41,6 +41,17 @@ export function causeway(o, batches, stripe = gold, surface = 0x757b79) {
         batches.wall,
       )
   }
+  if (batches.planks) {
+    const count = Math.ceil(length / (wall ? 1.15 : 0.33))
+    for (let j = 0; j < count; j++) {
+      const u = length * ((j + 0.5) / count - 0.5)
+      const y = h + slope * u
+      if (wall) beam(u, 0, y / 2, 0.14, y + 0.04, width + 0.05, 0x513823, true)
+      else beam(u, 0, y - 0.006, length / count - 0.012, 0.025, width - 0.6, j % 3 ? surface : 0x765338)
+    }
+    if (wall) beam(0, 0, h - 0.14, length, 0.135, width + 0.025, stripe)
+    return
+  }
   if (wall) {
     beam(0, 0, h - 0.16, length, 0.115, width + 0.012, stripe)
     beam(0, 0, h - 0.34, length, 0.15, width + 0.014, black)

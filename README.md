@@ -8,7 +8,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 [Desktop practice HUD](docs/redoubt.jpg) · [Relay on touch in Chrome emulation, earlier layout](docs/field-hud.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
-[Timberline in a staged desktop render](docs/timberline.jpg) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
+[Timberline sawmill](src/assets/map16.webp) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 
 [Redoubt’s outer court](docs/palms.jpg) is a staged desktop view with the HUD hidden. Redoubt and the five Badlands arenas share [windblown date palms and layered cliffs](docs/desert-art.md).
 
@@ -41,7 +41,7 @@ Every third elimination in a life grants an eight-second radar scan. Signal redu
 
 Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. The timber gallery and four lanterns mark the center crossing. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for lantern-lit shortcuts through two domed courtyards, **Night Market** for short fights between stalls, **Canopy** for close cover among firs and cabins, or **Drydock** for covered crossings.
 
-[Firewatch through the trees](docs/firewatch.jpg) shows a staged desktop view with the HUD hidden. All five Woodland maps sample the existing sun shadow map to light the haze between you and nearby cover. Touch mode takes five samples per pixel where desktop takes sixteen.
+Cross the covered ridge on **Ridgeline**, cut beneath the [Firewatch tower](src/assets/map17.webp) or the water tank on **Lookout**, and flank the linked lodges on **Canopy**. All five Woodland maps sample the existing sun shadow map to light the haze between you and nearby cover. Touch mode takes five samples per pixel where desktop takes sixteen.
 
 [Under the arches](docs/gulch.jpg) · [Dry Gulch from the street](docs/gulch-street.jpg) — staged desktop views with the HUD hidden. Run through either pair of arches or enter from the sides. The pillars block shots, and high shots can strike the curved stone overhead. If someone has the old layout with closed buildings, refresh both browsers before creating a room.
 

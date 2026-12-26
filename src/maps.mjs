@@ -1,3 +1,4 @@
+import { forestPlan } from './forest-plan.mjs'
 import { alpinePlan } from './alpine-plan.mjs'
 import { portPlan } from './port-plan.mjs'
 import { cityPlan } from './lanes.mjs'
@@ -53,11 +54,11 @@ export const maps = [
   ['Crosswalk', 2],
   ['Afterglow', 2],
   ['The Grid', 2],
-  ['Timberline', 3, '.-..T..-. ...|.|... .S..T..S. ..-...-.. ...cSc... .|.T.T.|. ..--.--..'],
-  ['Firewatch', 3, '.c..R..T. ..-...-.. .|.S.S.|. ..T...T.. .|.S.S.|. ..-...-.. .T..R..c.'],
-  ['Canopy', 3, '..T..S.T. .|.c..-.. .S...T.|. ..TS.ST.. .|.T...S. ..-..c.|. .T.S..T..'],
-  ['Ridgeline', 3, '..|..T... .c|.S..-. ....|..T. .-..|..-. .T..|.... .-..S.|c. ...T..|..'],
-  ['Lookout', 3, '..T.S.T.. .R..|..R. ..c...c.. .-.---.-. ..c...c.. .R..|..R. ..T.S.T..'],
+  ['Timberline', 3],
+  ['Firewatch', 3],
+  ['Canopy', 3],
+  ['Ridgeline', 3],
+  ['Lookout', 3],
   ['Drydock', 4],
   ['Freight', 4],
   ['High Tide', 4],
@@ -90,6 +91,11 @@ export const layoutVersions = {
   13: 1,
   14: 1,
   15: 1,
+  16: 1,
+  17: 1,
+  18: 1,
+  19: 1,
+  20: 1,
   22: 1,
   23: 1,
   24: 1,
@@ -213,6 +219,8 @@ export function layout(index) {
     }
   } else if (maps[index].region === 2) {
     cityPlan(index, box, blocks)
+  } else if (maps[index].region === 3) {
+    forestPlan(index, box, blocks)
   } else if (index === 21) {
     // Drydock. Cross the basin or rotate through the two loading sheds.
     for (const s of [-1, 1]) {
@@ -290,6 +298,10 @@ export function district(index, z, x = 0) {
   if (index === 3 && Math.abs(z - 6) < 2.13 && Math.abs(x) < 14) return 'Slalom'
   if (index === 4 && Math.abs(x) < 6 && Math.abs(z) < 5) return 'Snowcat'
   if (index === 5 && Math.abs(z + 2.5) < 3.4) return x < -4 ? 'Radar dome' : x > 4 ? 'Lab' : 'Link bridge'
+  if (index === 16 && Math.abs(x) < 7 && Math.abs(z) < 4) return 'Sawmill'
+  if (index === 17 && Math.abs(x) < 3.1 && Math.abs(z) < 3.1) return 'Fire tower'
+  if (index === 19 && Math.abs(x - 6) < 2.4 && Math.abs(z) < 11.25) return 'Ridge crossing'
+  if (index === 20 && Math.abs(x + 3) < 3 && Math.abs(z - 1) < 3) return 'Water tower'
   if (index === 22) {
     if (Math.abs(z) < 3.5) return x < -2 ? 'Locomotive' : x > 2 ? 'Flatcar' : 'Rail crossing'
     return z < 0 ? 'North siding' : 'Loading bay'
