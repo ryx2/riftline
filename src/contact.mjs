@@ -7,7 +7,7 @@ import * as T from 'three'
 // silhouette per lit actor while the static arena shadow map stays cached.
 export function contacts(scene, mobile) {
   const shadows = mobile ? silhouettes(scene) : null
-  const limit = MAX * 3
+  const limit = MAX * 5
   const geom = new T.BufferGeometry()
   const p = new T.BufferAttribute(new Float32Array(limit * 12), 3).setUsage(T.DynamicDrawUsage)
   const uv = new T.BufferAttribute(new Float32Array(limit * 16), 4).setUsage(T.DynamicDrawUsage)
@@ -64,13 +64,23 @@ export function contacts(scene, mobile) {
     actor.rig.updateWorldMatrix(true, true)
     shadows?.add(actor, sun, lit, camera, under)
     const { pelvis, legs } = actor.contact
+    const fade = 1 - actor.fadeOut
     a.setFromMatrixPosition(pelvis.matrixWorld)
-    patch(a.x, a.z - 0.12, a.x, a.z + 0.12, 0.56, 0.26, under)
+    patch(a.x, a.z - 0.12, a.x, a.z + 0.12, 0.56, 0.26 * fade, under)
+    if (actor.falling) {
+      b.setFromMatrixPosition(actor.contact.head.matrixWorld)
+      const torso = 1 - T.MathUtils.smoothstep(b.y - ground(b.x, b.z, under), 0.24, 0.76)
+      patch(a.x, a.z, b.x, b.z, 0.344, 0.56 * torso * fade, under)
+      a.set(0, 0, 0.17).applyMatrix4(actor.weapon.matrixWorld)
+      b.set(0, 0, actor.weapon.userData.muzzle).applyMatrix4(actor.weapon.matrixWorld)
+      const height = a.y - ground(a.x, a.z, under)
+      patch(a.x, a.z, b.x, b.z, 0.135, 0.63 * fade * Math.max(0, 1 - 4 * height), under)
+    }
     for (const leg of legs) {
       a.setFromMatrixPosition(leg.boot.matrixWorld)
       b.set(0, 0, -0.19).applyMatrix4(leg.boot.matrixWorld)
       const lift = Math.max(0, a.y - ground(a.x, a.z, under) - 0.11)
-      patch(a.x, a.z, b.x, b.z, 0.128 + 0.42 * lift, 0.79 * Math.max(0, 1 - 4.4 * lift), under)
+      patch(a.x, a.z, b.x, b.z, 0.128 + 0.42 * lift, 0.79 * fade * Math.max(0, 1 - 4.4 * lift), under)
     }
   }
   function finish(renderer) {

@@ -160,6 +160,8 @@ Rifles and machine guns use a ring and dot. Pistols and SMGs have a compact red 
 
 Each weapon class has its own aim speed. The camera follows the raised optic and eases back as the weapon lowers. The support hand swaps magazines or loads shells on the match clock, including Quickdraw and Blitz. Nearby shots are panned relative to your view. Distant shots lose volume and high frequencies.
 
+[Watch a running opponent go down in Redoubt](docs/landing.mp4). The fall follows the hit and the runner’s momentum, adjusting for nearby cover and sloped ground. The rifle drops separately and can’t be picked up. The staged clip uses the phone renderer with game audio and the HUD hidden.
+
 [Surface impacts on Drydock](docs/impact.jpg) show sparks coming off a metal container. Stone throws chips and alpine ground kicks up powder. Marks follow the visible surface and fade over 22 seconds. On phones, the renderer reuses space for 40 marks and 64 moving fragments or clouds. The host still uses the same collision shapes for every player.
 
 [Watch a staged firing sequence at half speed](docs/recoil.mp4) featuring the Kestrel rifle, Riptide shotgun and Glacier sniper. Each class has a different recoil and recovery time. While aiming, the gun pivots around its reticle. Recoil is visual and the existing shot spread still applies. Smoke and spent cases reuse a fixed pool of objects.

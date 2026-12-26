@@ -1,3 +1,4 @@
+import { collapse } from './collapse.mjs'
 import { floorAt } from './elevation.mjs'
 import { fadeParts } from './clearance.mjs'
 import { coat } from './uniform-shade.mjs'
@@ -15,7 +16,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { assetURL } from './materials.mjs'
 import { maps } from './maps.mjs'
 import { finishTile } from './finishes.mjs'
-import { clamp, free, guns, reloadTime } from './sim.mjs'
+import { clamp, guns, reloadTime } from './sim.mjs'
 
 const V = T.Vector3
 const pi = Math.PI
@@ -224,7 +225,7 @@ function limb(a, b, end) {
     bend = new V(),
     joint = new V(),
     inv = new T.Quaternion()
-  return (target, pole, rotation) => {
+  return (target, pole, rotation, constrain) => {
     direction.subVectors(target, a.position)
     const distance = clamp(direction.length(), Math.abs(lenA - lenB) + 0.001, lenA + lenB - 0.001)
     direction.normalize()
@@ -234,9 +235,11 @@ function limb(a, b, end) {
       .copy(direction)
       .multiplyScalar(along)
       .addScaledVector(bend, Math.sqrt(Math.max(0, lenA * lenA - along * along)))
+    if (constrain) constrain(joint, a.position, lenA, false)
     a.quaternion.setFromUnitVectors(upper, bend.copy(joint).normalize())
     inv.copy(a.quaternion).invert()
     direction.multiplyScalar(distance).sub(joint).normalize()
+    if (constrain) constrain(direction, joint.add(a.position), lenB, true)
     b.quaternion.setFromUnitVectors(lower, direction).premultiply(inv)
     end.quaternion.copy(rotation).premultiply(inv)
     end.quaternion.premultiply(inv.copy(b.quaternion).invert())
@@ -340,8 +343,6 @@ export function poseOperator(root, source, index, mobile, local = false) {
     pole = new V(),
     rot = new T.Quaternion(),
     euler = new T.Euler()
-  const rest = new V(),
-    ankle = new T.Quaternion()
   const contactRig = {
     shadowSource,
     pelvis: hips,
@@ -367,8 +368,8 @@ export function poseOperator(root, source, index, mobile, local = false) {
     flinch = 0,
     health = 100,
     downTime = 0,
-    landing = 0,
-    fall = 0
+    landing,
+    landed = false
   let side = 0,
     front = 1,
     high = 0,
@@ -380,7 +381,7 @@ export function poseOperator(root, source, index, mobile, local = false) {
     high = headshot ? 1 : 0
     flinch = 1
   }
-  function update(game, p, dt, dx, dz, reset, duck = bend(p), slide = skid(p), localPhase) {
+  function update(game, p, dt, dx, dz, reset, duck = bend(p), slide = skid(p), localPhase, under = p.under) {
     const next = validIndex(classes, p.kit ?? index)
     if (kit !== next) {
       kit = next
@@ -394,25 +395,25 @@ export function poseOperator(root, source, index, mobile, local = false) {
       side = high = braced = 0
       front = 1
       health = p.hp
-      fall = flinch = 0
+      downTime = flinch = 0
+      landing = undefined
       lastShot = p.shots
       tilt = p.pitch
     }
     flinch = p.hp < health ? 1 : Math.max(0, flinch - dt * 5.2)
     health = p.hp
-    if (!p.hp && !downTime) {
-      // Fold up against cover instead of extending legs through the wall.
-      const { x, z } = root.position
-      const sn = Math.sin(root.rotation.y),
-        cs = Math.cos(root.rotation.y)
-      const clear = (d) => free(x + sn * d, z + cs * d, 0.32)
-      landing = clear(0.68) && clear(-0.68) ? (front >= 0 ? 1 : -1) : 0
+    landed = false
+    if (!p.hp && !reset) {
+      landing ??= collapse(root, contactRig, arms, legs, chest, weapon, under, side, front, vx, vz, high)
+      const previous = downTime
+      downTime += dt
+      landed = previous < landing.impact && downTime >= landing.impact
+      if (previous < 0.91) landing.pose(downTime)
+      return 0
     }
-    downTime = p.hp ? 0 : downTime + dt
-    fall = Math.min(1, downTime * 1.8)
-    const slump = fall * fall * (3 - 2 * fall)
-    slide *= 1 - slump
-    const low = duck * (1 - slump)
+    landing = undefined
+    downTime = 0
+    const low = duck
     const turn = root.rotation.y
     const x = dx * Math.cos(turn) - dz * Math.sin(turn),
       z = dx * Math.sin(turn) + dz * Math.cos(turn)
@@ -443,40 +444,28 @@ export function poseOperator(root, source, index, mobile, local = false) {
     const contact = clamp(0.51 - speed * 0.047, 0.18, 0.5)
     braced = recoil > 0 ? 0.28 : Math.max(0, braced - dt)
     const hurry = run * (1 - clamp(braced * 9, 0, 1)) * (1 - reload)
-    const kickback = flinch * flinch * (1 - slump)
+    const kickback = flinch * flinch
     const bob = -Math.cos(2 * phase - 2 * pi * contact) * stride
     // Opposite shoulder leads the planted leg. Counter-rotate the head
     // and gun so the aim stays steady while firing through a stride.
-    const drive = stride * (1 - slump) * (1 - slide)
+    const drive = stride * (1 - slide)
     const lead = drive * Math.cos(phase + 0.28)
     const twist = lead * (0.049 + 0.092 * hurry)
     const lean = run * 0.115 + hurry * (0.113 - bob * 0.034)
-    hips.rotation.y = heading - lead * (0.043 + 0.108 * run)
+    hips.rotation.set(0, heading - lead * (0.043 + 0.108 * run), 0)
     hips.position.set(
       -0.021 * drive * Math.cos(phase - pi * contact),
-      0.882 - 0.492 * low - 0.165 * slide - 0.042 * run + (0.022 + 0.022 * run) * bob - slump * 0.515,
-      slump * 0.096 + 0.097 * low + 0.054 * slide,
+      0.882 - 0.492 * low - 0.165 * slide - 0.042 * run + (0.022 + 0.022 * run) * bob,
+      0.097 * low + 0.054 * slide,
     )
     chest.rotation.set(
-      -0.16 - 0.23 * low + 0.39 * slide - lean + 0.012 * breath + kickback * front * 0.18 - slump * 1.05,
+      -0.16 - 0.23 * low + 0.39 * slide - lean + 0.012 * breath + kickback * front * 0.18,
       -0.24 + twist + kickback * side * 0.12 - hips.rotation.y + heading * 0.14,
-      -0.21 * slide +
-        0.046 * lead * hurry -
-        0.018 * vx -
-        0.048 -
-        kickback * side * 0.24 +
-        slump * (side * 0.6 + 0.14),
+      -0.21 * slide + 0.046 * lead * hurry - 0.018 * vx - 0.048 - kickback * side * 0.24,
       'YXZ',
     )
     head.rotation.set(
-      0.034 +
-        0.23 * low -
-        0.39 * slide +
-        kickback * front * high * 0.21 +
-        tilt * 0.63 +
-        lean +
-        run * 0.021 -
-        0.44 * slump,
+      0.034 + 0.23 * low - 0.39 * slide + kickback * front * high * 0.21 + tilt * 0.63 + lean + run * 0.021,
       0.24 - heading * 0.14 - twist,
       -0.159 - (0.075 + high * 0.12) * kickback * side,
     )
@@ -498,48 +487,15 @@ export function poseOperator(root, source, index, mobile, local = false) {
         0.086 * recoil +
         0.24 * reload +
         lean -
-        (0.301 + 0.047 * swing) * hurry -
-        0.61 * slump,
+        (0.301 + 0.047 * swing) * hurry,
       0.24 + 0.34 * reload - heading * 0.14 + (0.324 + 0.072 * swing) * hurry - twist * (1 - hurry),
       -0.68 * reload + (0.31 + 0.102 * lead) * hurry,
       'YXZ',
     )
     // Rotate the local ground gradient into the operator's frame for foot IK.
-    const floor = floorAt(root.position.x, root.position.z)
+    const floor = floorAt(root.position.x, root.position.z, under)
     const gradeX = floor ? floor.gx * Math.cos(turn) - floor.gz * Math.sin(turn) : 0
     const gradeZ = floor ? floor.gx * Math.sin(turn) + floor.gz * Math.cos(turn) : 0
-    // Let the knees give way first, then roll the shoulders over the
-    // pelvis. Keep the hands attached to the receiver throughout the fall.
-    const settle = landing ? T.MathUtils.smoothstep(fall, 0.12, 1) : 0
-    if (settle) {
-      const mix = (a, b) => a + (b - a) * settle
-      const back = landing > 0
-      hips.position.y = mix(hips.position.y, 0.18)
-      hips.position.z = mix(hips.position.z, 0.048 * landing)
-      hips.rotation.y *= 1 - settle
-      chest.rotation.set(
-        mix(chest.rotation.x, landing * 1.78 - Math.atan(gradeZ)),
-        mix(chest.rotation.y, side * 0.26),
-        mix(chest.rotation.z, side * 0.27 + 0.085),
-        'YXZ',
-      )
-      head.rotation.set(
-        mix(head.rotation.x, -0.22 * landing),
-        mix(head.rotation.y, 0.42 + side * 0.32),
-        mix(head.rotation.z, 0.19),
-      )
-      weapon.position.set(
-        mix(weapon.position.x, 0.09),
-        mix(weapon.position.y, back ? 0.28 : 0.39),
-        mix(weapon.position.z, back ? -0.29 : -0.14),
-      )
-      weapon.rotation.set(
-        mix(weapon.rotation.x, 0),
-        mix(weapon.rotation.y, 1.39),
-        mix(weapon.rotation.z, -0.64),
-        'YXZ',
-      )
-    }
     const step = {
       gradeX,
       gradeZ,
@@ -552,7 +508,6 @@ export function poseOperator(root, source, index, mobile, local = false) {
       vz,
       dx: x,
       dz: z,
-      slump,
       low,
       slide,
     }
@@ -588,16 +543,6 @@ export function poseOperator(root, source, index, mobile, local = false) {
       rot.premultiply(weapon.quaternion)
       arms[i](target, pole, rot)
       gait.solve(i, target, pole, rot, euler, hips, step)
-      if (settle) {
-        const x = sign * (i ? 0.24 : 0.29)
-        const z = -landing * (i ? 0.55 : 0.78)
-        target.lerp(rest.set(x, 0.14 - hips.position.y + gradeX * x + gradeZ * z, z), settle)
-        pole.lerp(rest.set(sign * 0.56, landing > 0 ? 1 : -0.08, -0.18), settle)
-        rot.slerp(
-          ankle.setFromEuler(euler.set(landing > 0 ? (i ? 0.42 : 1.1) : -0.28, -sign * 0.32, sign * 0.24)),
-          settle,
-        )
-      }
       legs[i](target, pole, rot)
     }
     // Foot IK enters its planted phase at each half cycle.
@@ -616,8 +561,14 @@ export function poseOperator(root, source, index, mobile, local = false) {
     get fadeOut() {
       return T.MathUtils.smoothstep(downTime, 0.96, 1.32)
     },
+    get falling() {
+      return !!landing
+    },
+    get landed() {
+      return landed
+    },
     get fallen() {
-      return fall >= 1
+      return !!landing && downTime >= landing.impact + 0.08
     },
   }
 }

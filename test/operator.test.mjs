@@ -11,7 +11,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { contacts } from '../src/contact.mjs'
 import { poseOperator, remoteWeapons } from '../src/operator.mjs'
-import { guns, reloadTime } from '../src/sim.mjs'
+import { ground } from '../src/elevation.mjs'
+import { landingSpace } from '../src/collapse.mjs'
+import { add, guns, newGame, reloadTime } from '../src/sim.mjs'
 
 // Node lacks browser image decoding. Keep the embedded mesh and skeleton intact,
 // stripping texture references in memory only. Playwright checks the WebGL path.
@@ -700,4 +702,81 @@ test('desktop retains a full shadow caster while looking down through the clippe
   assert.equal(body.geometry, local.actor.contact.shadowSource)
   assert.ok(body.geometry.index.count > local.actor.skin.geometry.index.count)
   for (const mesh of casters) assert.equal(mesh.material.colorWrite, false)
+})
+
+test('a landing turns away from the cases on Canopy but stays straight under the trestle', () => {
+  newGame(18)
+  const root = new Group()
+  root.position.z = -1.41
+  const above = landingSpace(root, false, 0, 1)
+  const below = landingSpace(root, true, 0, 1)
+  assert.ok(Math.abs(above.yaw) > 0.5)
+  assert.equal(below.yaw, 0)
+  assert.equal(below.length, 1)
+})
+
+test('side hits and sprint momentum carry the pose in world space and release the rifle once', async () => {
+  const rig = await sourceRig(),
+    game = newGame(26),
+    p = add(game, 'a', 'Runner')
+  const root = new Group(),
+    actor = poseOperator(root, rig, 0, true)
+  const position = (node) => node.getWorldPosition(new Vector3())
+  for (const hz of [30, 60, 120])
+    for (const side of [-1, 1])
+      for (const run of [false, true]) {
+        const dt = 1 / hz
+        root.position.set(0, 0, 9)
+        root.rotation.y = side * 0.87
+        Object.assign(p, { hp: 100, x: 0, z: 9, yaw: -root.rotation.y, pitch: 0 })
+        actor.update(game, p, dt, 0, 0, true)
+        assert.equal(actor.falling, false)
+        assert.ok(position(actor.weapon).y > 1)
+        if (run) for (let i = 0; i < hz / 2; i++) actor.update(game, p, dt, side * 6 * dt, 0, false)
+        actor.react(run ? 0 : side, run ? 1 : 0, false)
+        p.hp = 0
+        let impacts = 0
+        for (let i = 0; i < hz * 0.8; i++) {
+          actor.update(game, p, dt, 0, 0, false)
+          if (actor.landed) impacts++
+        }
+        assert.equal(impacts, 1)
+        assert.equal(actor.fallen, true)
+        assert.equal(actor.fadeOut, 0)
+        const head = position(actor.contact.head),
+          gun = position(actor.weapon)
+        assert.ok(head.x * side > (run ? 0.35 : 0.58))
+        assert.ok(head.y < 0.28)
+        assert.ok(gun.y > 0.04 && gun.y < 0.1)
+        for (const { hand } of actor.contact.legs) assert.ok(position(hand).distanceTo(gun) > 0.1)
+      }
+})
+
+test('knees, boots, elbows and hands stay above the Canopy ramp without snapping', async () => {
+  const game = newGame(18),
+    p = add(game, 'a', 'Climber')
+  const root = new Group(),
+    actor = poseOperator(root, await sourceRig(), 0, false)
+  const parts = actor.contact.legs.flatMap(({ boot, knee, elbow, hand }) => [boot, knee, elbow, hand])
+  root.position.set(-13, ground(-13, -1), -1)
+  assert.ok(root.position.y > 0)
+  for (const duck of [0, 1])
+    for (let i = 0; i < 8; i++) {
+      root.rotation.y = (i * Math.PI) / 4
+      Object.assign(p, { hp: 100, x: -13, z: -1, yaw: -root.rotation.y, pitch: 0, duck })
+      actor.update(game, p, 1 / 60, 0, 0, true)
+      actor.react(i % 2 ? 1 : -1, 0, true)
+      p.hp = 0
+      const last = new Map()
+      for (let j = 0; j < 48; j++) {
+        actor.update(game, p, 1 / 60, 0, 0, false)
+        root.updateMatrixWorld()
+        for (const node of parts) {
+          const v = new Vector3().setFromMatrixPosition(node.matrixWorld)
+          assert.ok(v.y - ground(v.x, v.z) > 0.05, node.name)
+          if (last.has(node)) assert.ok(v.distanceTo(last.get(node)) < 0.2, node.name)
+          last.set(node, v)
+        }
+      }
+    }
 })

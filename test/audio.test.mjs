@@ -195,7 +195,16 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
     else assert.deepEqual(cues.slice(0, 2), [1.4, 2.63])
   }
   cues.length = 0
+  newGame(18)
+  Object.assign(p, { x: 0, z: -1.4, under: true })
+  const nearby = { x: 0, z: -0.5 }
+  sound.step(3, nearby, p, 8, false, 18, true, true)
+  assert.deepEqual(cues.slice(1), [15.3, 0, 1.4])
+  cues.length = 0
+  sound.step(3, { x: 0, z: 18 }, p, 8, false, 18, true, true)
+  assert.equal(cues.length, 0)
   sound.mute(true)
+  sound.step(3, nearby, p, 8, false, 18, true, true)
   sound.step(1, right, p, 6)
   sound.impact({ ...e, volley: 14, hit: 'other' }, p, p)
   sound.shot(p, p, 0)

@@ -537,7 +537,8 @@ export function createView(canvas, mobile, onStep) {
   // the count fixed so a burst never recompiles the arena shaders.
   const spill = new T.PointLight(0xff9348, 0, 3.45)
   scene.add(spill)
-  const tip = new T.Vector3()
+  const tip = new T.Vector3(),
+    landing = new T.Vector3()
   let lightRank = 0
   function pulse(power) {
     const rank = power / (1 + tip.distanceToSquared(camera.position))
@@ -777,7 +778,7 @@ export function createView(canvas, mobile, onStep) {
           m.position.y + 1.4 - lowering(pose),
         )
         arena.userData.stage?.spill(m.position, eye(pose), actor.skin.material.userData.lamps.value)
-        const plant = actor.update(g, p, dt, dx, dz, jump, low, slide)
+        const plant = actor.update(g, p, dt, dx, dz, jump, low, slide, undefined, under)
         actor.fade.value = Math.max(fade, actor.fadeOut)
         if (footsteps && plant && !pose.slide)
           onStep(maps[g.map].region, m.position, me, plant, false, g.map, under)
@@ -789,6 +790,15 @@ export function createView(canvas, mobile, onStep) {
             sunlight(m.position.x, m.position.z, sun, under))
           : 1
         feet.add(actor, sun, beam, camera, under)
+        if (actor.landed) {
+          // The contact pass has already updated the skeleton for this frame.
+          landing.setFromMatrixPosition(actor.contact.pelvis.matrixWorld)
+          const vx = landing.x - m.position.x,
+            vz = landing.z - m.position.z
+          if (spray) spray.emit(landing.x, landing.z, vx, vz, 8)
+          else strikes.dust(landing, Math.atan2(-vx, vz), under)
+          if (footsteps) onStep(maps[g.map].region, m.position, me, 8, false, g.map, under, true)
+        }
         arena.userData.track?.(actor, p, plant, slide > 0.2, jump)
         // Test the displayed pose so a peer behind cover cannot be
         // located by a reflection leaking through the coarse mirror.
