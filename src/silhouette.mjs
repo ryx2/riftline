@@ -207,7 +207,7 @@ export function silhouettes(scene) {
   scene.add(shade)
   let n = 0
   const center = new T.Vector3()
-  function add(actor, sun, lit, camera) {
+  function add(actor, sun, lit, camera, under) {
     if (n === slots || lit < 0.04 || sun.intensity < 1.2) return
     center.setFromMatrixPosition(actor.rig.matrixWorld)
     const distance = center.distanceTo(camera.position)
@@ -215,7 +215,7 @@ export function silhouettes(scene) {
     const opacity =
       lit * Math.min(0.43, sun.intensity * 0.115) * (1 - T.MathUtils.smoothstep(distance, 16, 24))
     projection.set(sun.position.x / sun.position.y, sun.position.z / sun.position.y)
-    const floor = floorAt(center.x, center.z)
+    const floor = floorAt(center.x, center.z, under)
     if (floor) planes.setXYZ(n, floor.gx, floor.gz, topAt(floor, 0, 0))
     else planes.setXYZ(n, 0, 0, 0)
     const length = write(actor, n)

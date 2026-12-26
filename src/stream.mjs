@@ -43,6 +43,7 @@ function packPlayer(p) {
     +!!p.away,
     milli(p.duck ?? 0),
     milli(p.slide ?? 0),
+    ...(p.under ? [1] : []),
   ]
 }
 function player([
@@ -77,8 +78,10 @@ function player([
   away,
   duck,
   slide,
+  under,
 ]) {
   return {
+    ...(under === 1 ? { under: true } : {}),
     id,
     name,
     gun,

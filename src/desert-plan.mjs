@@ -1,4 +1,4 @@
-import { embankment } from './elevation.mjs'
+import { aqueduct } from './aqueduct-plan.mjs'
 
 export function desertPlan(index, box, blocks) {
   const house = (x, z, w, d, h = 5.25) => box(x, z, w, d, h, 'station')
@@ -54,7 +54,7 @@ export function desertPlan(index, box, blocks) {
     }
   }
   if (index === 10) {
-    embankment(box, blocks, 0, -7, true, 4.8, 10, 8.3, 2.7)
+    aqueduct(box, blocks)
     for (const s of [-1, 1]) {
       stone(6 * s, -13, 6, 2.25)
       low(16.6 * s, -10 * s)
@@ -66,7 +66,7 @@ export function desertPlan(index, box, blocks) {
         box(12 * s + t * 2.68, 8, 0.5, 0.5, 3.65, 'upright')
       }
       box(12 * s, 10.43, 5, 0.53, 1.1, 'seat')
-      low(4.3 * s, -1.25)
+      low(6.3 * s, -1.25)
       stone(4.3 * s, 10.4, 2.32, 4.5)
     }
     box(0, 4.65, 3.55, 3.55, 1.18, 'tower')

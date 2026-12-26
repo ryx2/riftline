@@ -1,3 +1,4 @@
+import { aqueduct } from './aqueduct.mjs'
 import { court } from './courts.mjs'
 import { kilns } from './kiln.mjs'
 import { pottery } from './pottery.mjs'
@@ -149,9 +150,10 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
   }
   if (index === 7) kilns(root, blocks, pack, surfaces, wall, metal)
   if (index === 9 || index === 10) court(root, index, blocks, pack, wall, metal)
+  if (index === 10) aqueduct(root, blocks, wall, wood, metal, pipe, mobile)
   const feature = pottery({ wall, wood, metal, pipe, accent })
   function cover(o, i) {
-    if (feature(o)) return
+    if (o.bridge || o.type === 'abutment' || feature(o)) return
     const { x, z, w, d, h } = o
     if (o.type === 'post') {
       wood(x, h / 2, z, w, h + 0.21, d, lumber, pipe)

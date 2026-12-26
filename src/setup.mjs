@@ -294,6 +294,22 @@ export function setup(read, save, show) {
 export function floorPlan(ctx, map) {
   const region = regions[maps[map].region]
   for (const b of layout(map)) {
+    if (b.railing || b.type === 'abutment') continue
+    if (b.vault) {
+      ctx.fillStyle = '#163640'
+      ctx.fillRect(b.l, b.t, b.w, b.d)
+      ctx.strokeStyle = '#ffcd71'
+      ctx.setLineDash([0.56, 0.32])
+      ctx.lineWidth = 0.17
+      for (const x of [b.l, b.r]) {
+        ctx.beginPath()
+        ctx.moveTo(x, b.t - 0.43)
+        ctx.lineTo(x, b.b + 0.43)
+        ctx.stroke()
+      }
+      ctx.setLineDash([])
+      continue
+    }
     if (b.type === 'deck') {
       ctx.fillStyle = '#3d8194'
       ctx.fillRect(b.l, b.t, b.w, b.d)

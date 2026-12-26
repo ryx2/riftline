@@ -74,6 +74,7 @@ export function playback() {
       poses.set(current.id, {
         x: from.x + (to.x - from.x) * f,
         z: from.z + (to.z - from.z) * f,
+        under: from.under || to.under,
         slide: slideBetween(from, to, f),
         duck: (from.duck ?? 0) * (1 - f) + (to.duck ?? 0) * f,
         yaw: from.yaw + angle(to.yaw - from.yaw) * f,

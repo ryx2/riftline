@@ -79,10 +79,10 @@ const cap = turned(
   8,
 )
 
-function doorway(o, wall) {
-  const along = o.w > o.d,
-    r = Math.max(o.w, o.d) / 2,
-    depth = Math.min(o.w, o.d)
+export function doorway(o, wall) {
+  const along = o.vault || o.w > o.d,
+    r = (along ? o.w : o.d) / 2,
+    depth = along ? o.d : o.w
   const { x, z, base, h } = o
   const geo = along ? head : sideHead
   wall(x, base, z, along ? r : depth, r, along ? depth : r, sandstone, geo)

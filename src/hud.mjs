@@ -1,3 +1,4 @@
+import { ground } from './elevation.mjs'
 import { dist, sight, wall, reloadTime, clamp } from './sim.mjs'
 import { eye } from './stance.mjs'
 import { allies, target, RADIUS, squads, zoneColor } from './relay.mjs'
@@ -90,6 +91,12 @@ function marker(c, p, color, enemy = false) {
   c.fill()
   c.restore()
 }
+// Only annotate contacts already revealed by normal radar rules. Use
+// floor height so ducking, sliding and recoil never flip a chevron.
+export function radarLevel(me, p) {
+  const rise = ground(p.x, p.z, p.under) - ground(me.x, me.z, me.under)
+  return Math.abs(rise) > 1.8 ? Math.sign(rise) : 0
+}
 function contacts(c, game, me, angle, now) {
   if (me.hp) {
     viewFan(c, me, angle)
@@ -110,8 +117,22 @@ function contacts(c, game, me, angle, now) {
   }
   for (const p of game.players) {
     if (!visibleOnRadar(me, p)) continue
-    if (allies(me, p)) marker(c, p, '#66ecff')
-    else marker(c, p, '#ff643e', true)
+    const friendly = allies(me, p),
+      color = friendly ? '#66ecff' : '#ff643e'
+    marker(c, p, color, !friendly)
+    const level = radarLevel(me, p)
+    if (level) {
+      c.beginPath()
+      c.moveTo(p.x - 1.3, p.z - 2.27 * level)
+      c.lineTo(p.x, p.z - 3.33 * level)
+      c.lineTo(p.x + 1.3, p.z - 2.27 * level)
+      c.lineWidth = 1.31
+      c.strokeStyle = '#051221'
+      c.stroke()
+      c.lineWidth = 0.73
+      c.strokeStyle = color
+      c.stroke()
+    }
   }
   if (me.hp) marker(c, me, '#ffdf80')
 }

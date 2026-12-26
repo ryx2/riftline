@@ -22,6 +22,7 @@ function pose({
   reloading,
   shield,
   duck = 0,
+  under,
   slide = 0,
 }) {
   return {
@@ -42,6 +43,7 @@ function pose({
     reloading,
     shield,
     duck,
+    under,
     slide,
   }
 }
@@ -52,6 +54,7 @@ function tween(p, q, t) {
     ...p,
     x: p.x + (q.x - p.x) * t,
     z: p.z + (q.z - p.z) * t,
+    under: p.under || q.under,
     slide: slideBetween(p, q, t),
     duck: p.duck + (q.duck - p.duck) * t,
     yaw: p.yaw + angle(q.yaw - p.yaw) * t,

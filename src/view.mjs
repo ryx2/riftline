@@ -3,7 +3,7 @@ import { windborne } from './windborne.mjs'
 import { mayday } from './mayday.mjs'
 import { firstPersonBody } from './first-person.mjs'
 import { markProfile } from './patina.mjs'
-import { ground } from './elevation.mjs'
+import { below, ground } from './elevation.mjs'
 import { screenSize } from './phone.mjs'
 import { clearance } from './clearance.mjs'
 import { trails, stopAtCover } from './trails.mjs'
@@ -707,7 +707,7 @@ export function createView(canvas, mobile, onStep) {
       me.x,
       T.MathUtils.lerp(
         eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom),
-        ground(me.x, me.z) + 0.54,
+        ground(me.x, me.z, me.under) + 0.54,
         descent,
       ),
       me.z,
@@ -733,14 +733,16 @@ export function createView(canvas, mobile, onStep) {
       const dz = (pose.z - m.position.z) * blend
       m.position.x += dx
       m.position.z += dz
-      m.position.y = ground(m.position.x, m.position.z)
+      const under = below(pose.z, pose.under)
+      m.position.y = ground(m.position.x, m.position.z, under)
       let dragging = false
       if (pose.slide && p.hp && !jump) {
-        if (!m.userData.sliding && footsteps) onStep(maps[g.map].region, m.position, me, 8, true, g.map)
+        if (!m.userData.sliding && footsteps)
+          onStep(maps[g.map].region, m.position, me, 8, true, g.map, under)
         m.userData.drag = (m.userData.drag || 0) + Math.hypot(dx, dz)
         if (m.userData.drag > 0.29 && slide > 0.2) {
           if (spray) dragging = true
-          else strikes.dust(m.position, pose.yaw)
+          else strikes.dust(m.position, pose.yaw, under)
           m.userData.drag = 0
         }
       } else m.userData.drag = 0
@@ -768,15 +770,16 @@ export function createView(canvas, mobile, onStep) {
         arena.userData.stage?.spill(m.position, eye(pose), actor.skin.material.userData.lamps.value)
         const plant = actor.update(g, p, dt, dx, dz, jump, low, slide)
         actor.fade.value = Math.max(fade, actor.fadeOut)
-        if (footsteps && plant && !pose.slide) onStep(maps[g.map].region, m.position, me, plant, false, g.map)
+        if (footsteps && plant && !pose.slide)
+          onStep(maps[g.map].region, m.position, me, plant, false, g.map, under)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
         actor.gear.visible = !mobile || focus > 0.25 || separation < (actor.gear.visible ? 15 : 13)
         const beam = mobile
           ? (directAt(arena.userData.skyLight, m.position.x, m.position.z) ??
-            sunlight(m.position.x, m.position.z, sun))
+            sunlight(m.position.x, m.position.z, sun, under))
           : 1
-        feet.add(actor, sun, beam, camera)
+        feet.add(actor, sun, beam, camera, under)
         arena.userData.track?.(actor, p, plant, slide > 0.2, jump)
         // Test the displayed pose so a peer behind cover cannot be
         // located by a reflection leaking through the coarse mirror.
@@ -906,7 +909,7 @@ export function createView(canvas, mobile, onStep) {
     strikes.advance(dt)
     // Keep light direction consistent between the two render passes.
     handSun.sync(sun, camera)
-    const cover = skyAt(arena.userData.skyLight, me.x, me.z, 6 + Math.round(ground(me.x, me.z) * 5))
+    const cover = skyAt(arena.userData.skyLight, me.x, me.z, 6 + Math.round(ground(me.x, me.z, me.under) * 5))
     glass.update(camera, arena.background, scene.backgroundRotation.y, scene.backgroundIntensity, cover)
     hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
     handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
