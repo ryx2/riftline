@@ -1,7 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { maps, REDOUBT } from '../src/maps.mjs'
-import { newGame, move, wall, add, accept, free, blocks, spawns, EYE, R } from '../src/sim.mjs'
+import {
+  spawnYaw,
+  angle,
+  newGame,
+  move,
+  wall,
+  add,
+  accept,
+  free,
+  blocks,
+  spawns,
+  EYE,
+  R,
+} from '../src/sim.mjs'
 
 test('Redoubt outer masonry stops a player, bullets and guests at all four corners', () => {
   const g = newGame(REDOUBT)
@@ -67,4 +80,39 @@ test('extra input messages cannot create travel time or spend an idle interval o
   const before = p.z
   send(0.25, 1 / 30)
   assert.equal(p.z, before - 0.25)
+})
+
+test('spawn facing opens nearby lanes while keeping the objective within 40 degrees', () => {
+  // Sweep for half a second of sprint plus a little extra space. Compare
+  // against the old heading at both 60 Hz and the guest frame time cap.
+  function clear(x, z, yaw, dt) {
+    const p = { x, z }
+    for (let travel = 0; travel < 4.8;) {
+      const step = Math.min(8.5 * dt, 4.8 - travel)
+      move(p, Math.sin(yaw) * step, -Math.cos(yaw) * step)
+      if (Math.hypot(p.x - x, p.z - z) < travel + step - 1e-5) return travel
+      travel += step
+    }
+    return 4.8
+  }
+  for (const dt of [1 / 60, 0.09]) {
+    let full = 0,
+      total = 0
+    for (const [map, arena] of maps.entries()) {
+      const g = newGame(map, 4)
+      for (const [x, z] of spawns)
+        for (const goal of [null, ...g.relay.zones]) {
+          const old = Math.atan2((goal?.x ?? 0) - x, z - (goal?.z ?? 0))
+          const yaw = spawnYaw({ x, z }, goal)
+          const distance = clear(x, z, yaw, dt)
+          const label = [arena.name, x, z, dt, goal?.x, goal?.z].join(' ')
+          assert.ok(Math.abs(angle(yaw - old)) <= (Math.PI * 2) / 9 + 0.00001, label)
+          assert.ok(distance >= clear(x, z, old, dt), label)
+          if (map === 18 && !goal) assert.equal(distance, 4.8, label)
+          if (distance === 4.8) full++
+          total++
+        }
+    }
+    assert.ok(full / total > 0.92)
+  }
 })

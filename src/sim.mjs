@@ -336,6 +336,29 @@ export function newGame(map = 0, mode = 0) {
     serial: 0,
   }
 }
+// Keep the objective in view. If a direct sprint would run into cover,
+// look for the nearest clear gap on either side, only at spawn time.
+// The extra 10 cm covers the space between samples and leaves shoulder room.
+export function spawnYaw({ x, z }, goal) {
+  const facing = Math.atan2((goal?.x ?? 0) - x, z - (goal?.z ?? 0))
+  let best = facing,
+    longest = 0
+  for (let i = 0; i <= 20; i++) {
+    const offset = (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 45
+    const yaw = facing + offset,
+      dx = 0.2 * Math.sin(yaw),
+      dz = -0.2 * Math.cos(yaw)
+    let n = 1
+    while (n <= 24 && free(x + n * dx, z + n * dz, R + 0.1)) n++
+    if (n > 24) return angle(yaw)
+    if (n > longest) {
+      best = yaw
+      longest = n
+    }
+  }
+  return angle(best)
+}
+
 function spawn(g, p) {
   let others = g.players.filter((q) => q !== p && q.hp > 0)
   const enemies = others.filter((q) => !allies(p, q))
@@ -379,7 +402,7 @@ function spawn(g, p) {
     streak: 0,
     scan: 0,
     life: p.life + 1,
-    yaw: zone ? Math.atan2(zone.x - spot.x, spot.z - zone.z) : Math.atan2(-spot.x, spot.z),
+    yaw: spawnYaw(spot, zone),
     pitch: courtyardStart ? 0.063 : 0,
     input: blank(),
     path: [],
