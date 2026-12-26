@@ -394,3 +394,84 @@ test('slow peers skip obsolete states and catch up on shots independently of old
   await wait()
   assert.equal(slow.packets.at(-1).events.length, 0)
 })
+
+test('host waits for both maps before the match and ignores warmup shots and movement', async (t) => {
+  const code = randomCode()
+  const ui = { syncStart: true, fail: assert.fail, lobby() {}, state: assert.fail }
+  const host = room(Peer, code, true, { name: 'Host', count: 2, mode: 4 }, ui)
+  t.after(() => host.stop())
+  await wait()
+  let game, id
+  const guest = room(
+    Peer,
+    code,
+    false,
+    { name: 'Guest' },
+    {
+      ...ui,
+      fail() {},
+      state(g, key) {
+        game = g
+        id = key
+      },
+    },
+  )
+  t.after(() => guest.stop())
+  await wait()
+  host.start()
+  await wait()
+  const start = game.time
+  assert.deepEqual(game.warmup, { total: 2, count: 0, seconds: 0 })
+  host.staging(true)
+  await wait()
+  assert.equal(game.warmup.count, 1)
+  const p = game.players.find((p) => p.id === id)
+  guest.input({ ...p, fire: true, x: p.x + 0.08 })
+  await wait()
+  step(host.game, 240)
+  assert.equal(host.game.time, start)
+  assert.equal(host.game.serial, 0)
+  assert.equal(host.game.players[1].x, p.x)
+  guest.staging(false)
+  host.staging(true)
+  assert.equal(host.game.warmup.seconds, 0)
+  guest.staging(true)
+  await wait()
+  const now = performance.now()
+  host.staging(true, now)
+  await wait()
+  assert.deepEqual(game.warmup, { total: 2, count: 2, seconds: 3 })
+  host.staging(true, now + 1500)
+  await wait()
+  assert.equal(game.warmup.seconds, 2)
+  host.staging(true, now + 3000)
+  await wait()
+  assert.equal(game.warmup, undefined)
+  step(host.game, 2)
+  assert.ok(host.game.time < start)
+  assert.equal(host.game.players[1].shots, 0)
+})
+
+test('late load timeout and leaving players cannot keep a room waiting forever', async (t) => {
+  for (const leave of [true, false]) {
+    const code = randomCode()
+    const ui = { syncStart: true, fail() {}, lobby() {}, state() {} }
+    const host = room(Peer, code, true, { name: 'Host' }, ui)
+    t.after(() => host.stop())
+    await wait()
+    const guest = room(Peer, code, false, { name: 'Guest' }, ui)
+    t.after(() => guest.stop())
+    await wait()
+    host.start()
+    await wait()
+    host.staging(true)
+    assert.equal(host.game.warmup.seconds, 0)
+    if (leave) guest.stop()
+    await wait()
+    const now = performance.now() + (leave ? 0 : 45100)
+    host.staging(true, now)
+    assert.equal(host.game.warmup.seconds, 3)
+    host.staging(true, now + 3100)
+    assert.equal(host.game.warmup, undefined)
+  }
+})

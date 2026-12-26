@@ -378,6 +378,7 @@ function pellet(g, p, gun, spread, n) {
   if (g.events.length > 128) g.events.shift()
 }
 export function tick(g, dt) {
+  if (g.warmup) return
   activate(g.map)
   if (g.over > 0) {
     g.over -= dt

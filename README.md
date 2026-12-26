@@ -15,7 +15,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 1. Enter a player name. Open **Map & loadout** to preview the 27 arenas and choose from 12 classes, 28 weapons and 12 perks.
 2. Select **Practice with bots** for a solo round. On a phone, rotate to landscape.
 3. For multiplayer, choose **Create room**. Friends can scan the QR code, open a shared link or type the six-character code under **Join room**. Use **Share** on supported devices or **Copy link** anywhere online. Scanning an invite opens the game so friends can pick a loadout before joining. The host controls the arena, mode and bot count.
-4. Press **Start match**. Late arrivals can replace bots. Keep the host tab open and in front. Closing it ends the session.
+4. Press **Start match**. If everyone is on the current version, the host waits up to 45 seconds after loading for friends to get ready. A [shared ready screen](docs/staging.jpg) counts down the final three seconds. Late arrivals can replace bots. Keep the host tab open and in front. Closing it ends the session.
 
 | Mode | Goal | Round |
 | --- | --- | --- |

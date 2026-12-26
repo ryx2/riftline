@@ -215,6 +215,12 @@ th{color:#b8c6d7}
  #arenas{padding:12px;grid-template-columns:1fr 1fr;gap:16px;flex:1}
  #arenas .plan{height:135px}#arenas .stack{gap:5px}#arenas p{font-size:12px}
 }
+#staging{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;width:min(82vw,370px);padding:18px;background:linear-gradient(90deg,transparent,#05101ee8 21%,#05101ee8 79%,transparent);text-transform:uppercase;z-index:1}
+#stageTitle,#stageMap{font:bold 11px Arial;letter-spacing:.16em;color:#ffcc98}
+#stageValue{display:block;margin:6px 0;font:italic 900 clamp(32px,8vh,60px)/1 Arial;letter-spacing:-.05em}
+#stageMap{font-size:10px;color:#dee6ed}
+#stageTrack{height:3px;width:134px;background:#fff3;margin:12px auto 0}
+#stageProgress{height:100%;background:var(--orange);transform-origin:left;transition:transform .21s}
 #loading{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#04101ed4,#04101ed4),var(--art) center/cover;font-weight:800;letter-spacing:.17em;z-index:3}
 #loading:after{content:"";position:absolute;top:55%;width:120px;height:3px;background:var(--orange);animation:charge .9s ease-in-out infinite alternate}
 @keyframes charge{from{transform:scaleX(.18)}to{transform:scaleX(1)}}
@@ -278,6 +284,7 @@ th{color:#b8c6d7}
 <footer><span id="hint" class="meta">WASD &nbsp; Move &nbsp; / &nbsp; Mouse &nbsp; Aim &nbsp; / &nbsp; R &nbsp; Reload</span><span class="small" id="rules"></span></footer>
 </main>
 <section id="hud" hidden><div id="loading" hidden></div>
+<div id="staging" role="status" hidden><div id="stageTitle"></div><strong id="stageValue"></strong><div id="stageMap"></div><div id="stageTrack"><div id="stageProgress"></div></div></div>
 <div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
 <button id="pause" aria-label="Match menu">Ⅱ</button>
 <div id="health"><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>

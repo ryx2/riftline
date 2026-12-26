@@ -31,6 +31,10 @@ export function room(Peer, code, host, profile, ui) {
   const peer = new Peer(host ? prefix + code : undefined, { debug: 0, secure: true })
   const game = newGame(profile.map, profile.mode),
     members = new Map()
+  let loaded = false,
+    deadline = 0,
+    launch = 0,
+    waiting = false
   let uid = 0,
     done = false,
     started = false,
@@ -82,6 +86,38 @@ export function room(Peer, code, host, profile, ui) {
       }
     }
   }
+  // Start the round only after the initial room has drawn the arena. Late
+  // joiners never stop a running match. A stalled device cannot block friends
+  // indefinitely and an older client can still join without this handshake.
+  function staging(rendered, now = performance.now()) {
+    if (!host) {
+      if (rendered && !loaded) loaded = send(server, { type: 'loaded' })
+      return
+    }
+    const old = game.warmup
+    if (!old) return
+    if (rendered && !loaded) {
+      loaded = true
+      deadline = now + 45000
+    }
+    let total = 1,
+      count = Number(loaded)
+    for (const v of members.values())
+      if (v.wait) {
+        total++
+        if (v.loaded) count++
+      }
+    if (!launch && loaded && (count === total || now >= deadline)) launch = now + 3000
+    const seconds = launch ? Math.ceil((launch - now) / 1000) : 0
+    if (launch && seconds <= 0) {
+      delete game.warmup
+      for (const v of members.values()) v.last = now
+    } else {
+      if (old.total === total && old.count === count && old.seconds === seconds) return
+      game.warmup = { total, count, seconds }
+    }
+    state()
+  }
   function connectClient(c) {
     let joined = false
     const timeout = setTimeout(() => {
@@ -106,6 +142,7 @@ export function room(Peer, code, host, profile, ui) {
         members.set(c, {
           player,
           compact: m.format === FORMAT,
+          wait: !started && m.format === FORMAT && m.syncStart === true,
           serial: game.serial,
           last: performance.now(),
           move: performance.now(),
@@ -117,7 +154,8 @@ export function room(Peer, code, host, profile, ui) {
         if (!v) return
         let now = performance.now()
         v.last = now
-        if (started && !game.over && m.type === 'input') {
+        if (game.warmup && m.type === 'loaded') v.loaded = true
+        if (started && !game.warmup && !game.over && m.type === 'input') {
           accept(v.player, m, (now - v.move) / 1000)
           v.move = now
         }
@@ -137,7 +175,14 @@ export function room(Peer, code, host, profile, ui) {
   function connectHost() {
     const c = (server = peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
     c.on('open', () =>
-      send(c, { name: profile.name, gun: profile.gun, perk: profile.perk, type: 'join', format: FORMAT }),
+      send(c, {
+        name: profile.name,
+        gun: profile.gun,
+        perk: profile.perk,
+        type: 'join',
+        format: FORMAT,
+        syncStart: !!ui.syncStart,
+      }),
     )
     c.on('data', (m) => {
       if (done || !m) return
@@ -148,6 +193,7 @@ export function room(Peer, code, host, profile, ui) {
       const current = m.type === FORMAT ? decodeFrame(m) : m.type === 'state' ? m.game : null
       if (current?.players?.some((p) => p.id === m.id)) {
         started = true
+        waiting = !!current.warmup
         ui.state(current, m.id)
       }
     })
@@ -184,12 +230,13 @@ export function room(Peer, code, host, profile, ui) {
     if (!ready || done) return
     if (host) {
       for (let [c, v] of members) {
-        if (performance.now() - v.last > 18000) c.close()
+        if (performance.now() - v.last > (game.warmup ? 55000 : 18000)) c.close()
         else if (performance.now() - v.move > 600) v.player.input.fire = false
-        if (!started) send(c, { type: 'ping' })
+        if (!started || game.warmup) send(c, { type: 'ping' })
       }
     } else {
-      if (performance.now() - last > 18000) return fail('Host connection lost. Keep the host tab in front.')
+      if (performance.now() - last > (ui.syncStart && (!started || waiting) ? 55000 : 18000))
+        return fail('Host connection lost. Keep the host tab in front.')
       send(server, { type: 'ping' })
     }
   }, 2000)
@@ -199,6 +246,7 @@ export function room(Peer, code, host, profile, ui) {
     host,
     code,
     state,
+    staging,
     switchTeam(index) {
       if (!host || started || !game.relay) return
       const p = game.players[index]
@@ -210,6 +258,9 @@ export function room(Peer, code, host, profile, ui) {
     },
     start() {
       if (host && !started) {
+        if (ui.syncStart && members.size && [...members.values()].every((v) => v.wait)) {
+          game.warmup = { total: members.size + 1, count: 0, seconds: 0 }
+        }
         bots(game, nBots)
         started = true
         state()
