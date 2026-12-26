@@ -1,3 +1,4 @@
+import { apron, harbor } from './harbor.mjs'
 import { metro } from './metro.mjs'
 import { casings, poseWeapon, progress, shoulder } from './handling.mjs'
 import { lighting, sunlight } from './light.mjs'
@@ -88,20 +89,6 @@ function world(scene, index, mobile) {
   const b = batches.steel,
     far = pack(scene, false)
   batches.floor(0, -0.26, 0, 70, 0.5, 65, 0xffffff)
-  // Dockyard gantries at the perimeter.
-  if (region === 4) {
-    for (let i = -2; i <= 2; i++)
-      for (const side of [-1, 1]) {
-        const x = i * 19,
-          z = side * (30 + Math.cos(index * i) * 5),
-          height = 15 + Math.sin(i + index) * 4
-        for (const offset of [-2, 2]) far(x + offset, height / 2, z, 0.7, height, 0.7, red)
-        far(x + 4, height, z, 21, 0.8, 1, red)
-        far(x + 2, height - 1, z, 3, 2, 2, steel)
-        far(x + 11, height - 2, z, 0.1, 4, 0.1, ink)
-        far(x + 11, height - 4, z, 5.4, 2, 2.2, cargo)
-      }
-  }
   function mast(x, y, z, h) {
     for (let s of [-1, 1]) b(x + s * 0.47, y + h / 2, z, 0.12, h, 0.12, steel)
     for (let j = 0; j < h - 1; j++)
@@ -130,7 +117,7 @@ function world(scene, index, mobile) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   // Low roadside vegetation and loose rubble break up the straight seams at ground level.
   const gravel = pack(scene, false)
-  for (let o of blocks.slice(4)) {
+  for (let o of region === 4 ? [] : blocks.slice(4)) {
     for (let i = 0; i < 18; i++) {
       const x = o.x + (random() - 0.5) * (o.w + 1.2),
         z = o.z + (random() < 0.5 ? -1 : 1) * (o.d / 2 + random() * 0.5)
@@ -181,7 +168,7 @@ function world(scene, index, mobile) {
         const size = 1.5 + random() * 3
         place('shrub_02', side * 23.5, -0.4, -16 + i * 4.1, size, size * 1.06, size, random() * 6)
       }
-    if (index !== 0)
+    if (index !== 0 && region !== 4)
       for (const x of [-17, 0, 17]) {
         place('modular_electricity_poles', x, 0, side * 20, 1.9, 9, 2.6)
         if (x === 17) continue
@@ -211,7 +198,7 @@ function world(scene, index, mobile) {
     ctx.scale(22, 22)
     ctx.fillStyle = '#131718'
     // Phones use a baked directional shadow on the floor.
-    if (mobile) {
+    if (mobile && region !== 4) {
       ctx.beginPath()
       for (const o of blocks) {
         const dx = -o.h * 0.96,
@@ -227,6 +214,7 @@ function world(scene, index, mobile) {
       ctx.globalAlpha = 0.31
       ctx.fill()
     }
+    if (region === 4) apron(ctx, random)
     // Worn service markings and wheel tracks.
     if (region !== 3) {
       ctx.save()
@@ -283,6 +271,15 @@ function world(scene, index, mobile) {
   for (const s of [-1, 1]) {
     if (index === 21) bridge(-12 * s, -9 * s, 9, 7, 3.82)
     if (index === 6) bridge(-12 * s, -9.6 * s, 3.5, 4.8, 2.57)
+  }
+  function finishWorld() {
+    scene.userData.ready = Promise.all([scene.userData.ready, place.finish()])
+    for (const batch of Object.values(batches)) batch.end()
+    far.end()
+  }
+  if (region === 4) {
+    harbor(scene, index, blocks, batches, far, mobile)
+    return finishWorld()
   }
   let objectNo = 0,
     cargoNo = 0
@@ -435,7 +432,7 @@ function world(scene, index, mobile) {
         }
         continue
       }
-      if (style === 2 && Math.max(w, d) < 4 && region !== 4) {
+      if (style === 2 && Math.max(w, d) < 4) {
         const rot = w > d ? Math.PI / 2 : 0
         place(
           'old_military_compressor',
@@ -488,28 +485,6 @@ function world(scene, index, mobile) {
     b(x, 0.06, z, w + 0.04, 0.14, d + 0.04, 0x393833)
     b(x, h + 0.045, z, w + 0.08, 0.09, d + 0.08, region === 0 ? ice : ash)
     if (type === 'wall') {
-      if (region === 4) {
-        // Backlot skyline behind the boundary, with recessed-looking window rows.
-        for (let j = -16; j <= 16; j += 8) {
-          const height = 5 + ((j + index + 29) % 7)
-          const px = w > d ? j : x * 1.27,
-            pz = w > d ? z * 1.34 : j
-          batches.wall(px, height / 2, pz, 7.92, height, 7, 0x989183)
-          for (let dy = 3.6; dy < height - 0.4; dy += 2.5) {
-            b(px, dy, pz, 7.98, 1.31, 7.06, 0x262a31)
-            for (let n = -3; n <= 3; n += 1.5)
-              b(
-                px + (w > d ? n : 0),
-                dy,
-                pz + (w > d ? 0 : n),
-                w > d ? 0.22 : 8,
-                1.37,
-                w > d ? 7.08 : 0.22,
-                0x807366,
-              )
-          }
-        }
-      }
       for (let j = -15; j <= 15; j += 10) {
         const px = x + (w > d ? j : -Math.sign(x) * 1.065)
         const pz = z + (w > d ? -Math.sign(z) * 1.065 : j)
@@ -645,12 +620,10 @@ function world(scene, index, mobile) {
       far(x, 10.76, -10.3, 2.5, 0.16, 2, ice)
     }
   }
-  scene.userData.ready = place.finish()
+  finishWorld()
   bags.end()
   scene.userData.bagGeo = bagGeo
   scene.userData.bagMat = bagMat
-  for (const batch of Object.values(batches)) batch.end()
-  far.end()
 }
 // Lightweight fallback when an asset request fails.
 function fallbackOperator(root) {
@@ -848,6 +821,12 @@ export function createView(canvas, mobile) {
     scene.backgroundRotation.y = index === REDOUBT ? -1.89 : 0.6
     scene.environmentRotation.y = scene.backgroundRotation.y
     scene.backgroundIntensity = index === REDOUBT ? 1.38 : 1
+    if (region === 4) {
+      sun.position.set(28, 19, 3)
+      sun.intensity = 4.25
+      scene.environmentIntensity = 0.74
+      scene.backgroundIntensity = 1.25
+    }
     if (region === 2) {
       sun.color.setHex(0x91c9ff)
       sun.intensity = 1.28
