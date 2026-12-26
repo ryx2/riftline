@@ -1,3 +1,4 @@
+import { fixtureAt } from './fixtures.mjs'
 import { sunPosition } from './sky-grid.mjs'
 import { skylight, skyAt, directAt } from './skylight.mjs'
 import { eyeDistance } from './optics.mjs'
@@ -21,8 +22,7 @@ import { redoubt } from './redoubt.mjs'
 import { maps, REDOUBT } from './maps.mjs'
 import * as T from 'three'
 import { blocks, guns, dist, sight, EYE, clamp, angle } from './sim.mjs'
-const steel = 0x253548,
-  ink = 0x111a28,
+const ink = 0x111a28,
   ash = 0x526477,
   red = 0xe3491c
 const cube = new T.BoxGeometry(),
@@ -145,7 +145,31 @@ export function world(scene, index, mobile) {
   scene.add(contact)
   // Connect two buildings across a playable alley. Beams stay above head height.
   const bridge = (x, z, w, d, y) => {
-    b(x, y, z, w, 0.21, d, 0x373f41)
+    b(x, y, z, w, 0.21, d, 0x91968d)
+    // Fluted deck, paired service pipes and saddle clamps under the catwalk.
+    for (let i = -12; i <= 12; i++) b(x + i * 0.345, y - 0.117, z, 0.078, 0.046, d, 0x586062)
+    for (const side of [-1, 1]) {
+      const px = x + side * 2.42
+      for (const t of [-1, 1]) {
+        b(px + t * 0.127, y - 0.417, z, 0.165, d, 0.165, t > 0 ? 0xbd6636 : 0x899295, rod, Math.PI / 2)
+        for (const end of [-1, 1])
+          b(
+            px + t * 0.127,
+            y - 0.417,
+            z + end * (d * 0.5 - 0.13),
+            0.21,
+            0.09,
+            0.21,
+            0x363d41,
+            rod,
+            Math.PI / 2,
+          )
+      }
+      for (const j of [-2.45, 0.95]) {
+        b(px, y - 0.52, z + j, 0.57, 0.042, 0.082, 0xc0b899)
+        for (const t of [-1, 1]) b(px + t * 0.258, y - 0.32, z + j, 0.032, 0.4, 0.075, 0x939996)
+      }
+    }
     for (const side of [-1, 1]) {
       const px = x + side * (w / 2 - 0.1)
       b(px, y + 0.24, z, 0.16, 0.49, d, 0x6d5340)
@@ -153,8 +177,15 @@ export function world(scene, index, mobile) {
         b(px, y + 0.18, z + j, 0.18, 0.61, 0.069, 0xada09a, cube, 0.7)
     }
     for (let j = -d / 2 + 0.2; j < d / 2; j += 1.7) {
-      b(x, y - 0.17, z + j, w, 0.22, 0.12, steel)
-      b(x, y - 0.3, z + j, w * 0.38, 0.055, 0.105, 0xffefc5, cube, 0, 0, 0, false)
+      b(x, y - 0.2, z + j, w, 0.19, 0.065, 0x68493a)
+      b(x, y - 0.29, z + j, w, 0.045, 0.225, 0x818884)
+      b(x, y - 0.34, z + j, 3.54, 0.085, 0.28, 0xc1c3b2)
+      for (const side of [-1, 1]) {
+        b(x + side * 1.733, y - 0.39, z + j, 0.078, 0.088, 0.265, 0x3c4544)
+        b(x, y - 0.398, z + j + side * 0.067, 3.39, 0.041, 0.053, 0xfff6db, cube, 0, 0, 0, false)
+      }
+      for (const offset of [-1.15, 0, 1.15])
+        scene.userData.lamps?.push([x + offset, y - 0.52, z + j, 0xfff2d6, 0.81, 5.7])
     }
   }
   for (const s of [-1, 1]) {
@@ -286,6 +317,8 @@ export function createView(canvas, mobile) {
   if (mobile) sun.shadow.mapSize.set(1024, 1024)
   const key = light(hands, false)
   const handSky = hands.children.find((o) => o.isHemisphereLight)
+  const lampColor = new T.Color(),
+    baseSky = handSky.color.clone()
   let environment = 1.4
   key.position.set(-2, 4, 3)
   key.intensity = 2.1
@@ -570,6 +603,12 @@ export function createView(canvas, mobile) {
           m.position.x,
           m.position.z,
         )
+        fixtureAt(
+          arena.userData.fixtures,
+          m.position.x,
+          m.position.z,
+          actor.skin.material.userData.lamps.value,
+        )
         actor.update(g, p, dt, dx, dz, jump)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
@@ -633,6 +672,8 @@ export function createView(canvas, mobile) {
     const cover = skyAt(arena.userData.skyLight, me.x, me.z)
     hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
     handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
+    fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor)
+    handSky.color.copy(baseSky).add(lampColor.multiplyScalar(2.7 / handSky.intensity))
     hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
 
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))

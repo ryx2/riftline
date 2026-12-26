@@ -5,7 +5,8 @@ import { buildSync } from 'esbuild'
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { maps } from '../src/maps.mjs'
-
+import { hasLights } from '../src/fixtures.mjs'
+const fixtures = process.argv.includes('--fixtures')
 const code = buildSync({
   stdin: {
     resolveDir: process.cwd(),
@@ -15,13 +16,17 @@ const code = buildSync({
  import {sunPosition} from './src/sky-grid.mjs'
  import {newGame} from './src/sim.mjs'
  import {occupancy,bake,encode} from './tools/sky-field.mjs'
+ import {illuminate,encodeLights} from './tools/bake-fixtures.mjs'
  window.generate=async index=>{
    newGame(index)
    const root=new T.Group()
+   root.userData.lamps=[]
    new T.Scene().add(root)
    world(root,index,false)
    await root.userData.ready
-   return encode(bake(occupancy(root,sunPosition(index))))
+   const field=occupancy(root,sunPosition(index))
+   if(${fixtures})return encodeLights(illuminate(field.grid,root.userData.lamps))
+   return encode(bake(field))
  }`,
   },
   bundle: true,
@@ -51,13 +56,18 @@ try {
     return route.abort()
   })
   await page.goto('https://bake.test/')
-  for (const i of process.argv.length > 2 ? process.argv.slice(2).map(Number) : maps.keys()) {
+  const requested = process.argv
+    .slice(2)
+    .filter((a) => a !== '--fixtures')
+    .map(Number)
+  for (const i of requested.length ? requested : maps.keys()) {
+    if (fixtures && !hasLights(i)) continue
     const start = Date.now()
     const output = await page.evaluate((i) => window.generate(i), i)
     if (warnings.length) throw new Error(warnings.join('\n'))
     const data = Buffer.from(output, 'base64')
     if (data.toString('ascii', 8, 12) !== 'WEBP') throw new Error('WebP encoding unavailable')
-    writeFileSync('src/assets/sky' + i + '.webp', data)
+    writeFileSync('src/assets/' + (fixtures ? 'lights' : 'sky') + i + '.webp', data)
     console.log(i, maps[i].name, data.length, Date.now() - start + 'ms')
   }
 } finally {

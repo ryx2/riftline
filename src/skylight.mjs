@@ -1,3 +1,4 @@
+import { fixtures, localLightShader } from './fixtures.mjs'
 import * as T from 'three'
 import { assetURL } from './materials.mjs'
 import { width, depth, layers, columns, cell, atlasPixel } from './sky-grid.mjs'
@@ -28,15 +29,18 @@ async function readSky(index, volume) {
 // Shared prop materials may outlive a level. Keep their shader customizations
 // but bind the volume only to this scene's copies, including late arrivals.
 export function shadeArena(root, volume) {
+  const lamps = root.userData.fixtures
   const copies = new Map()
   function shade(source) {
     const m = source.clone()
     const key = source.customProgramCacheKey()
-    m.customProgramCacheKey = () => key + '-sky'
+    m.customProgramCacheKey = () => key + (lamps ? '-sky-lamps' : '-sky')
     m.onBeforeCompile = (shader, renderer) => {
       source.onBeforeCompile(shader, renderer)
       shader.uniforms.skyLightGrid = { value: volume }
+      if (lamps) shader.uniforms.fixtureField = { value: lamps }
       shader.fragmentShader =
+        (lamps ? 'uniform highp sampler3D fixtureField;\n' : '') +
         'uniform highp sampler3D skyLightGrid;\n' +
         shader.fragmentShader.replace(
           '#include <aomap_fragment>',
@@ -56,6 +60,7 @@ export function shadeArena(root, volume) {
         // Keep dark fabrics and bark visible in deep shade on the direct path.
         reflectedLight.indirectDiffuse+=vec3(.0018,.0024,.0031)*enclosed;
         reflectedLight.indirectSpecular*=1.-enclosed*.89;
+        ${lamps ? localLightShader : ''}
       `,
         )
     }
@@ -84,6 +89,7 @@ export function skylight(root, index) {
   volume.minFilter = volume.magFilter = T.LinearFilter
   volume.needsUpdate = true
   root.userData.skyLight = volume
+  fixtures(root, index)
   const update = shadeArena(root, volume)
   const ready = Promise.resolve(root.userData.ready).then(() => {
     if (root.parent) update()

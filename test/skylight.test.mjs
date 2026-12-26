@@ -5,16 +5,22 @@ import * as T from 'three'
 import { maps } from '../src/maps.mjs'
 import { atlasPixel, width, depth, layers, columns, sunPosition } from '../src/sky-grid.mjs'
 import { unpackSky, skyAt, directAt, shadeArena } from '../src/skylight.mjs'
+import { w, d, h, fixtureAt, hasLights } from '../src/fixtures.mjs'
+import { illuminate } from '../tools/bake-fixtures.mjs'
 import { occupancy, bake } from '../tools/sky-field.mjs'
+
+function checkWebP(image, expectedWidth, expectedHeight) {
+  assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+  const extended = image.toString('ascii', 12, 16) === 'VP8X'
+  assert.equal(extended ? image.readUIntLE(24, 3) + 1 : image.readUInt16LE(26), expectedWidth)
+  assert.equal(extended ? image.readUIntLE(27, 3) + 1 : image.readUInt16LE(28), expectedHeight)
+}
 
 test('all 27 arenas ship a compact sky atlas with matching dimensions', () => {
   for (const [index, map] of maps.entries()) {
     const image = readFileSync('src/assets/sky' + index + '.webp')
     assert.ok(image.length < 150 * 1024, map.name)
-    assert.equal(image.toString('ascii', 8, 12), 'WEBP')
-    const extended = image.toString('ascii', 12, 16) === 'VP8X'
-    assert.equal(extended ? image.readUIntLE(24, 3) + 1 : image.readUInt16LE(26), width * columns)
-    assert.equal(extended ? image.readUIntLE(27, 3) + 1 : image.readUInt16LE(28), (depth * layers) / columns)
+    checkWebP(image, width * columns, (depth * layers) / columns)
     assert.ok(sunPosition(index).every(Number.isFinite), map.name)
   }
 })
@@ -75,4 +81,31 @@ test('cached meshes and late props retain their original shader and use only the
     assert.equal(shader.uniforms.trim.value, 7)
     assert.equal(shader.fragmentShader.split('uniform highp sampler3D skyLightGrid').length, 2)
   }
+})
+
+test('the six arenas with artificial lighting ship compact color volumes', () => {
+  assert.deepEqual([...maps.keys()].filter(hasLights), [11, 12, 13, 14, 15, 21])
+  for (const i of maps.keys()) {
+    if (!hasLights(i)) continue
+    const data = readFileSync('src/assets/lights' + i + '.webp')
+    assert.ok(data.length < 65536, maps[i].name)
+    checkWebP(data, w * 4, d * 4)
+  }
+})
+test('fixture falloff preserves tint, fades with distance and stops behind a wall', () => {
+  const root = new T.Group()
+  root.add(new T.Mesh(new T.BoxGeometry(0.32, 6, 6), new T.MeshStandardMaterial()))
+  const { grid } = occupancy(root, [2, 1, 0])
+  const field = illuminate(grid, [[-1.4, 1.4, 0.2, 0xff8000, 0.9, 5.7]])
+  const bytes = new Uint8ClampedArray(w * d * h * 4)
+  for (let i = 0; i < field.length; i++) bytes[Math.floor(i / 3) * 4 + (i % 3)] = Math.sqrt(field[i]) * 255
+  const volume = new T.Data3DTexture(bytes, w, d, h)
+  const sample = (x) => fixtureAt(volume, x, 0.2, new T.Color())
+  const hot = sample(-1.4)
+  assert.ok(hot.r > 0.8 && hot.g > 0.15 && hot.g < 0.24 && hot.b === 0)
+  assert.ok(sample(-3).r > 0 && sample(-3).r < hot.r * 0.3)
+  assert.ok(Math.abs(sample(-1.201).r - sample(-1.199).r) < 0.002)
+  assert.equal(sample(1.4).r, 0)
+  assert.equal(sample(55).r, 0)
+  assert.equal(fixtureAt(undefined, 1, 1, hot).getHex(), 0)
 })
