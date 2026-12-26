@@ -1,3 +1,5 @@
+import { column, plume } from './exhaust.mjs'
+import { markings } from './chiller.mjs'
 import { patrol } from './ski-patrol.mjs'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -217,7 +219,17 @@ export function alpine(root, index, blocks, surfaces, pack, mobile, place = prop
       )
     }
   }
-  const detail = patrol(root, index, { steel, wall, paint, panel, cap, tube, round, accent })
+  if (index === 1) {
+    const clock = (root.userData.sceneryTime = { value: 0 })
+    const steam = plume(clock, 0xd0dce8)
+    root.userData.surfaces.push(steam)
+    const exhaust = pack(root, false, steam)
+    for (const o of blocks)
+      if (o.type === 'tower' && o.w > 3) exhaust(o.x, o.h + 0.53, o.z, 1, 1, 1, 0xffffff, column)
+    exhaust.end()
+  }
+  const marks = blocks.some((o) => o.type === 'barrier') ? markings(root, texture) : null
+  const detail = patrol(root, index, { steel, wall, paint, panel, cap, tube, round, accent, marks })
   for (const [n, o] of blocks.slice(4).entries()) {
     const { x, z, w, h, d, type } = o
     if (detail(o)) continue
@@ -265,6 +277,7 @@ export function alpine(root, index, blocks, surfaces, pack, mobile, place = prop
       refuge({ x: s * 12, z: s * 24, w: 7, d: 5.8, h: 6.3 }, index, true)
     }
   tree.finish()
+  marks?.finish()
   panel.finish()
   for (const batch of [wood, wall, steel, paint, far]) batch.end()
   root.userData.ready = Promise.all([root.userData.ready, place.finish()])

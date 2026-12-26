@@ -1,3 +1,4 @@
+import { roadblock } from './chiller.mjs'
 import * as T from 'three'
 import { causeway } from './quay.mjs'
 
@@ -25,7 +26,7 @@ const liner = new T.IcosahedronGeometry(0.5, 3)
 const drum = new T.CylinderGeometry(0.495, 0.49, 1, 32)
 const slope = new T.CylinderGeometry(0.5, 0.365, 1, 32)
 const spike = new T.CylinderGeometry(0.51, 0.015, 1, 5)
-export function patrol(root, index, { steel, wall, paint, panel, cap, tube, round, accent }) {
+export function patrol(root, index, { steel, wall, paint, panel, cap, tube, round, accent, marks }) {
   function lamp(x, y, z, w, d, tint = 0xffd999, power = 0.92) {
     paint(x, y, z, w, 0.072, d, tint, undefined, 0, 0, 0, false)
     root.userData.lamps?.push([x, y - 0.18, z, tint, power, 5.8])
@@ -52,10 +53,11 @@ export function patrol(root, index, { steel, wall, paint, panel, cap, tube, roun
   // The radar dome and the refrigeration stacks both use round hulls.
   function stack({ x, z, w, h }) {
     const radar = index === 5
+    const color = !radar && x > 0 ? 0x235778 : accent
     const height = radar ? 4.29 : h
     const band = (y, t, d, c, geo = drum) => steel(x, y, z, d, t, d, c, geo)
     band(height * 0.5, height, w, radar ? 0x435667 : 0xa6b3ba)
-    band(0.58, 1.16, w + 0.074, accent)
+    band(0.58, 1.16, w + 0.074, color)
     for (const y of [1.2, 2.24, 3.27, height - 0.04]) band(y, 0.094, w + 0.17, ink)
     for (let k = 0; k < 24; k++) {
       const a = (k * Math.PI) / 12
@@ -72,6 +74,21 @@ export function patrol(root, index, { steel, wall, paint, panel, cap, tube, roun
       }
     }
     for (const s of sides) {
+      if (!radar) {
+        const face = z + s * (w * 0.5 + 0.13)
+        steel(x, 3.75, face, 2.22, 0.783, 0.136, ink)
+        marks(x > 0 ? 1 : 0, x, 3.75, face + s * 0.071, 2.19, 0.755, s > 0 ? 0 : Math.PI)
+        cap(x, 4.148, face, 2.204, 0.245, 0.081)
+        for (const t of sides) {
+          const px = x + 1.464 * t,
+            pz = z + 1.99 * s
+          steel(px, 1.61, pz, 0.221, 3.22, 0.221, zinc, tube)
+          for (const y of [0.35, 1.11, 1.22, 2.52, 3.11]) steel(px, y, pz, 0.302, 0.094, 0.302, ink, tube)
+          steel(px, 1.62, pz + s * 0.184, 0.103, 0.387, 0.103, zinc, tube, half)
+          steel(px, 1.62, pz + s * 0.357, 0.354, 0.07, 0.354, red, tube, half)
+          steel(px, 1.62, pz + s * 0.396, 0.206, 0.034, 0.206, ink, tube, half)
+        }
+      }
       panel(3, x, 1.48, z + s * w * 0.5, 1.94, 2.96, s === 1 ? 0 : Math.PI)
       for (const t of sides) {
         steel(x + t * 0.964, 1.5, z + s * (w * 0.5 - 0.11), 0.107, 3.01, 0.303, ink)
@@ -90,7 +107,7 @@ export function patrol(root, index, { steel, wall, paint, panel, cap, tube, roun
       steel(x, 8.87, z, 0.072, 1.09, 0.072, ink, tube)
       paint(x, 9.43, z, 0.143, 0.161, 0.143, red, tube, 0, 0, 0, false)
     } else {
-      band(3.82, 0.75, w + 0.065, accent)
+      band(3.82, 0.75, w + 0.065, color)
       band(6.34, 0.35, w + 0.29, ink)
       band(6.53, 0.17, w + 0.32, ice)
       band(6.74, 0.41, 3.75, zinc, slope)
@@ -185,7 +202,29 @@ export function patrol(root, index, { steel, wall, paint, panel, cap, tube, roun
       }
     } else if (type === 'duct') {
       for (const s of sides) {
-        steel(x, 4.17, z + s * 0.476, 0.919, w, 0.919, s > 0 ? accent : zinc, drum, 0, 0, half)
+        const pz = z + s * 0.476
+        steel(x, 4.17, pz, 0.919, w, 0.919, s > 0 ? 0x95452c : 0x36617b, drum, 0, 0, half)
+        steel(x, 4.17, z + s * 0.949, 1.39, 0.448, 0.077, ink)
+        marks(3, x, 4.17, z + s * 0.992, 1.36, 0.432, s > 0 ? 0 : Math.PI)
+        for (const end of sides) {
+          steel(end * 2.72, 4.17, pz, 1.18, 0.173, 1.18, zinc, drum, 0, 0, half)
+          for (let k = 0; k < 12; k++) {
+            const a = (k * Math.PI) / 6
+            steel(
+              end * 2.72,
+              4.17 + Math.cos(a) * 0.519,
+              pz + Math.sin(a) * 0.519,
+              0.087,
+              0.239,
+              0.087,
+              ink,
+              tube,
+              0,
+              0,
+              half,
+            )
+          }
+        }
         for (let j = -3; j <= 3; j++) {
           steel(j, 4.17, z + s * 0.476, 1, 0.137, 1, ink, drum, 0, 0, half)
           steel(j, 4.17, z + s * 0.476, 1.012, 0.086, 1.012, zinc, drum, 0, 0, half)
@@ -193,11 +232,12 @@ export function patrol(root, index, { steel, wall, paint, panel, cap, tube, roun
       }
       cap(x, 4.628, z, w, 1.65)
       lamp(x, 3.674, z, 2.8, 0.16, 0xb8f2ff)
-    } else if (type === 'buttress' || type === 'barrier') {
+    } else if (type === 'barrier') {
+      roadblock(o, { wall, steel, paint, cap, tube, marks })
+    } else if (type === 'buttress') {
       wall(x, h * 0.5, z, w, h, d, 0x8f999f)
       steel(x, h - 0.255, z, w + 0.048, 0.251, d + 0.044, accent)
-      if (type === 'buttress') steel(x, 0.52, z, w + 0.079, 1.04, d + 0.078, ink)
-      else cap(x, h, z, w + 0.062, d + 0.071, 0.133)
+      steel(x, 0.52, z, w + 0.079, 1.04, d + 0.078, ink)
     } else if (type === 'labLink') {
       steel(x, (base + h) * 0.5, z, w, h - base, d, ink)
       for (const s of sides) {
