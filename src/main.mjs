@@ -495,11 +495,11 @@ function radar() {
   let c = $('radar').getContext('2d')
   c.setTransform(1, 0, 0, 1, 0, 0)
   c.clearRect(0, 0, 280, 220)
-  c.fillStyle = '#071524cc'
+  c.fillStyle = '#14212673'
   c.fillRect(0, 0, 280, 220)
   c.translate(140, 110)
   c.scale(6, 6)
-  c.fillStyle = '#849db3'
+  c.fillStyle = '#c7d3d594'
   for (let o of blocks) c.fillRect(o.l, o.t, o.w, o.d)
   for (let p of game.players) {
     if (
@@ -526,6 +526,28 @@ function radar() {
 }
 function str(id, s) {
   if ($(id).textContent !== s) $(id).textContent = s
+}
+function heading() {
+  const scale = $('compass').getContext('2d')
+  const degrees = (360 + (me.yaw * 180) / Math.PI) % 360
+  scale.clearRect(0, 0, 800, 66)
+  scale.textAlign = 'center'
+  scale.shadowBlur = 4
+  scale.shadowColor = 'black'
+  for (let n = -12; n <= 12; n++) {
+    const bearing = (Math.round(degrees / 5) + n) * 5
+    const label = (bearing + 360) % 360,
+      x = 400 + (bearing - degrees) * 6.5
+    scale.fillStyle = '#ffffffcc'
+    const major = label % 45 === 0
+    scale.fillRect(x, 40, 2, major ? 18 : label % 15 ? 6 : 12)
+    if (major || label % 15 === 0) {
+      scale.font = major ? 'bold 24px Arial' : '18px Arial'
+      scale.fillText(major ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][label / 45] : String(label), x, 33)
+    }
+  }
+  scale.fillStyle = '#ffbb60'
+  scale.fillRect(398, 37, 4, 27)
 }
 function ui(now) {
   const gun = guns[me.gun],
@@ -558,7 +580,7 @@ function ui(now) {
   str('hptext', me.shield ? '◆ Protected' : '+  ' + Math.ceil(me.hp) + ' HP')
   $('hp').style.width = me.hp + '%'
   $('hp').style.background = me.shield ? '#74eeff' : me.hp < 35 ? '#ff643c' : 'white'
-  let ammo = gun.name + '　 <b>' + Number(me.ammo) + '</b> / ' + gun.clip
+  let ammo = '<span>' + gun.name + '　' + gun.type + '</span><b>' + Number(me.ammo) + '</b> / ' + gun.clip
   if ($('ammo').dataset.last !== ammo) {
     $('ammo').innerHTML = ammo
     $('ammo').dataset.last = ammo
@@ -614,6 +636,7 @@ function ui(now) {
   if (now > radarTime) {
     radarTime = now + 85
     radar()
+    heading()
     feed = feed.filter((f) => f.t > now).slice(0, 3)
     $('feed').textContent = feed.map((f) => f.text).join('\n')
     $('feed').style.whiteSpace = 'pre'

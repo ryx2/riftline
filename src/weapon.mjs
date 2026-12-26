@@ -129,47 +129,60 @@ export function weapon(root, index, pack, texture, display = false) {
     block(0, -0.145, -0.28, 0.296, 0.058, 0.208, 0x635a36)
   }
   // Open tube with rolled rims and a real line of sight through the optic.
-  const radius = scope ? 0.073 : pistol ? 0.043 : 0.057
-  const depth = scope ? 0.26 : pistol ? 0.05 : 0.101
+  const radius = scope ? 0.065 : pistol ? 0.036 : 0.043
+  const depth = scope ? 0.245 : pistol ? 0.05 : 0.073
   const back = scope ? -0.126 : -0.192
   const cy = 0.165,
     cz = back - depth / 2
   block(0, 0.115, cz, radius * 2.4, 0.032, depth + 0.026, black)
   block(0, 0.125, cz, radius * 2, 0.031, depth, gray)
-  const tube = new T.Mesh(new T.CylinderGeometry(radius, radius, depth, 48, 1, true), ringMaterial)
-  tube.rotation.x = pi / 2
-  tube.position.set(0, cy, cz)
-  g.add(tube)
-  for (const z of [back, back - 0.014, back - depth]) {
-    const rim = new T.Mesh(new T.TorusGeometry(radius, 0.008, 10, 48), ringMaterial)
-    rim.position.set(0, cy, z)
-    g.add(rim)
-  }
-  const lens = new T.Mesh(new T.CircleGeometry(radius, 48), glass)
-  lens.position.set(0, cy, back - 0.012)
-  g.add(lens)
-  for (let j = 0; j < 44; j++) {
-    let a = (j * pi) / 22
-    block(
-      Math.sin(a) * (radius + 0.003),
-      cy + Math.cos(a) * (radius + 0.003),
-      back - 0.031,
-      0.005,
-      0.007,
-      0.027,
-      steel,
-      0,
-      0,
-      -a,
-    )
+  if (!scope) {
+    for (let side of [-1, 1]) {
+      block(side * 0.048, 0.167, cz, 0.013, 0.096, depth, black)
+      block(side * 0.041, 0.212, cz, 0.014, 0.034, depth, steel, 0, 0, side * 0.54)
+    }
+    block(0, 0.224, cz, 0.074, 0.011, depth, black)
+    const pane = new T.Mesh(new T.PlaneGeometry(0.087, 0.091), glass)
+    pane.position.set(0, 0.171, cz)
+    g.add(pane)
+    block(0, 0.108, -len + 0.05, 0.041, 0.03, 0.054, black)
+    block(0, 0.132, -len + 0.05, 0.007, 0.033, 0.024, steel)
+  } else {
+    const tube = new T.Mesh(new T.CylinderGeometry(radius, radius, depth, 48, 1, true), ringMaterial)
+    tube.rotation.x = pi / 2
+    tube.position.set(0, cy, cz)
+    g.add(tube)
+    for (const z of [back, back - 0.014, back - depth]) {
+      const rim = new T.Mesh(new T.TorusGeometry(radius, 0.008, 10, 48), ringMaterial)
+      rim.position.set(0, cy, z)
+      g.add(rim)
+    }
+    const lens = new T.Mesh(new T.CircleGeometry(radius, 48), glass)
+    lens.position.set(0, cy, back - 0.012)
+    g.add(lens)
+    for (let j = 0; j < 44; j++) {
+      let a = (j * pi) / 22
+      block(
+        Math.sin(a) * (radius + 0.003),
+        cy + Math.cos(a) * (radius + 0.003),
+        back - 0.031,
+        0.005,
+        0.007,
+        0.027,
+        steel,
+        0,
+        0,
+        -a,
+      )
+    }
   }
   for (const s of [-1, 1]) {
     metal(s * (radius + 0.017), cy, cz, 0.041, 0.04, 0.041, black, body, 0, 0, pi / 2)
     metal(s * (radius + 0.038), cy, cz, 0.032, 0.005, 0.032, chrome, body, 0, 0, pi / 2)
     block(s * (radius + 0.041), cy, cz, 0.004, 0.005, 0.018, black, 0.45)
   }
-  metal(0, cy + radius + 0.014, cz, 0.041, 0.031, 0.041, black, body)
-  metal(0, cy + radius + 0.03, cz, 0.036, 0.004, 0.036, gray, body)
+  if (scope) metal(0, cy + radius + 0.014, cz, 0.041, 0.031, 0.041, black, body)
+  if (scope) metal(0, cy + radius + 0.03, cz, 0.036, 0.004, 0.036, gray, body)
   metal(0, cy, back - 0.006, 0.003, 0.003, 0.003, 0xff3215, oval, 0, 0, 0, false)
   block(0, 0.102, -0.136, 0.079, 0.015, 0.044, black)
   block(0, 0.111, -0.138, 0.028, 0.003, 0.005, c)
@@ -204,13 +217,17 @@ export function weapon(root, index, pack, texture, display = false) {
     const v = wrist.clone().lerp(elbow, t)
     fabric(v.x, v.y, v.z, width, length, width, col, geo, rot.x, rot.y, rot.z)
   }
-  sleeve(0.5, 0.15, axis.length(), 0x373937, body)
+  sleeve(0.5, 0.15, axis.length(), 0x181d20, body)
   sleeve(0.08, 0.16, 0.071, black, body)
   for (let i = 0; i < 7; i++)
-    sleeve(0.19 + i * 0.09, 0.17 + i * 0.005, 0.108, i % 2 ? 0x40433e : 0x393b36, oval)
-  sleeve(0.32, 0.177, 0.048, 0x1d2120, body)
+    sleeve(0.19 + i * 0.09, 0.17 + i * 0.005, 0.108, i % 2 ? 0x282b2c : 0x252627, oval)
+  sleeve(0.32, 0.181, 0.089, 0x14161b, body)
+  sleeve(0.4, 0.19, 0.012, 0x5e6259, body)
+  for (let n = 0; n < 6; n++) sleeve(0.11 + n * 0.016, 0.165, 0.004, 0x333637, body)
+  fabric(-0.21, -0.118, grip + 0.197, 0.104, 0.027, 0.096, steel, body, 0.28, 0.19, 0.46)
+  fabric(-0.21, -0.106, grip + 0.197, 0.085, 0.016, 0.085, black, body, 0.28, 0.19, 0.46)
   fabric(-0.093, -0.079, grip, 0.126, 0.165, 0.215, glove, oval, -0.31)
-  fabric(-0.134, -0.07, grip + 0.023, 0.049, 0.098, 0.134, 0x48473f, bevel, -0.2, 0.19)
+  fabric(-0.134, -0.07, grip + 0.023, 0.049, 0.098, 0.134, 0x242524, bevel, -0.2, 0.19)
   fabric(-0.079, 0.002, grip + 0.027, 0.062, 0.063, 0.178, glove, oval, 0.33)
   fabric(-0.068, 0.023, grip - 0.031, 0.045, 0.05, 0.088, black, oval)
   for (let j = 0; j < 4; j++) {
