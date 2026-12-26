@@ -330,3 +330,58 @@ test('headgear triangles stay on a single material, with lined hoods and separat
     if ([2, 6, 11].includes(kit)) assert.ok(inner > 100 && outer > 100)
   }
 })
+
+test('skinned fingers follow all weapon families through recoil and reloading without separate meshes', async () => {
+  const root = new Group()
+  const actor = poseOperator(root, await sourceRig(), 0, true)
+  const body = actor.skin.geometry
+  const { position, skinIndex, skinWeight, uv } = body.attributes
+  const bones = actor.skin.skeleton.bones
+  const ids = ['handL', 'handR'].map((n) => bones.findIndex((b) => b.name === n))
+  const gloves = ids.map((id) => {
+    const vertices = []
+    for (let j = 0; j < uv.count; j++) {
+      if (uv.getX(j) !== -8 || skinIndex.getX(j) !== id) continue
+      assert.equal(skinWeight.getX(j), 1)
+      assert.ok(uv.getY(j) > 0)
+      vertices.push(j)
+    }
+    assert.ok(vertices.length > 200)
+    return vertices
+  })
+  assert.ok(body.index.count / 3 < 12000)
+  assert.equal(body.groups.length, 0)
+  const game = { mode: 0, map: 15 }
+  const pt = new Vector3()
+  for (const [gun, { type }] of guns.entries()) {
+    const p = { gun, kit: 0, shots: 0, perk: 1, pitch: 0, hp: 100, reloading: 0 }
+    const sample = (reset) => {
+      actor.update(game, p, 1 / 60, 0, 0, reset)
+      root.updateMatrixWorld()
+      return gloves.map((fingers) => {
+        const pts = []
+        for (const i of fingers) {
+          actor.skin.applyBoneTransform(i, pt.fromBufferAttribute(position, i))
+          actor.weapon.worldToLocal(actor.skin.localToWorld(pt))
+          assert.ok(pt.toArray().every(Number.isFinite))
+          pts.push(pt.clone())
+        }
+        return pts
+      })
+    }
+    const [support, grip] = sample(true)
+    const highest = Math.max(...support.map((a) => a.y))
+    if (type === 'Pistol') assert.ok(highest < -0.035)
+    else assert.ok(highest > 0 && Math.min(...support.map((a) => a.z)) < -0.21)
+    p.shots++
+    const [fired, trigger] = sample(false)
+    assert.ok(trigger[0].distanceTo(grip[0]) < 0.001)
+    assert.ok(fired[0].distanceTo(support[0]) < 0.001)
+    p.reloading = reloadTime(game, p) * 0.5
+    const [moved] = sample(false)
+    assert.ok(support[0].distanceTo(moved[0]) > 0.06)
+    p.reloading = 0
+    const [restored] = sample(true)
+    assert.ok(restored[0].distanceTo(support[0]) < 0.001)
+  }
+})
