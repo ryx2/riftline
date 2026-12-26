@@ -565,6 +565,7 @@ export function createView(canvas, mobile, onStep) {
     sprint = 0,
     sway = 0,
     previousYaw = 0,
+    downTime = 0,
     previousPitch = 0
   function fire(gun, n) {
     pending = { gun, n }
@@ -621,7 +622,12 @@ export function createView(canvas, mobile, onStep) {
       }
     }
     const accel = 1 - Math.exp(-dt * 17)
-    const reset = life !== me.life || lastGun !== me.gun || !me.hp
+    // Only drop from a live camera. Returning from replay goes straight
+    // to the resting view, even if the player skipped after a single frame.
+    downTime = me.hp ? 0 : life !== me.life ? 1 : downTime + dt
+    const descent = T.MathUtils.smoothstep(downTime, 0, 0.34)
+    const dip = T.MathUtils.smoothstep(downTime, 0, 0.16)
+    const reset = life !== me.life || lastGun !== me.gun || dip === 1
     if (reset) {
       impulse.clear()
       previousYaw = me.yaw
@@ -686,10 +692,19 @@ export function createView(canvas, mobile, onStep) {
     camera.updateProjectionMatrix()
     camera.position.set(
       me.x,
-      me.hp ? eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : ground(me.x, me.z) + 0.54,
+      T.MathUtils.lerp(
+        eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom),
+        ground(me.x, me.z) + 0.54,
+        descent,
+      ),
       me.z,
     )
-    camera.rotation.set(me.pitch, -me.yaw, motion.roll * 0.15 - drift * 0.052 * (1 - zoom), 'YXZ')
+    camera.rotation.set(
+      me.pitch * (1 - descent * 0.72) + 0.095 * Math.sin(Math.PI * descent),
+      -me.yaw,
+      motion.roll * 0.15 - drift * 0.052 * (1 - zoom) + descent * 0.16,
+      'YXZ',
+    )
     camera.updateMatrixWorld()
     lightRank = spill.intensity = 0
     let j = 0
@@ -718,12 +733,11 @@ export function createView(canvas, mobile, onStep) {
       } else m.userData.drag = 0
       m.userData.sliding = !!pose.slide
       m.rotation.y += angle(-pose.yaw - m.rotation.y) * blend
-      m.visible = p.hp > 0 || (!!actor && !actor.fallen && !jump)
+      m.visible = p.hp > 0 || (!!actor && m.visible && actor.fadeOut < 1 && !jump)
       const friendly = allies(me, p)
       const separation = dist(me, m.position)
       const fade = clearance(friendly && me.hp > 0 && !replaying, separation, focus)
       if (actor && m.visible) {
-        actor.fade.value = fade
         actor.skin.material.userData.friendly.value = Number(friendly)
         actor.skin.material.userData.skyAccess.value = skyAt(
           arena.userData.skyLight,
@@ -738,6 +752,7 @@ export function createView(canvas, mobile, onStep) {
           actor.skin.material.userData.lamps.value,
         )
         const plant = actor.update(g, p, dt, dx, dz, jump, low, slide)
+        actor.fade.value = Math.max(fade, actor.fadeOut)
         if (footsteps && plant && !pose.slide) onStep(maps[g.map].region, m.position, me, plant)
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
@@ -833,6 +848,8 @@ export function createView(canvas, mobile, onStep) {
         0.021 * settle,
     )
     applyRecoil(weapons[me.gun], motion, zoom)
+    w.position.y -= dip * 0.52
+    w.rotation.z += dip * 0.42
     poseWeapon(weapons[me.gun], progress(g, me), motion.trigger, me.ammo, motion)
     muzzle.intensity = motion.light * motion.flash * 2.35
     flash.visible = motion.light > 0.04
@@ -882,7 +899,7 @@ export function createView(canvas, mobile, onStep) {
       'YXZ',
     )
 
-    if (me.hp) {
+    if (dip < 1) {
       renderer.clearDepth()
       renderer.render(hands, cam2)
     }

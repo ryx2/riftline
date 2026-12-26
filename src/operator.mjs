@@ -15,7 +15,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { assetURL } from './materials.mjs'
 import { maps } from './maps.mjs'
 import { finishTile } from './finishes.mjs'
-import { clamp, guns, reloadTime } from './sim.mjs'
+import { clamp, free, guns, reloadTime } from './sim.mjs'
 
 const V = T.Vector3
 const pi = Math.PI
@@ -340,6 +340,8 @@ export function poseOperator(root, source, index, mobile) {
     pole = new V(),
     rot = new T.Quaternion(),
     euler = new T.Euler()
+  const rest = new V(),
+    ankle = new T.Quaternion()
   const contactRig = {
     shadowSource,
     pelvis: hips,
@@ -364,6 +366,8 @@ export function poseOperator(root, source, index, mobile) {
     tilt = 0,
     flinch = 0,
     health = 100,
+    downTime = 0,
+    landing = 0,
     fall = 0
   let side = 0,
     front = 1,
@@ -396,7 +400,16 @@ export function poseOperator(root, source, index, mobile) {
     }
     flinch = p.hp < health ? 1 : Math.max(0, flinch - dt * 5.2)
     health = p.hp
-    fall = p.hp > 0 ? 0 : Math.min(1, fall + dt * 1.8)
+    if (!p.hp && !downTime) {
+      // Fold up against cover instead of extending legs through the wall.
+      const { x, z } = root.position
+      const sn = Math.sin(root.rotation.y),
+        cs = Math.cos(root.rotation.y)
+      const clear = (d) => free(x + sn * d, z + cs * d, 0.32)
+      landing = clear(0.68) && clear(-0.68) ? (front >= 0 ? 1 : -1) : 0
+    }
+    downTime = p.hp ? 0 : downTime + dt
+    fall = Math.min(1, downTime * 1.8)
     const slump = fall * fall * (3 - 2 * fall)
     slide *= 1 - slump
     const low = duck * (1 - slump)
@@ -495,6 +508,38 @@ export function poseOperator(root, source, index, mobile) {
     const floor = floorAt(root.position.x, root.position.z)
     const gradeX = floor ? floor.gx * Math.cos(turn) - floor.gz * Math.sin(turn) : 0
     const gradeZ = floor ? floor.gx * Math.sin(turn) + floor.gz * Math.cos(turn) : 0
+    // Let the knees give way first, then roll the shoulders over the
+    // pelvis. Keep the hands attached to the receiver throughout the fall.
+    const settle = landing ? T.MathUtils.smoothstep(fall, 0.12, 1) : 0
+    if (settle) {
+      const mix = (a, b) => a + (b - a) * settle
+      const back = landing > 0
+      hips.position.y = mix(hips.position.y, 0.18)
+      hips.position.z = mix(hips.position.z, 0.048 * landing)
+      hips.rotation.y *= 1 - settle
+      chest.rotation.set(
+        mix(chest.rotation.x, landing * 1.78 - Math.atan(gradeZ)),
+        mix(chest.rotation.y, side * 0.26),
+        mix(chest.rotation.z, side * 0.27 + 0.085),
+        'YXZ',
+      )
+      head.rotation.set(
+        mix(head.rotation.x, -0.22 * landing),
+        mix(head.rotation.y, 0.42 + side * 0.32),
+        mix(head.rotation.z, 0.19),
+      )
+      weapon.position.set(
+        mix(weapon.position.x, 0.09),
+        mix(weapon.position.y, back ? 0.28 : 0.39),
+        mix(weapon.position.z, back ? -0.29 : -0.14),
+      )
+      weapon.rotation.set(
+        mix(weapon.rotation.x, 0),
+        mix(weapon.rotation.y, 1.39),
+        mix(weapon.rotation.z, -0.64),
+        'YXZ',
+      )
+    }
     const step = {
       gradeX,
       gradeZ,
@@ -543,6 +588,16 @@ export function poseOperator(root, source, index, mobile) {
       rot.premultiply(weapon.quaternion)
       arms[i](target, pole, rot)
       gait.solve(i, target, pole, rot, euler, hips, step)
+      if (settle) {
+        const x = sign * (i ? 0.24 : 0.29)
+        const z = -landing * (i ? 0.55 : 0.78)
+        target.lerp(rest.set(x, 0.14 - hips.position.y + gradeX * x + gradeZ * z, z), settle)
+        pole.lerp(rest.set(sign * 0.56, landing > 0 ? 1 : -0.08, -0.18), settle)
+        rot.slerp(
+          ankle.setFromEuler(euler.set(landing > 0 ? (i ? 0.42 : 1.1) : -0.28, -sign * 0.32, sign * 0.24)),
+          settle,
+        )
+      }
       legs[i](target, pole, rot)
     }
     // Foot IK enters its planted phase at each half cycle.
@@ -558,6 +613,9 @@ export function poseOperator(root, source, index, mobile) {
     react,
     weapon,
     update,
+    get fadeOut() {
+      return T.MathUtils.smoothstep(downTime, 0.96, 1.32)
+    },
     get fallen() {
       return fall >= 1
     },

@@ -581,3 +581,36 @@ test('ally clearance shares one mask across the outfit without fading another sl
     }
   assert.equal(keys.size, 4)
 })
+
+test('impacts settle in the shot direction, linger, fade and clear on the next life', async () => {
+  const root = new Group()
+  root.position.x = 4
+  const actor = poseOperator(root, await sourceRig(), 0, false)
+  const game = { mode: 0 }
+  const p = { gun: 0, shots: 0, perk: 1, pitch: 0, hp: 100, reloading: 0 }
+  const point = new Vector3()
+  const step = (dt, reset = false) => actor.update(game, p, dt, 0, 0, reset)
+  for (const direction of [-1, 1]) {
+    p.hp = 100
+    step(0.016, true)
+    assert.equal(actor.fadeOut, 0)
+    assert.equal(actor.fallen, false)
+    actor.react(0, direction, true)
+    p.hp = 0
+    for (let j = 0; j < 40; j++) step(1 / 60)
+    root.updateMatrixWorld()
+    assert.equal(actor.fallen, true)
+    assert.equal(actor.fadeOut, 0)
+    actor.contact.head.getWorldPosition(point)
+    assert.ok(point.y > 0.12 && point.y < 0.34 && point.z * direction > 0.38, point.toArray().join())
+    for (const { boot, knee } of actor.contact.legs) {
+      boot.getWorldPosition(point)
+      assert.ok(point.y > 0.08 && point.z * direction < -0.4, point.toArray().join())
+      assert.ok(knee.getWorldPosition(point).y > 0.035, point.y)
+    }
+    step(0.48)
+    assert.ok(actor.fadeOut > 0 && actor.fadeOut < 1)
+    step(0.3)
+    assert.equal(actor.fadeOut, 1)
+  }
+})
