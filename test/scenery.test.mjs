@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Group } from 'three'
+import { Group, Texture } from 'three'
+import { alpine } from '../src/alpine.mjs'
 import { woodlands } from '../src/woodlands.mjs'
 import { badlands } from '../src/badlands.mjs'
 import { landscape, unload } from '../src/materials.mjs'
@@ -31,14 +32,15 @@ function cost(i, mobile, build = badlands) {
     triangles += modelTriangles(name)
   }
   place.finish = () => {}
-  build(root, i, layout(i), landscape(root, maps[i].region, mobile), pack, mobile, place)
-  for (const obj of root.children) {
+  build(root, i, layout(i), landscape(root, maps[i].region, mobile), pack, mobile, place, () => new Texture())
+  root.traverse((obj) => {
+    if (!obj.geometry || obj.isPoints) return
     const geometry = obj.geometry
     for (const attribute of Object.values(geometry.attributes))
       assert.ok(attribute.array.every(Number.isFinite))
     if (obj.isInstancedMesh) assert.ok(obj.instanceMatrix.array.every(Number.isFinite))
     triangles += ((geometry.index?.count ?? geometry.attributes.position.count) / 3) * (obj.count ?? 1)
-  }
+  })
   unload(root)
   return triangles
 }
@@ -57,5 +59,14 @@ test('Woodland arenas keep the canopy and ground cover within the phone geometry
     const desktop = cost(i, false, woodlands)
     assert.ok(phone < desktop)
     assert.ok(phone < 150000, 'arena ' + i + ' has ' + phone + ' triangles')
+  }
+})
+
+test('Alpine maps keep drifts and forest scenery lighter on phones', () => {
+  for (let i = 0; i <= 5; i++) {
+    const phone = cost(i, true, alpine)
+    const desktop = cost(i, false, alpine)
+    assert.ok(phone < 150000, 'arena ' + i + ' has ' + phone + ' triangles')
+    assert.ok(phone < desktop)
   }
 })

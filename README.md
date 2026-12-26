@@ -33,6 +33,10 @@ Every third elimination in a life grants an eight-second radar scan. Signal redu
 
 Start in **Redoubt**, a sandstone fortress with three passable arches and cylindrical watchtowers. Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for a long street between shuttered shops, shade sails and stone courtyards, **Night Market** for short fights between stalls, **Canopy** for close cover among firs and cabins, or **Drydock** for covered crossings.
 
+![Switchback under the moving lift, staged in-engine with the HUD hidden](docs/switchback.jpg)
+
+Try **Match → Switchback** to play beneath the cable cars. Follow fresh boot prints to find players in the snow. **Whiteout** trades the lift for a dense fir grove and blowing snow. Phones keep the last 144 prints and use fewer particles and a coarser snow surface.
+
 ![Staged in-engine view down the market lane with the HUD hidden](docs/night-market.jpg)
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.

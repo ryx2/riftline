@@ -10,7 +10,6 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 
 - [Gqeberha Port](https://polyhaven.com/a/gqeberha_port) — Jenelle van Heerden, Greg Zaal
 - [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) — Greg Zaal, Jarod Guest
-- [Lago d'Isola](https://polyhaven.com/a/lago_disola) — Andreas Mischok
 - [Quarry 01](https://polyhaven.com/a/quarry_01) — Sergej Majboroda
 - [Joburg Central Sunset](https://polyhaven.com/a/sunset_jhbcentral) — Greg Zaal, Dimitrios Savva
 
@@ -81,3 +80,7 @@ The weathered plaster, stone, shutter and gate panels in kasbah.webp were genera
 ## Woodlands
 
 The fir branch cutout in fir.webp and cabin, bark and masonry textures in lodge.webp were generated for Riftline with OpenAI ImageGen. The renderer builds the tree trunks, boughs, undergrowth, logging stacks, cabins and lookout towers in Three.js.
+
+## Alpine
+
+The rescue station texture atlas (`rescue.webp`) and mountain panorama (`range_sky`) were generated for Riftline using OpenAI ImageGen. The cable cars, supports, drifts, tire tracks and boot prints are built in Three.js. Snow and frost use the ground, rock and fir assets credited above.

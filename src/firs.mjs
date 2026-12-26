@@ -37,7 +37,7 @@ function surface(root, material) {
   }
 }
 
-export function firs(root, bark, mobile, seed) {
+export function firs(root, bark, mobile, seed, winter = false) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const trunks = surface(root, new T.MeshLambertMaterial({ map: bark, vertexColors: true }))
   const needles = new T.Texture()
@@ -49,12 +49,21 @@ export function firs(root, bark, mobile, seed) {
     alphaTest: 0.44,
   })
   // Soft transmission through a backlit spray prevents coal-black undersides.
+  green.customProgramCacheKey = () => 'fir-' + winter
   green.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `
       #include <color_fragment>
-      totalEmissiveRadiance += diffuseColor.rgb*vec3(.4,.26,.32);
+      ${
+        winter
+          ? `
+      float frost=smoothstep(.058,.165,diffuseColor.g+.021*sin(vMapUv.y*42.));
+      diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.51,.68,.74),vec3(.61,.71,.84),frost*.86);
+      totalEmissiveRadiance+=diffuseColor.rgb*.12;
+      `
+          : 'totalEmissiveRadiance += diffuseColor.rgb*vec3(.4,.26,.32);'
+      }
    `,
     )
   }

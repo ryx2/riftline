@@ -1,4 +1,4 @@
-import { masonry, granite } from './masonry.mjs'
+import { masonry, granite, frosted } from './masonry.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { assetURL } from './materials.mjs'
@@ -43,7 +43,7 @@ async function loadModel(name) {
   return parts
 }
 
-export function props(root) {
+export function props(root, winter = false) {
   const models = new Map()
   const fallback = new T.MeshLambertMaterial({ color: 0x686454 })
   const geometry = new T.BoxGeometry()
@@ -74,7 +74,8 @@ export function props(root) {
           .then((parts) => {
             if (!root.parent) return
             for (const { geometry, material, transform } of parts) {
-              const inst = new T.InstancedMesh(geometry, material, list.length)
+              const snow = winter && name.startsWith('namaqualand_')
+              const inst = new T.InstancedMesh(geometry, snow ? frosted(material) : material, list.length)
               list.forEach(({ m, proxy }, i) => {
                 if (proxy) root.remove(proxy)
                 inst.setMatrixAt(i, m.clone().multiply(transform))

@@ -8,22 +8,18 @@ import { metro } from './metro.mjs'
 import { casings, poseWeapon, progress, shoulder, viewmodelFov } from './handling.mjs'
 import { lighting, sunlight } from './light.mjs'
 import { loadOperators, poseOperator } from './operator.mjs'
-import { observatory } from './observatory.mjs'
-import { props } from './props.mjs'
+import { alpine } from './alpine.mjs'
 import { weapon } from './weapon.mjs'
 import { landscape, unload } from './materials.mjs'
 import { redoubt } from './redoubt.mjs'
-import { maps, regions, REDOUBT } from './maps.mjs'
+import { maps, REDOUBT } from './maps.mjs'
 import * as T from 'three'
 import { blocks, guns, dist, sight, EYE, clamp, angle } from './sim.mjs'
 const steel = 0x253548,
   ink = 0x111a28,
   ash = 0x526477,
-  ice = 0xebf3fc,
-  red = 0xe3491c,
-  amber = 0xffaa24
+  red = 0xe3491c
 const cube = new T.BoxGeometry(),
-  cone = new T.ConeGeometry(0.5, 1, 7),
   rod = new T.CylinderGeometry(0.5, 0.5, 1, 24),
   orb = new T.IcosahedronGeometry(0.56, 1)
 const matte = new T.MeshLambertMaterial({ flatShading: true }),
@@ -84,8 +80,8 @@ export function texture(w, h, paint) {
 }
 function world(scene, index, mobile) {
   const region = maps[index].region
-  const { trim: red, cargo, roof: ice } = regions[region]
   const surfaces = landscape(scene, region, mobile, index === REDOUBT)
+  if (region === 0) return alpine(scene, index, blocks, surfaces, pack, mobile, undefined, texture)
   if (region === 3) return woodlands(scene, index, blocks, surfaces, pack, mobile)
   if (region === 2) return metro(scene, index, blocks, surfaces, pack, texture, mobile)
   if (index === REDOUBT) return redoubt(scene, blocks, surfaces, pack, texture, mobile)
@@ -96,108 +92,14 @@ function world(scene, index, mobile) {
   const b = batches.steel,
     far = pack(scene, false)
   batches.floor(0, -0.26, 0, 70, 0.5, 65, 0xffffff)
-  function mast(x, y, z, h) {
-    for (let s of [-1, 1]) b(x + s * 0.47, y + h / 2, z, 0.12, h, 0.12, steel)
-    for (let j = 0; j < h - 1; j++)
-      b(x, y + 0.5 + j, z, 0.09, 1.39, 0.09, j % 2 ? red : ice, cube, 0, 0, j % 2 ? 0.76 : -0.76)
-    b(x, y + h, z, 0.18, 3, 0.18, steel)
-    b(x, y + h + 1.55, z, 0.26, 0.25, 0.26, 0xff4810, orb, 0, 0, 0, false)
-    b(x, y + h - 1, z, 0.12, 1.4, 1.4, ice, rod, 0, 0, 0.9)
-  }
-  function sign(x, y, z, text, rev) {
-    let tex = texture(384, 128, (c) => {
-      c.fillStyle = '#152637'
-      c.fillRect(0, 0, 384, 128)
-      c.fillStyle = '#ff652c'
-      c.fillRect(0, 0, 15, 128)
-      c.fillStyle = 'white'
-      c.font = 'bold 78px Arial'
-      c.fillText(text, 37, 93)
-    })
-    let m = new T.Mesh(new T.PlaneGeometry(2.6, 0.87), new T.MeshBasicMaterial({ map: tex }))
-    m.position.set(x, y, z)
-    if (rev) m.rotation.y = Math.PI
-    scene.add(m)
-  }
-  const place = props(scene)
   let seed = 147 + index
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  // Low roadside vegetation and loose rubble break up the straight seams at ground level.
-  const gravel = pack(scene, false)
-  for (let o of region === 4 ? [] : blocks.slice(4)) {
-    for (let i = 0; i < 18; i++) {
-      const x = o.x + (random() - 0.5) * (o.w + 1.2),
-        z = o.z + (random() < 0.5 ? -1 : 1) * (o.d / 2 + random() * 0.5)
-      const size = random() ** 3 * 0.118 + 0.026
-      gravel(
-        x,
-        0.002,
-        z,
-        size,
-        size * 0.41,
-        size * 0.67,
-        random() > 0.5 ? 0x665e54 : 0x8d887c,
-        orb,
-        random(),
-        random() * 6,
-        random(),
-      )
-    }
-  }
-  if (index === 0) observatory(scene, pack, texture, batches, place, blocks)
-  for (let side of [-1, 1]) {
-    if (region === 0)
-      for (let i = 0; i < 9; i++) {
-        const size = 1.5 + random() * 3
-        place('shrub_02', side * 23.5, -0.4, -16 + i * 4.1, size, size * 1.06, size, random() * 6)
-      }
-    if (index !== 0 && region !== 4)
-      for (const x of [-17, 0, 17]) {
-        place('modular_electricity_poles', x, 0, side * 20, 1.9, 9, 2.6)
-        if (x === 17) continue
-        for (let n = 0; n < 3; n++)
-          for (let i = 0; i < 12; i++) {
-            const t = (i + 0.5) / 12
-            far(
-              x + 17 * t,
-              8.45 - 3.65 * t * (1 - t),
-              side * 20 + (n - 1) * 0.69,
-              1.45,
-              0.025,
-              0.025,
-              ink,
-              cube,
-              0,
-              0,
-              (2 * t - 1) * 0.214,
-            )
-          }
-      }
-  }
-  gravel.end()
   // Bake soft contact shading into a single transparent layer above the ground.
   const shade = texture(1024, 800, (ctx) => {
     ctx.translate(512, 400)
     ctx.scale(22, 22)
     ctx.fillStyle = '#131718'
-    // Phones use a baked directional shadow on the floor.
-    if (mobile && region !== 4) {
-      ctx.beginPath()
-      for (const o of blocks) {
-        const dx = -o.h * 0.96,
-          dz = -o.h * 0.48
-        ctx.moveTo(o.l + dx, o.t + dz)
-        ctx.lineTo(o.r + dx, o.t + dz)
-        ctx.lineTo(o.r, o.t)
-        ctx.lineTo(o.r, o.b)
-        ctx.lineTo(o.l, o.b)
-        ctx.lineTo(o.l + dx, o.b + dz)
-        ctx.closePath()
-      }
-      ctx.globalAlpha = 0.31
-      ctx.fill()
-    }
-    if (region === 4) apron(ctx, random)
+    apron(ctx, random)
     // Worn service markings and wheel tracks.
     ctx.save()
     ctx.strokeStyle = '#b89052'
@@ -252,358 +154,9 @@ function world(scene, index, mobile) {
   for (const s of [-1, 1]) {
     if (index === 21) bridge(-12 * s, -9 * s, 9, 7, 3.82)
   }
-  function finishWorld() {
-    scene.userData.ready = Promise.all([scene.userData.ready, place.finish()])
-    for (const batch of Object.values(batches)) batch.end()
-    far.end()
-  }
-  if (region === 4) {
-    harbor(scene, index, blocks, batches, far, mobile)
-    return finishWorld()
-  }
-  let objectNo = 0,
-    cargoNo = 0
-  const bagGeo = new T.SphereGeometry(0.53, 10, 7)
-  const bagMat = new T.MeshStandardMaterial({ roughness: 1 })
-  const bags = pack(scene, true, bagMat)
-  function sandbags(x, z, w, d, h) {
-    const rows = Math.ceil(h / 0.235),
-      cols = Math.ceil(w / 0.7)
-    for (let row = 0; row < rows; row++) {
-      const count = cols + (row % 2)
-      for (let k = 0; k < count; k++) {
-        for (const s of [-1, 1]) {
-          const offset = Math.sin(k * 57 + row * 19 + s * 5)
-          bags(
-            x - w / 2 + ((k + 0.5) * w) / count,
-            ((row + 0.48) * h) / rows,
-            z + s * d * 0.232,
-            (w / count) * 1.23,
-            (h / rows) * 1.39,
-            d * 0.57,
-            offset > 0 ? 0x797359 : 0x686448,
-            bagGeo,
-            0,
-            offset * 0.09,
-            offset * 0.06,
-          )
-        }
-      }
-    }
-  }
-  for (let { x, z, w, d, h, type } of blocks) {
-    if (index === 0 && ['station', 'relay'].includes(type)) continue
-    if (index === 0 && type === 'red') {
-      for (const side of [-1, 1]) {
-        place(
-          'namaqualand_boulder_04',
-          x,
-          -0.43,
-          z + side * d * 0.227,
-          w * 1.08,
-          h + 0.39,
-          d * 0.62,
-          side * 3.04,
-          true,
-        )
-        place('shrub_02', x + side * w * 0.41, -0.1, z + side * d * 0.43, 0.86, 1.42, 0.95, side * 2)
-      }
-      continue
-    }
-    if (index === 0 && type === 'blue') {
-      batches.wall(x, 0.37, z, w, 0.74, d, 0xbfbcb5)
-      b(x, 0.78, z, w + 0.07, 0.11, d + 0.07, 0x31393d)
-      for (let j = -2; j <= 2; j++) {
-        place('shrub_02', x + j * w * 0.175, 0.71, z, w * 0.29, h - 0.64, d * 0.89, j)
-      }
-      continue
-    }
-    if (type === 'crate') {
-      const style = (objectNo++ + index) % 5
-      if (w > d * 1.4) {
-        place('concrete_road_barrier', x, 0, z, w, h, d * 0.62, 0, true)
-      } else if (style === 1 || style === 0) {
-        place(
-          'namaqualand_boulder_04',
-          x,
-          -0.14,
-          z,
-          w * 1.07,
-          h + 0.16,
-          d * 1.06,
-          objectNo % 2 ? Math.PI : 0,
-          true,
-        )
-      } else if (style === 2) {
-        for (let dx of [-1, 1])
-          for (let dz of [-1, 1])
-            place(
-              'barrel_03',
-              x + dx * w * 0.245,
-              0,
-              z + dz * d * 0.245,
-              w * 0.47,
-              h * (dx === dz ? 1 : 0.91),
-              d * 0.47,
-              dx * dz * 0.12,
-              true,
-            )
-      } else if (style === 3) {
-        sandbags(x, z, w, d, h)
-      } else {
-        for (let s of [-1, 1])
-          for (let j = 0; j < 2; j++)
-            place(
-              'wooden_military_crate',
-              x,
-              (h * j) / 2,
-              z + s * d * 0.245,
-              w,
-              h * 0.5,
-              d * 0.49,
-              s * j * 0.065,
-              true,
-            )
-      }
-      continue
-    }
-    if (type === 'red' || type === 'blue') {
-      const style = index === 21 ? 3 : (cargoNo++ + index) % 4
-      if (style === 0) {
-        // Twin storage vessels with reinforcing bands, a catwalk and pipework.
-        const cross = w > d,
-          n = 2,
-          len = Math.max(w, d),
-          r = Math.min(w, d) * 0.97
-        for (let j = 0; j < n; j++) {
-          const off = ((j + 0.5) / n - 0.5) * len
-          const px = x + (cross ? off : 0),
-            pz = z + (cross ? 0 : off)
-          const tw = cross ? len / n : r,
-            td = cross ? r : len / n
-          b(px, h * 0.46, pz, tw, h * 0.86, td, 0xaaa798, rod)
-          b(px, h * 0.887, pz, tw * 0.96, h * 0.19, td * 0.96, 0x909188, orb)
-          for (let dy of [0.08, 0.21, 0.71, 0.87])
-            b(px, h * dy, pz, tw + 0.06, 0.067, td + 0.06, 0x53524a, rod)
-          b(px, h * 0.62, pz, tw + 0.017, 0.19, td + 0.017, 0x963f25, rod)
-          b(px, h + 0.026, pz, 0.38, 0.19, 0.38, steel, rod)
-          b(px, h + 0.19, pz, 0.11, 0.39, 0.11, ash, rod)
-        }
-        b(x, h + 0.38, z, cross ? len * 0.55 : 0.105, 0.105, cross ? 0.105 : len * 0.55, ash)
-        b(x, 0.23, z, w, 0.46, d, 0x74716c)
-        continue
-      }
-      if (style === 1 && region === 0) {
-        const horizontal = w > d
-        for (let s of [-1, 1]) {
-          const px = x + (horizontal ? s * w * 0.224 : 0),
-            pz = z + (horizontal ? 0 : s * d * 0.224)
-          place(
-            'namaqualand_boulder_04',
-            px,
-            -0.22,
-            pz,
-            horizontal ? w * 0.62 : w * 1.04,
-            h * (s === 1 ? 1 : 0.89) + 0.22,
-            horizontal ? d * 1.04 : d * 0.62,
-            s === 1 ? Math.PI : 0,
-            true,
-          )
-        }
-        continue
-      }
-      if (style === 2 && Math.max(w, d) < 4) {
-        const rot = w > d ? Math.PI / 2 : 0
-        place(
-          'old_military_compressor',
-          x,
-          0.55,
-          z,
-          Math.min(w, d) * 0.97,
-          h - 0.5,
-          Math.max(w, d),
-          rot,
-          true,
-        )
-        b(x, 0.28, z, w, 0.56, d, 0x848378)
-        continue
-      }
-    }
-    if (type === 'wall' && (w < d || region === 0)) {
-      const wide = w > d
-      batches.wall(x, 0.58, z, w, 1.16, d, 0xb0a999)
-      const span = wide ? w : d,
-        segments = Math.ceil(span / 3.4),
-        len = span / segments
-      for (let k = 0; k < segments; k++) {
-        const v = (k + 0.5) * len - span / 2
-        const px = wide ? v : x - Math.sign(x) * 0.86,
-          pz = wide ? z - Math.sign(z) * 0.86 : v
-        place('modular_chainlink_fence', px, 1.13, pz, len, 2.3, 0.086, wide ? 0 : Math.PI / 2)
-        b(px - (wide ? len * 0.5 : 0), 2.27, pz - (wide ? 0 : len * 0.5), 0.083, 2.55, 0.083, 0x4e514e, rod)
-      }
-      continue
-    }
-    let col = { wall: ash, station: ice, red, blue: cargo, relay: steel, crate: 0x776958 }[type]
-    const shell =
-      type === 'crate' ? batches.wood : type === 'red' || type === 'blue' ? batches.cargo : batches.wall
-    if (type === 'relay') {
-      // The antenna stands on a stepped round plinth.
-      for (let j = 0; j < 3; j++) b(x, 0.22 + j * 0.4, z, w - j * 0.21, 0.435, d - j * 0.21, 0x85837b, rod)
-      b(x, 1.96, z, w * 0.86, 1.74, d * 0.86, 0x536069, rod)
-      b(x, 2.69, z, w * 0.91, 0.16, d * 0.91, 0xd5a34c, rod)
-      b(x, 2.98, z, w * 0.89, 0.42, d * 0.89, 0x343b41, rod)
-      mast(x, h, z, 8)
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6
-        b(x + Math.cos(a) * w * 0.434, 1.9, z + Math.sin(a) * d * 0.434, 0.09, 1.58, 0.09, steel, rod)
-      }
-      continue
-    }
-    shell(x, h / 2, z, w, h, d, type === 'wall' ? 0x93918b : type === 'station' ? 0xbab7a9 : col)
-    // Contact darkening along the ground even when dynamic shadows are off.
-    b(x, 0.06, z, w + 0.04, 0.14, d + 0.04, 0x393833)
-    b(x, h + 0.045, z, w + 0.08, 0.09, d + 0.08, region === 0 ? ice : ash)
-    if (type === 'wall') {
-      for (let j = -15; j <= 15; j += 10) {
-        const px = x + (w > d ? j : -Math.sign(x) * 1.065)
-        const pz = z + (w > d ? -Math.sign(z) * 1.065 : j)
-        place(
-          'power_box_01',
-          px,
-          0.94,
-          pz,
-          0.54,
-          0.73,
-          0.23,
-          w > d ? (z > 0 ? Math.PI : 0) : (-Math.sign(x) * Math.PI) / 2,
-        )
-      }
-      for (let j = -16; j <= 16; j += 8) {
-        const px = x + (w > d ? j : 0),
-          pz = z + (w > d ? 0 : j)
-        b(px, 3.46, pz, 0.055, 1, 0.055, steel)
-        b(px, 3.85, pz, w > d ? 0.64 : 0.17, 0.14, w > d ? 0.17 : 0.64, ink)
-        b(px, 3.79, pz, w > d ? 0.55 : 0.185, 0.059, w > d ? 0.185 : 0.55, 0xffdfb1, cube, 0, 0, 0, false)
-      }
-      for (let j = 0; j < 3; j++) b(x, 3.15 + j * 0.19, z, w > d ? w : 0.023, 0.022, w > d ? 0.023 : d, ink)
-      for (let j = -16; j <= 16; j += 4)
-        b(
-          x + (w > d ? j : 0),
-          1.56,
-          z + (w > d ? 0 : j),
-          w > d ? 0.23 : w + 0.14,
-          3.12,
-          w > d ? d + 0.14 : 0.23,
-          steel,
-        )
-    } else if (type === 'red' || type === 'blue') {
-      for (let j = -w / 2 + 0.16; j < w / 2; j += 0.32) shell(x + j, h / 2, z, 0.095, h - 0.18, d + 0.07, col)
-      for (let j = -d / 2 + 0.16; j < d / 2; j += 0.32) shell(x, h / 2, z + j, w + 0.07, h - 0.18, 0.11, col)
-      for (let side of [-1, 1]) {
-        for (let j of [-0.37, -0.12, 0.12, 0.37]) {
-          const px = x + j * w,
-            pz = z + side * (d / 2 + 0.069)
-          b(px, h * 0.5, pz, 0.036, h * 0.9, 0.04, 0xacb0ad, rod)
-          for (let y of [0.32, 1.17, h - 0.32]) b(px, y, pz, 0.09, 0.082, 0.06, ink)
-        }
-        for (let j of [-1, 1]) b(x + j * (w / 2 - 0.048), h / 2, z + (side * d) / 2, 0.098, h, 0.1, steel)
-      }
-      for (let j of [0.12, h - 0.12]) b(x, j, z, w + 0.14, 0.12, d + 0.14, steel)
-    } else if (type === 'crate') {
-      for (let j of [-1, 1]) {
-        b(x + j * w * 0.36, h / 2, z, 0.12, h, d + 0.04, steel)
-        b(x, h / 2, z + j * d * 0.36, w + 0.04, h, 0.12, steel)
-      }
-      b(x, h * 0.72, z, w + 0.055, 0.09, d + 0.055, amber)
-    } else {
-      b(x, 0.24, z, w + 0.08, 0.48, d + 0.08, steel)
-      b(x, h - 0.2, z, w + 0.32, 0.28, d + 0.32, ink)
-      b(x, h - 1, z, w + 0.04, 0.88, d + 0.04, 0x253544)
-      for (let side of [-1, 1]) {
-        b(x + side * (w * 0.5 + 0.035), h - 1.15, z, 0.06, 0.046, d, ash)
-        for (let j = -d * 0.5 + 0.3; j < d * 0.5; j += 0.91)
-          b(x + side * (w * 0.5 + 0.035), h - 1, z + j, 0.06, 0.91, 0.052, ink)
-        const px = x - w * 0.5 + 0.49
-        b(px, 1, z + side * (d * 0.5 + 0.065), 0.8, 2, 0.053, steel)
-        b(px, 1.62, z + side * (d * 0.5 + 0.098), 0.61, 0.32, 0.03, ink)
-        b(px + 0.25, 1, z + side * (d * 0.5 + 0.12), 0.14, 0.038, 0.038, ash)
-        b(px, 2.13, z + side * (d * 0.5 + 0.13), 0.66, 0.05, 0.14, 0xffe4a5, cube, 0, 0, 0, false)
-      }
-      for (let j = -w / 2; j <= w / 2; j += 1) b(x + j, h - 1, z, 0.072, 0.92, d + 0.085, ash)
-      b(x, h - 1.52, z, w + 0.11, 0.1, d + 0.11, 0x6e6e6a)
-      for (const s of [-1, 1]) {
-        const doorH = Math.min(3.02, h - 1.57)
-        place(
-          'rollershutter_door',
-          x + s * (w / 2 + 0.13),
-          0,
-          z,
-          Math.min(3, d * 0.82),
-          doorH,
-          0.235,
-          (-s * Math.PI) / 2,
-        )
-        for (let dy = 0.1; dy < doorH; dy += 0.109)
-          b(x + s * (w / 2 + 0.16), dy, z, 0.064, 0.094, Math.min(2.86, d * 0.76), 0x697174)
-        for (let t of [-1, 1])
-          b(x + s * (w / 2 + 0.16), doorH / 2, z + t * Math.min(1.46, d * 0.384), 0.13, doorH, 0.11, 0x41484a)
-        const slope = 0.37
-        const span = (w * 0.5 + 0.37) / Math.cos(slope)
-        const top = h + span * 0.5 * Math.sin(slope)
-        b(
-          x + s * (w * 0.25 + 0.185),
-          top,
-          z,
-          span,
-          0.14,
-          d + 0.62,
-          region === 0 ? ice : 0x4c545c,
-          cube,
-          0,
-          0,
-          -s * slope,
-        )
-        for (let k = -d / 2 - 0.24; k <= d / 2 + 0.24; k += 0.4)
-          b(x + s * (w * 0.25 + 0.185), top + 0.076, z + k, span, 0.052, 0.035, ash, cube, 0, 0, -s * slope)
-        for (let i = 0; i < 12; i++) {
-          const dy = ((w * 0.5 + 0.37) * Math.tan(slope)) / 12
-          b(x, h + (i + 0.42) * dy, z + s * d * 0.5, (w + 0.62) * (1 - i / 12), dy + 0.01, 0.11, 0x68675f)
-        }
-        const px = x + s * (w * 0.5 - 0.07)
-        b(px, h * 0.51, z - d / 2 - 0.1, 0.1, h, 0.1, 0x595852, rod)
-        for (let j = 0.4; j < h; j += 1.1) b(px, j, z - d / 2 - 0.1, 0.13, 0.05, 0.13, ink, rod)
-      }
-      if (type === 'station') {
-        b(x, h + 0.57, z, 0.49, 1.63, 0.5, ash)
-        for (let s of [-1, 1]) {
-          if (h > 4) sign(x, 2.69, z + s * (d / 2 + 0.095), x > 0 ? 'B / 02' : 'A / 01', s < 0)
-          b(x + s * (w * 0.5 - 0.2), h / 2, z, 0.3, h, d + 0.16, red)
-        }
-        if (h > 4 && x > 0) mast(x + Math.min(w / 4, 1.8), h, z, 4.5)
-      } else {
-        mast(x, h, z, 10)
-        for (let i = -2; i <= 2; i++) b(x + i * 0.7, 1, z, 0.29, 1.03, d + 0.08, red, cube, 0, 0, -0.4)
-      }
-    }
-  }
-  if (region === 0 && index !== 0) {
-    for (let x of [-24, 24]) {
-      far(x, 6, -12, 0.56, 12, 0.56, steel)
-      far(x, 12, -12, 0.48, 0.5, 4, steel)
-    }
-    for (let i of [-1, 1]) far(0, 12, -12 + i * 1.7, 64, 0.055, 0.055, ink)
-    for (let x of [-14, 8, 28]) {
-      far(x, 11, -10.3, 0.13, 2, 0.13, ink)
-      far(x, 9.6, -10.3, 2.4, 2.2, 1.9, red)
-      far(x, 9.85, -10.3, 2.47, 0.98, 1.97, steel)
-      far(x, 10.76, -10.3, 2.5, 0.16, 2, ice)
-    }
-  }
-  finishWorld()
-  bags.end()
-  scene.userData.bagGeo = bagGeo
-  scene.userData.bagMat = bagMat
+  harbor(scene, index, blocks, batches, far, mobile)
+  for (const batch of Object.values(batches)) batch.end()
+  far.end()
 }
 // Lightweight fallback when an asset request fails.
 function fallbackOperator(root) {
@@ -806,6 +359,34 @@ export function createView(canvas, mobile) {
     scene.backgroundRotation.y = index === REDOUBT ? -1.89 : 0.6
     scene.environmentRotation.y = scene.backgroundRotation.y
     scene.backgroundIntensity = index === REDOUBT ? 1.38 : 1
+    if (region === 0) {
+      sun.position.set([28, -23, 18, 26, -22, 16][index], 24, index === 0 ? -17 : 16)
+      sun.color.setHex([0xffeed6, 0xffcd93, 0xe8f3ff, 0xffdbb4, 0xffebd6, 0xc9e2ff][index])
+      sun.intensity = [3.8, 4.25, 2.5, 4.25, 3.3, 1.54][index]
+      scene.environmentIntensity = 0.72
+      scene.backgroundIntensity = index === 5 ? 1.15 : 1.27
+      if (index === 5 || index === 2) {
+        // A translucent layer of wind-blown haze softens the distant sky
+        // without lowering contrast across the combat lanes.
+        const veil = new T.Mesh(
+          new T.SphereGeometry(106, 24, 14),
+          new T.MeshBasicMaterial({
+            color: 0xd2e3f1,
+            transparent: true,
+            opacity: index === 5 ? 0.91 : 0.38,
+            fog: false,
+            side: T.BackSide,
+            depthWrite: false,
+          }),
+        )
+        veil.renderOrder = -10
+        arena.add(veil)
+      }
+      arena.fog = new T.FogExp2(
+        index === 1 ? 0xe8d6cb : 0xd2e3f1,
+        [0.016, 0.021, 0.032, 0.018, 0.026, 0.044][index],
+      )
+    }
     if (region === 1 && index !== REDOUBT) {
       sun.position.set([26, -29, 21, 17, -17][index - 6], 23, 15)
       sun.color.setHex(0xffe4c3)
@@ -930,6 +511,8 @@ export function createView(canvas, mobile) {
   function draw(g, me, i, dt) {
     setMap(g.map)
     updateZone(g.relay, me)
+    arena.userData.lift?.(-g.time)
+    arena.userData.snow?.(g)
     if (arena.userData.flags) for (const flag of arena.userData.flags) flag.value += dt
     if (arena.userData.dish)
       arena.userData.dish.rotation.y = 2.48 + Math.sin(performance.now() * 0.00028) * 0.61
