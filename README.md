@@ -4,9 +4,9 @@
 
 Riftline is an original first-person arena shooter for 1–8 players. Run a private room with friends on phones and computers, fill empty slots with bots, or practice solo.
 
-![Redoubt in a live desktop practice match](docs/redoubt.jpg)
+![Redoubt courtyard in a staged desktop duel with the HUD hidden](docs/courtyard.jpg)
 
-[Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
+[Desktop practice HUD](docs/redoubt.jpg) · [Landscape touch controls in Chrome emulation](docs/redoubt-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
 [Timberline in a staged desktop render](docs/timberline.jpg) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 

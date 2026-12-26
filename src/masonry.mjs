@@ -3,10 +3,11 @@ import { finishTile } from './finishes.mjs'
 // Reuse the roughness and cloud channels of the equipment texture. Stains
 // belong to the world so adjacent pieces of the same wall weather together.
 const cache = new WeakMap()
-export function masonry(source) {
-  if (cache.has(source)) return cache.get(source)
+export function masonry(source, plaster, round) {
+  const coated = plaster && source.name.includes('_wall_')
+  const profile = !coated ? 'trim' : round ? 'tower' : 'rampart'
   const m = source.clone()
-  m.customProgramCacheKey = () => 'fort-stone'
+  m.customProgramCacheKey = () => 'fort-stone-' + profile
   m.onBeforeCompile = (shader) => {
     shader.uniforms.dirt = { value: finishTile() }
     shader.vertexShader =
@@ -52,7 +53,7 @@ export function masonry(source) {
     `,
       )
   }
-  cache.set(source, m)
+  if (coated) coat(m, plaster, round)
   return m
 }
 
@@ -130,4 +131,66 @@ export function frosted(source) {
   }
   snowCache.set(source, m)
   return m
+}
+
+// Project limewash in metres, independent of the UV scale of the scanned
+// masonry. Six repeats around a battery keep the texture continuous at +/- pi.
+function coat(m, plaster, round) {
+  const base = m.onBeforeCompile
+  m.onBeforeCompile = (shader) => {
+    base(shader)
+    shader.uniforms.renderPaint = { value: plaster.paint }
+    shader.uniforms.renderRelief = { value: plaster.relief }
+    if (round)
+      shader.vertexShader =
+        'varying vec2 vRadial;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvRadial=(mat3(instanceMatrix)*position).xz;',
+        )
+    shader.fragmentShader =
+      (round ? 'varying vec2 vRadial;\n' : '') +
+      'uniform sampler2D renderPaint,renderRelief;\n' +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `
+      #include <normal_fragment_maps>
+      vec3 outwardWall=nonPerturbedNormal*mat3(viewMatrix);
+      ${
+        round
+          ? `
+      vec2 radial=normalize(vRadial);
+      vec2 uvCoat=vec2(atan(radial.x,radial.y)*.95492966,vFort.y*.31);
+      vec2 axis=vec2(radial.y,-radial.x);
+      `
+          : `
+      vec2 uvCoat=plane*vec2(.28,.322);
+      vec2 axis=vec2(outwardWall.z,-outwardWall.x);
+      axis*=sign(axis.x+axis.y);
+      `
+      }
+      // Let the substrate break through in broad patches. The second scale
+      // of wear hides the repeat of the photographed brickwork.
+      float erosion=texture2D(dirt,vFort.xz*.087+vFort.y*vec2(.046,-.17)).b;
+      uvCoat.y+=(erosion-.5)*.115;
+      vec3 lime=texture2D(renderPaint,uvCoat).rgb;
+      vec3 detail=texture2D(renderRelief,uvCoat).rgb*2.-1.;
+      float tideLine=vFort.y+.027*(dust.r-.5)+.02*(stain-.5);
+      float salt=smoothstep(.0,.56,level);
+      float washed=age*.34+dust.r*.08+lime.g*.36+.18*hue+erosion*.33;
+      float bond=smoothstep(.426,.478,washed);
+      float coatWeight=bond*salt*(1.-smoothstep(2.9,5.6,level))*(1.-smoothstep(.14,.52,abs(outwardWall.y)));
+      vec3 plasterColor=lime*vec3(1.24,1.02,.83);
+      vec3 stripe=mix(vec3(.143,.52,.64),vec3(.78,.269,.164),smoothstep(-1.,1.,vFort.z));
+      float paint=1.-smoothstep(1.055,1.08,tideLine);
+      paint+=1.-smoothstep(.011,.024,abs(tideLine-1.165));
+      plasterColor*=mix(vec3(1.),stripe,paint*smoothstep(.41,.508,washed));
+      plasterColor*=mix(.63,1.,salt)*mix(1.1,.62,drip);
+      diffuseColor.rgb=mix(diffuseColor.rgb,plasterColor*light*(1.-arch*.59),coatWeight*.92);
+      vec3 delta=vec3(detail.x*axis.x,detail.y,detail.x*axis.y);
+      vec3 coatNormal=normalize(nonPerturbedNormal+mat3(viewMatrix)*delta*.9);
+      normal=normalize(mix(normal,coatNormal,coatWeight*.78));
+    `,
+      )
+  }
 }

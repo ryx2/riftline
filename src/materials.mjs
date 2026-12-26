@@ -42,6 +42,11 @@ export function landscape(arena, region, mobile, fortress = false) {
     arena.userData.texturesReady = new Promise((resolve) => {
       manager.onLoad = resolve
     })
+  if (fortress)
+    arena.userData.plaster = {
+      paint: load(loader, 'plaster_diff'),
+      relief: load(loader, 'plaster_nor_gl', false),
+    }
   const sky = fortress ? 'kloofendal_38d' : panoramas[region]
   // Only the visible sky needs the large panorama. The reflection atlas
   // is filtered offline and reused at all material roughness levels.
@@ -154,6 +159,8 @@ export function unload(arena) {
   arena.userData.disposeBags?.()
   arena.userData.disposeSnow?.()
   arena.userData.range?.dispose()
+  arena.userData.plaster?.paint.dispose()
+  arena.userData.plaster?.relief.dispose()
   arena.background.dispose()
   arena.userData.groundContact?.dispose()
   arena.userData.skyLight?.dispose()
