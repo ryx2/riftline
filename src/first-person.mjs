@@ -85,11 +85,12 @@ export function firstPersonBody(scene, source, mobile) {
     uniforms.skyAccess.value = skyAt(arena.userData.skyLight, p.x, p.z, 6 + Math.round(root.position.y * 5))
     fixtureAt(arena.userData.fixtures, p.x, p.z, uniforms.lamps.value)
     const slide = skid(p)
-    actor.update(game, p, dt, dx, dz, jump, undefined, slide, phase)
+    const plant = actor.update(game, p, dt, dx, dz, jump, undefined, slide, phase)
     // Don't submit geometry below the bottom edge of the view.
     skin.visible = gear.visible = slide > 0 || p.pitch - (camera.fov * Math.PI) / 360 < -0.7
     const beam = mobile ? (directAt(arena.userData.skyLight, p.x, p.z) ?? sunlight(p.x, p.z, sun)) : 1
     feet.add(actor, sun, beam, camera)
+    arena.userData.track?.(actor, p, plant, slide > 0.2, jump)
     arena.userData.reflectPlayer?.(actor, camera)
   }
   return { root, actor, update }
