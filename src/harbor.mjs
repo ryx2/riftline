@@ -1,3 +1,4 @@
+import { causeway, reservoir, portal, portSigns } from './quay.mjs'
 import { dockLoads } from './freight.mjs'
 import * as T from 'three'
 import { siding } from './panels.mjs'
@@ -16,16 +17,25 @@ const colors = [
   [2, 0, 4],
   [1, 4, 0, 2],
 ]
-const pipe = new T.CylinderGeometry(0.5, 0.5, 1, 10)
+const slim = new T.CylinderGeometry(0.5, 0.5, 1, 10)
+const tank = new T.CylinderGeometry(0.5, 0.5, 1, 24)
 const sides = [-1, 1]
 const half = Math.PI / 2
 
 // Port buildings and loads share the simulator's footprints. Two texture
 // sheets cover everything from shipping seals to the quay retaining wall.
 export function harbor(scene, index, blocks, batches, far, mobile, place) {
+  const pipe = index === 25 ? tank : slim
   const steel = batches.steel
   const cargo = siding(scene, 'containers.webp', 3, 3, 0.21)
-  const panel = siding(scene, 'dockyard.webp')
+  const panel = siding(
+    scene,
+    'dockyard.webp',
+    3,
+    3,
+    0.13,
+    index === 23 || index === 25 ? (image) => portSigns(image, index) : undefined,
+  )
   let seed = index * 713
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const palette = colors[index - 21]
@@ -176,6 +186,10 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
   let n = 0
   for (const o of blocks) {
     if (o.type === 'wall') quay(o)
+    else if (o.type === 'tower') reservoir(o, steel, pipe, panel)
+    else if (o.type === 'portal') portal(o, steel, pipe, panel)
+    else if (o.type === 'support' || o.type === 'cab') continue
+    else if (o.type === 'deck' || o.type === 'bulwark') causeway(o, batches)
     else if (o.type === 'crate') pallet(o, n++)
     else if (o.type === 'station' || o.type === 'relay') warehouse(o)
     else load(o.x, 0, o.z, o.w, o.h, o.d, pick(), true)
@@ -274,6 +288,23 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     for (let i = 0; i < 3; i++) far(x, 15 + i * 1.25, z, 4.35 - i, 0.16, 0.24, ivory)
   }
   vessel(mirror * 6, 28)
+  if (index === 25) {
+    // Refinery beyond the tank farm. Keep the horizon below the crane booms.
+    for (let i = -4; i <= 4; i++) {
+      const x = i * 6,
+        h = 8 + ((i * i * 5 + 1) % 7),
+        z = -34 + Math.cos(i * 5) * 3
+      far(x, 4, z, 6, 8, 6, 0x828181)
+      steel(x, h / 2, z, 3.6, h, 3.6, 0xbdb9b2, pipe)
+      steel(x, h - 0.73, z, 3.7, 0.84, 3.7, oxide, pipe)
+      for (let j = 0; j < 3; j++) {
+        far(x + j * 0.71, h + 1, z, 0.34, 3 + j, 0.34, iron)
+        far(x + j * 0.71, h + 2 + j * 0.5, z, 0.36, 0.4, 0.36, oxide)
+      }
+      for (let j = 0; j < 3; j++) far(x, 8.35 + j * 0.59, -29, 6.2, 0.24, 0.27, j === 1 ? oxide : iron)
+      far(x, 6, -29, 0.33, 8, 0.38, iron)
+    }
+  }
   for (const x of [-22.6, 22.6])
     for (const z of [-16, 16]) {
       const y = 9 + random() * 2

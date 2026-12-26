@@ -1,3 +1,4 @@
+import { floorAt, ground, topAt } from './elevation.mjs'
 import { silhouettes } from './silhouette.mjs'
 import * as T from 'three'
 
@@ -49,7 +50,10 @@ export function contacts(scene, mobile) {
       const a = j & 1 ? 1 : -1,
         b = j < 2 ? -1 : 1
       const d = a * (half + 1)
-      p.setXYZ(n, (x + u) * 0.5 + r * (c * d - s * b), 0.008, (z + v) * 0.5 + r * (s * d + c * b))
+      const px = (x + u) * 0.5 + r * (c * d - s * b),
+        pz = (z + v) * 0.5 + r * (s * d + c * b)
+      const floor = floorAt(x, z)
+      p.setXYZ(n, px, (floor ? topAt(floor, px, pz) : 0) + 0.008, pz)
       uv.setXYZW(n++, d, b, half, alpha)
     }
   }
@@ -64,7 +68,7 @@ export function contacts(scene, mobile) {
     for (const leg of legs) {
       a.setFromMatrixPosition(leg.boot.matrixWorld)
       b.set(0, 0, -0.19).applyMatrix4(leg.boot.matrixWorld)
-      const lift = Math.max(0, a.y - 0.11)
+      const lift = Math.max(0, a.y - ground(a.x, a.z) - 0.11)
       patch(a.x, a.z, b.x, b.z, 0.128 + 0.42 * lift, 0.79 * Math.max(0, 1 - 4.4 * lift))
     }
   }

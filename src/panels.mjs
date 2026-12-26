@@ -3,7 +3,7 @@ import { assetURL } from './materials.mjs'
 
 // Bake exterior panels into a single indexed mesh per texture sheet. Each
 // panel is placed in a local frame whose positive Z points out of the wall.
-export function siding(root, file, cols = 3, rows = 3, metalness = 0.13) {
+export function siding(root, file, cols = 3, rows = 3, metalness = 0.13, decorate) {
   const map = new T.Texture()
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -12,7 +12,7 @@ export function siding(root, file, cols = 3, rows = 3, metalness = 0.13) {
     const ready = new T.ImageLoader()
       .loadAsync(assetURL(file))
       .then((image) => {
-        map.image = image
+        map.image = decorate ? decorate(image) : image
         map.needsUpdate = true
       })
       .catch(() => {

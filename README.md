@@ -70,6 +70,10 @@ Four Metro maps have new routes. These previews use the touch renderer with the 
 
 [Watch four seconds of cover hits](docs/cover-hits.mp4) in a scripted mobile render. Shoot into a basket from above to split the fruit or fire at cement bags to kick up powder. These are local effects based on confirmed shot endpoints. Fruit resets at the start of the next round or when you rejoin. Pieces can differ between devices and never change damage or cover.
 
+Take the high route in **Match → High Tide** or **Breakwater**. Follow the chevrons on the radar to climb the seawall under the crane or cross the causeway above the fuel tanks. Crouch behind the taller plates to reload. Watch both ends of the ramp.
+
+[Seawall on High Tide](src/assets/map23.webp) · [Tank farm on Breakwater](src/assets/map25.webp) — staged phone-renderer views with the HUD hidden.
+
 [Drydock on desktop](docs/port-desktop.jpg) · [Fruit baskets](docs/produce.jpg) · [Cement bags](docs/port-cover.jpg) · [Steel drums](docs/drums.jpg) — staged views. The last three use the mobile renderer. The five city maps and four port maps use individual pieces on pallets. Movement and line-of-sight tests use the original cover footprint. Small gaps between pieces still block rounds.
 
 [Lanterns at Night Market](docs/market-stalls.jpg) · [Under the Drydock bridge](docs/under-cover.jpg) · [Out on the quay](docs/quay.jpg) — staged views using the mobile renderer. Watch the glint on the rifle change as you walk out from under the roof.

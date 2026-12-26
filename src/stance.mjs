@@ -1,3 +1,4 @@
+import { ground } from './elevation.mjs'
 // The host and the guest advance the same transition locally. Pack the linear
 // phase in snapshots so rendering, sight and hit detection share one curve.
 export const EYE = 1.56
@@ -17,7 +18,7 @@ export function slideBetween(from, to, t) {
   return (b > a ? SLIDE : a) * (1 - t) + b * t
 }
 export const lowering = (p) => DROP * bend(p) + 0.135 * skid(p)
-export const eye = (p) => EYE - lowering(p)
+export const eye = (p) => ground(p.x, p.z) + EYE - lowering(p)
 
 export function stance(p, input, dt) {
   p.duck = Math.max(0, Math.min(1, (p.duck ?? 0) + dt * (input.crouch ? 5.8 : -4.9)))

@@ -1,3 +1,4 @@
+import { ground } from './elevation.mjs'
 import { slices } from './slices.mjs'
 import * as T from 'three'
 import { finishTile } from './finishes.mjs'
@@ -243,7 +244,7 @@ export function impacts(scene, mobile) {
   // Reuse the impact batch and its particle budget for ground friction.
   function dust(p, yaw) {
     const loose = region === 0 || region === 1 || region === 3
-    origin.set(p.x, 0.046, p.z)
+    origin.set(p.x, ground(p.x, p.z) + 0.046, p.z)
     velocity.set(-Math.sin(yaw) * 0.72, 0.14, Math.cos(yaw) * 0.72)
     tint.setHex([0xe7f1ff, 0xc7ab8b, 0x665a55, 0x958063, 0x978c82][region])
     put(1, loose ? 0.58 : 0.31, loose ? 0.63 : 0.34)

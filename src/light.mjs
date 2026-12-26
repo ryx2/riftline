@@ -1,3 +1,4 @@
+import { ground } from './elevation.mjs'
 import * as T from 'three'
 import { wall, EYE } from './sim.mjs'
 
@@ -7,7 +8,7 @@ export function sunlight(x, z, sun) {
   const axis = sun.position
   const length = Math.hypot(axis.x, axis.z)
   if (length < 0.0001) return 1
-  return wall(x, EYE - 0.12, z, axis.x / length, axis.y / length, axis.z / length) < 70 ? 0 : 1
+  return wall(x, ground(x, z) + EYE - 0.12, z, axis.x / length, axis.y / length, axis.z / length) < 70 ? 0 : 1
 }
 
 // Use the existing world depth for short-range contact occlusion. Skip the

@@ -1,3 +1,4 @@
+import { floorAt, topAt } from './elevation.mjs'
 import * as T from 'three'
 
 // One small mask per operator, no depth buffer or full arena shadow redraw.
@@ -117,6 +118,8 @@ export function poseBatch() {
 export function silhouettes(scene) {
   const target = new T.WebGLRenderTarget(tile * cells.x, tile * cells.y, { depthBuffer: false })
   const { geometry, bones, frames, write } = poseBatch()
+  const planes = new T.InstancedBufferAttribute(new Float32Array(slots * 3), 3).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('grade', planes)
   const projection = new T.Vector2()
   const rigScene = new T.Scene()
   rigScene.background = new T.Color(0)
@@ -138,12 +141,16 @@ export function silhouettes(scene) {
    uniform vec2 sun,cells;
    uniform float span;
    attribute vec4 frame;
+   attribute vec3 grade;
    attribute vec3 links;
    varying vec2 local;
    ${skinPose}
    void main(){
       vec3 world=skinPose();
-      local=(world.xz-sun*max(world.y,0.)-frame.xy)/span+.5;
+      // Project onto the plane under the actor along the sunlight vector.
+      float rise=world.y-dot(grade,vec3(world.xz,1.));
+      float fall=max(0.,rise)/max(.1,1.-dot(grade.xy,sun));
+      local=(world.xz-sun*fall-frame.xy)/span+.5;
       vec2 cell=vec2(gl_InstanceID%4,gl_InstanceID/4);
       gl_Position=vec4((cell+local)/cells*2.-1.,0.,1.);
    }`,
@@ -159,6 +166,7 @@ export function silhouettes(scene) {
   rigScene.add(mask)
   const ground = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1, 1))
   ground.setAttribute('frame', frames)
+  ground.setAttribute('grade', planes)
   const shade = new T.Mesh(
     ground,
     new T.ShaderMaterial({
@@ -171,6 +179,7 @@ export function silhouettes(scene) {
    uniform vec2 cells;
    uniform float span;
    attribute vec4 frame;
+   attribute vec3 grade;
    varying vec2 coord;
    varying float density;
    void main(){
@@ -178,7 +187,7 @@ export function silhouettes(scene) {
     coord=(cell+uv)/cells;
     density=frame.w;
     vec2 center=position.xy*span+frame.xy;
-    gl_Position=projectionMatrix*viewMatrix*vec4(center.x,.004,center.y,1.);
+    gl_Position=projectionMatrix*viewMatrix*vec4(center.x,dot(grade,vec3(center,1.))+.004,center.y,1.);
    }`,
       fragmentShader: `
     uniform sampler2D mask;
@@ -205,6 +214,9 @@ export function silhouettes(scene) {
     const opacity =
       lit * Math.min(0.43, sun.intensity * 0.115) * (1 - T.MathUtils.smoothstep(distance, 16, 24))
     projection.set(sun.position.x / sun.position.y, sun.position.z / sun.position.y)
+    const floor = floorAt(center.x, center.z)
+    if (floor) planes.setXYZ(n, floor.gx, floor.gz, topAt(floor, 0, 0))
+    else planes.setXYZ(n, 0, 0, 0)
     const length = write(actor, n)
     frames.setXYZW(n++, center.x - 0.9 * projection.x, center.z - 0.9 * projection.y, length, opacity)
   }
@@ -212,7 +224,7 @@ export function silhouettes(scene) {
     shade.visible = n > 0
     mask.geometry.instanceCount = ground.instanceCount = n
     if (n) {
-      bones.needsUpdate = frames.needsUpdate = true
+      bones.needsUpdate = frames.needsUpdate = planes.needsUpdate = true
       const saved = renderer.getRenderTarget()
       renderer.setRenderTarget(target)
       renderer.render(rigScene, eye)

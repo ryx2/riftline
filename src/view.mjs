@@ -1,3 +1,4 @@
+import { ground } from './elevation.mjs'
 import { screenSize } from './phone.mjs'
 import { clearance } from './clearance.mjs'
 import { trails, stopAtCover } from './trails.mjs'
@@ -135,6 +136,7 @@ export function world(scene, index, mobile) {
     }
     ctx.restore()
     for (const o of blocks) {
+      if (o.base || o.type === 'deck') continue
       for (let i = 1; i <= 8; i++) {
         ctx.globalAlpha = 0.1 - i * 0.008
         let pad = i * 0.083
@@ -679,7 +681,11 @@ export function createView(canvas, mobile, onStep) {
     }
     camera.fov = baseFov + (guns[me.gun].zoom - 73) * focus + (4 * sprint + drift * 2.4) * (1 - zoom)
     camera.updateProjectionMatrix()
-    camera.position.set(me.x, me.hp ? eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : 0.54, me.z)
+    camera.position.set(
+      me.x,
+      me.hp ? eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : ground(me.x, me.z) + 0.54,
+      me.z,
+    )
     camera.rotation.set(me.pitch, -me.yaw, motion.roll * 0.15 - drift * 0.052 * (1 - zoom), 'YXZ')
     camera.updateMatrixWorld()
     lightRank = spill.intensity = 0
@@ -696,6 +702,7 @@ export function createView(canvas, mobile, onStep) {
       const dz = (pose.z - m.position.z) * blend
       m.position.x += dx
       m.position.z += dz
+      m.position.y = ground(m.position.x, m.position.z)
       let dragging = false
       if (pose.slide && p.hp && !jump) {
         if (!m.userData.sliding && footsteps) onStep(maps[g.map].region, m.position, me, 8, true)
@@ -719,6 +726,7 @@ export function createView(canvas, mobile, onStep) {
           arena.userData.skyLight,
           m.position.x,
           m.position.z,
+          6 + Math.round(m.position.y * 5),
         )
         fixtureAt(
           arena.userData.fixtures,
@@ -858,7 +866,7 @@ export function createView(canvas, mobile, onStep) {
     strikes.advance(dt)
     // Keep light direction consistent between the two render passes.
     handSun.sync(sun, camera)
-    const cover = skyAt(arena.userData.skyLight, me.x, me.z)
+    const cover = skyAt(arena.userData.skyLight, me.x, me.z, 6 + Math.round(ground(me.x, me.z) * 5))
     hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
     handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
     fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor)
