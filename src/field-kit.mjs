@@ -1,3 +1,4 @@
+import { handleZ } from './grip.mjs'
 import { glove } from './gloves.mjs'
 import * as T from 'three'
 import { finish } from './finishes.mjs'
@@ -59,11 +60,6 @@ function dial(texture) {
   return watchFace
 }
 const dialGeo = new T.CircleGeometry(0.052, 48)
-// Longitudinal centers of each modeled pistol grip, sampled at the palm.
-const handleZ = [
-  -124, -157, -114, -108, -127, -129, -129, -124, -138, -114, -108, -93, -163, -127, -119, -172, -115, -110,
-  -187, -90, -123, -126, -153, -114, -118, -169, -128, -105,
-]
 export function fieldKit(parent, grip, pack, texture, machined, body, index) {
   const g = new T.Group()
   parent.add(g)

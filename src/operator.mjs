@@ -1,3 +1,6 @@
+import { footwork } from './stride.mjs'
+import { outfit } from './equipment.mjs'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -90,16 +93,25 @@ function uniform(base, index) {
       vec2 uv=vec2(vRest.x+vRest.z*.69,vRest.y+vRest.z*.31);
       float cloud=texture2D(cloth,uv*1.54).b;
       float noise=texture2D(cloth,uv*3.8).r;
-      float camoPattern=smoothstep(.37,.41,cloud+noise*.07)*.63+.29;
-      camoPattern*=1.-.68*smoothstep(.59,.61,cloud);
+      float fleck=texture2D(cloth,floor(uv*136.)/136.*4.3).b;
+      float field=cloud*.55+fleck*.45+noise*.038;
+      float camoPattern=.18+.36*smoothstep(.45,.464,field)+.34*smoothstep(.51,.52,field);
+      camoPattern*=1.-.75*smoothstep(.576,.588,field);
+      camoPattern*=.52+.81*noise;
       float sleeve=step(.201,x)*step(1.03,h)*step(h,1.51);
       float trousers=step(.243,h)*step(h,.902)*step(x,.256);
       float helmet=step(1.761,h)*step(-.119,vRest.z);
       vec3 albedo=diffuseColor.rgb;
       float detail=clamp(albedo.r*12.+.42,.38,1.37);
-      diffuseColor.rgb*=1.27;
+      float vest=step(.979,h)*step(h,1.504)*(1.-sleeve);
+      float boot=1.-step(.243,h);
+      diffuseColor.rgb*=1.3;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.088,.068)*(.43+1.28*noise),boot*.72);
+      diffuseColor.rgb+=vec3(.032,.028,.02)*vest*(cloud+noise);
       diffuseColor.rgb+=dye*camoPattern*detail*(sleeve+trousers+helmet)*.82;
-      float tape=step(1.271,h)*step(h,1.344)*step(.228,x);
+      diffuseColor.rgb*=.81+.39*noise;
+      diffuseColor.rgb*=mix(.38,1.,smoothstep(0.,.14,h));
+      float tape=step(1.283,h)*step(h,1.327)*step(.228,x);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.154,.029)*detail*(.7+.56*noise),tape);
     `,
       )
@@ -108,7 +120,7 @@ function uniform(base, index) {
       `
       // Cool skylight on the silhouette and warm bounce from the stalls.
       float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
-      outgoingLight+=neon*(vec3(.13,.35,.5)*rim+diffuseColor.rgb*vec3(.66,.32,.18)+vec3(.42,.068,.01)*tape);
+      outgoingLight+=neon*(vec3(.096,.265,.365)*rim+diffuseColor.rgb*vec3(.66,.32,.18)+vec3(.42,.068,.01)*tape);
       #include <opaque_fragment>
     `,
     )
@@ -146,14 +158,83 @@ function limb(a, b, end) {
   }
 }
 
+// Convert the reduced armory to one shared draw per weapon, including
+// the sight. The basic class shapes remain available if this file fails.
+const detail = new WeakMap()
+export function remoteWeapons(scene) {
+  const arsenal = new Map()
+  scene.updateMatrixWorld()
+  for (const gun of guns) {
+    const mesh = scene.getObjectByName(gun.name)
+    if (!mesh?.isMesh) continue
+    const g = mesh.geometry
+    const point = new V(),
+      normal = new V(),
+      color = new T.Color()
+    const n = new T.Matrix3().getNormalMatrix(mesh.matrixWorld)
+    const pos = [],
+      normals = [],
+      colors = []
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      point.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mesh.matrixWorld)
+      pos.push(...point.toArray())
+      normal.fromBufferAttribute(g.attributes.normal, i).applyNormalMatrix(n)
+      normals.push(...normal.toArray())
+      color.fromBufferAttribute(g.attributes.color, i)
+      colors.push(...color.toArray())
+    }
+    const geo = new T.BufferGeometry()
+    for (const [key, data] of [
+      ['position', pos],
+      ['normal', normals],
+      ['color', colors],
+    ])
+      geo.setAttribute(key, new T.Float32BufferAttribute(data, 3))
+    geo.setIndex(g.index)
+    geo.computeBoundingBox()
+    const parts = [geo]
+    function sight(x, y, z, w, h, d, round = false) {
+      const p = round ? new T.CylinderGeometry(0.5, 0.5, 1, 12).rotateX(pi / 2) : new T.BoxGeometry()
+      p.scale(w, h, d).translate(x, y, z)
+      p.deleteAttribute('uv')
+      p.setAttribute(
+        'color',
+        new T.Float32BufferAttribute(Array(p.attributes.position.count * 3).fill(0.043), 3),
+      )
+      parts.push(p)
+    }
+    if (gun.type !== 'Pistol') {
+      sight(0, 0.052, -0.081, 0.049, 0.021, 0.166)
+      if (gun.type === 'Sniper' || gun.type === 'DMR') {
+        sight(0, 0.085, -0.08, 0.065, 0.065, 0.236, true)
+        sight(0, 0.085, -0.173, 0.084, 0.084, 0.071, true)
+        sight(0, 0.123, -0.05, 0.043, 0.034, 0.041)
+      } else {
+        for (const s of [-1, 1]) sight(0.025 * s, 0.086, -0.084, 0.009, 0.058, 0.044)
+        sight(0, 0.115, -0.084, 0.059, 0.009, 0.044)
+      }
+    }
+    arsenal.set(gun.name, { geo: mergeGeometries(parts), end: -geo.boundingBox.min.z - 0.048 })
+  }
+  return arsenal
+}
 export function loadOperators() {
   if (typeof Image === 'undefined') return
-  return new GLTFLoader().loadAsync(assetURL('operator.glb')).then(({ scene }) => scene)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const rig = loader.loadAsync(assetURL('operator.glb'))
+  const guns = loader
+    .loadAsync(assetURL('remote.glb'))
+    .then(({ scene }) => remoteWeapons(scene))
+    .catch(() => console.warn('Using basic weapon profiles'))
+  return Promise.all([rig, guns]).then(([{ scene }, library]) => {
+    if (library) detail.set(scene, library)
+    return scene
+  })
 }
 
 // Wraparound smoked lenses, fitted to the balaclava just above the bridge.
 const visor = new T.SphereGeometry(1, 20, 10).scale(0.116, 0.036, 0.066).translate(0, 0.175, -0.084)
-const visorMaterial = new T.MeshStandardMaterial({ color: 0x33261d, metalness: 0.67, roughness: 0.19 })
+const visorMaterial = new T.MeshStandardMaterial({ color: 0x835834, metalness: 0.71, roughness: 0.23 })
 export function poseOperator(root, source, index, mobile) {
   const rig = clone(source)
   root.add(rig)
@@ -163,6 +244,8 @@ export function poseOperator(root, source, index, mobile) {
   skin.castShadow = !mobile
   skin.receiveShadow = true
   skin.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.38)
+  const gear = outfit(skin, mobile)
+  const library = detail.get(source)
   const hips = byName('pelvis'),
     chest = byName('chest'),
     head = byName('head')
@@ -182,6 +265,22 @@ export function poseOperator(root, source, index, mobile) {
     pole = new V(),
     rot = new T.Quaternion(),
     euler = new T.Euler()
+  const contact = {
+    pelvis: hips,
+    head,
+    neck: new T.Object3D(),
+    legs: ['L', 'R'].map((side) => ({
+      boot: byName('boot' + side),
+      knee: byName('shin' + side),
+      hip: byName('thigh' + side),
+      arm: byName('arm' + side),
+      elbow: byName('forearm' + side),
+      hand: byName('hand' + side),
+    })),
+  }
+  head.add(contact.neck)
+  contact.neck.position.y = 0.19
+  const gait = footwork()
   let phase = index * 0.82,
     stride = 0,
     vx = 0,
@@ -193,11 +292,24 @@ export function poseOperator(root, source, index, mobile) {
     flinch = 0,
     health = 100,
     fall = 0
+  let side = 0,
+    front = 1,
+    high = 0,
+    braced = 0
+  function react(dx, dz, headshot) {
+    const angle = Math.atan2(dx, dz) - root.rotation.y
+    side = Math.sin(angle)
+    front = Math.cos(angle)
+    high = headshot ? 1 : 0
+    flinch = 1
+  }
   function update(game, p, dt, dx, dz, reset) {
     skin.material.userData.neon.value = maps[game.map]?.region === 2 ? 1 : 0
     const k = 1 - Math.exp(-14 * dt)
     if (reset) {
       vx = vz = stride = recoil = 0
+      side = high = braced = 0
+      front = 1
       health = p.hp
       fall = flinch = 0
       lastShot = p.shots
@@ -213,11 +325,18 @@ export function poseOperator(root, source, index, mobile) {
     const inv = dt > 0 && !reset ? 1 / dt : 0
     vx += (x * inv - vx) * k
     vz += (z * inv - vz) * k
-    const speed = Math.min(9, Math.hypot(vx, vz))
+    const velocity = Math.hypot(vx, vz)
+    const speed = Math.min(9, velocity)
+    if (velocity > speed) {
+      const scale = speed / velocity
+      vx *= scale
+      vz *= scale
+    }
     const walk = clamp(speed / 1.25, 0, 1)
     const run = clamp((speed - 2) / 4.4, 0, 1)
     stride += (walk - stride) * k
-    const cadence = 7.6 + run * 7.2
+    const heading = gait.orient(turn, vx, vz, dt, reset)
+    const cadence = 7.6 + run * 6.8 + Math.max(0, speed - 6.4) * 0.68
     phase = (phase + dt * cadence * walk) % (pi * 2)
     time += dt
     tilt += (p.pitch - tilt) * k
@@ -227,36 +346,50 @@ export function poseOperator(root, source, index, mobile) {
     const swing = Math.sin(phase),
       breath = Math.sin(time * 2.9)
     const contact = clamp(0.51 - speed * 0.047, 0.18, 0.5)
+    braced = recoil > 0 ? 0.28 : Math.max(0, braced - dt)
+    const hurry = run * (1 - clamp(braced * 9, 0, 1)) * (1 - reload)
+    const kickback = flinch * flinch * (1 - slump)
     const bob = -Math.cos(2 * phase - 2 * pi * contact) * stride
-    hips.position.set(0.024 * swing * stride, 0.896 - 0.058 * run + 0.029 * bob - slump * 0.49, slump * 0.096)
+    hips.rotation.y = heading
+    hips.position.set(
+      0.026 * swing * stride,
+      0.882 - 0.061 * run + 0.033 * bob - slump * 0.515,
+      slump * 0.096,
+    )
     chest.rotation.set(
-      -0.16 - run * 0.115 + 0.012 * breath + flinch * 0.16 - slump * 0.98,
-      -0.24 + 0.048 * swing * stride + flinch * 0.045,
-      -0.018 * vx - 0.048 + slump * 0.32,
+      -0.16 - run * 0.115 + 0.012 * breath + kickback * front * 0.18 - slump * 1.05,
+      -0.24 + 0.061 * swing * stride + kickback * side * 0.12 - heading * 0.86,
+      -0.018 * vx - 0.048 - kickback * side * 0.24 + slump * (side * 0.6 + 0.14),
       'YXZ',
     )
-    head.rotation.set(0.078 + tilt * 0.63 + run * 0.14 - 0.44 * slump, 0.24, -0.116 - 0.069 * flinch)
-    const { geo, end } = longarm(guns[p.gun].type)
+    head.rotation.set(
+      0.034 + kickback * front * high * 0.21 + tilt * 0.63 + run * 0.14 - 0.44 * slump,
+      0.24 - heading * 0.14,
+      -0.159 - (0.075 + high * 0.12) * kickback * side,
+    )
+    const gun = guns[p.gun]
+    const { geo, end } = library?.get(gun.name) ?? longarm(gun.type)
     weapon.geometry = geo
     weapon.userData.muzzle = -end - 0.062
     weapon.position.set(
-      0.056,
-      0.51 + 0.006 * breath - 0.124 * reload - 0.129 * run,
-      -0.307 + 0.033 * recoil + 0.035 * reload,
+      0.065 + 0.022 * swing * hurry,
+      0.529 + 0.005 * breath - 0.124 * reload - 0.085 * hurry + 0.018 * bob * run,
+      -0.293 + 0.036 * recoil + 0.035 * reload + 0.017 * swing * hurry,
     )
     weapon.rotation.set(
-      0.166 + tilt + 0.086 * recoil + 0.24 * reload - 0.136 * run - 0.61 * slump,
-      0.24 + 0.34 * reload,
-      -0.68 * reload,
+      0.166 + tilt + 0.086 * recoil + 0.24 * reload + 0.115 * run - 0.238 * hurry - 0.61 * slump,
+      0.24 + 0.34 * reload - heading * 0.14 + 0.106 * hurry,
+      -0.68 * reload + 0.167 * hurry,
       'YXZ',
     )
+    const step = { phase, stride, run, cadence, contact, vx, vz, dx: x, dz: z, slump }
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1
       const support = i === 0
       const reach = end < 0.3 ? 0.072 : 0.14
       target.set(
         support ? -0.038 : 0.038,
-        support ? -0.054 - 0.156 * reload : -0.077,
+        support ? -0.031 - 0.146 * reload : -0.082,
         support ? -reach + 0.102 * reload : 0.096,
       )
       target.applyQuaternion(weapon.quaternion).add(weapon.position)
@@ -265,25 +398,16 @@ export function poseOperator(root, source, index, mobile) {
         .setFromEuler(euler.set(support ? 0.99 : 0.41, support ? -0.43 : 0.54, support ? -0.62 : 0.24, 'YXZ'))
         .premultiply(weapon.quaternion)
       arms[i](target, pole, rot)
-      // Advance the planted boot at ground speed, then lift and cycle it forward.
-      const t = (phase / (2 * pi) + i * 0.5) % 1
-      const airborne = clamp((t - contact) / (1 - contact), 0, 1)
-      const lift = Math.sin(airborne * pi)
-      const progress = t < contact ? 0.5 - t / contact : airborne * airborne * (3 - 2 * airborne) - 0.5
-      const scale = (progress * stride * 2 * pi * contact) / cadence
-      target.set(
-        sign * (0.178 + 0.015 * stride) + vx * scale - hips.position.x,
-        0.11 + (0.114 + run * 0.095) * lift * stride - hips.position.y,
-        0.027 + sign * 0.081 * (1 - stride) + vz * scale + slump * 0.32,
-      )
-      pole.set(sign * 0.26, 0, -1)
-      rot.setFromEuler(euler.set(-lift * stride * 0.39 - slump * 0.96, -sign * 0.1, 0))
+      gait.solve(i, target, pole, rot, euler, hips, step)
       legs[i](target, pole, rot)
     }
   }
   return {
     rig,
     skin,
+    gear,
+    contact,
+    react,
     weapon,
     update,
     get fallen() {

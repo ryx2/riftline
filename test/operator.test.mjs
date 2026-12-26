@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Group, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { poseOperator } from '../src/operator.mjs'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { contacts } from '../src/contact.mjs'
+import { poseOperator, remoteWeapons } from '../src/operator.mjs'
 import { guns, reloadTime } from '../src/sim.mjs'
 
 // Node lacks browser image decoding. Keep the embedded mesh and skeleton intact,
@@ -78,4 +80,85 @@ test('the operator rig follows movement, pitch, weapon changes, reload, hit and 
   step(0, 0, true)
   assert.equal(actor.fallen, false)
   assert.ok(head.getWorldPosition(foot).distanceTo(resting) < 0.02)
+})
+
+test('all 28 reduced weapons retain finite bounds and fit the remote draw budget', async () => {
+  const file = readFileSync('src/assets/remote.glb')
+  const gltf = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '')
+  const models = remoteWeapons(gltf.scene)
+  assert.equal(models.size, guns.length)
+  for (const { name } of guns) {
+    const { geo, end } = models.get(name)
+    assert.ok(end > 0.09 && end < 1.15, name)
+    assert.ok(geo.index.count / 3 < 2200, name)
+    for (const attribute of Object.values(geo.attributes)) {
+      assert.ok(attribute.array.every(Number.isFinite), name)
+    }
+  }
+})
+
+test('gear shares skinning and seven mobile shadows clear when everyone leaves', async () => {
+  const rig = await sourceRig()
+  const scene = new Group()
+  const pool = contacts(scene, true)
+  const sun = { position: new Vector3(28, 19, 3), intensity: 4 }
+  let previous
+  for (let i = 0; i < 7; i++) {
+    const root = new Group()
+    root.position.set(i, 0, i)
+    scene.add(root)
+    const actor = poseOperator(root, rig, i, true)
+    actor.update(
+      { mode: 0, map: 21 },
+      { pitch: 0, hp: 100, perk: 0, reloading: 0, gun: 0, shots: 0 },
+      1 / 60,
+      0,
+      0,
+      true,
+    )
+    assert.equal(actor.gear.skeleton, actor.skin.skeleton)
+    if (previous) assert.equal(previous.gear.geometry, actor.gear.geometry)
+    assert.ok(actor.gear.geometry.index.count / 3 < 6000)
+    assert.equal(actor.gear.castShadow, false)
+    pool.add(actor, sun, true)
+    previous = actor
+  }
+  pool.finish()
+  const { geometry } = pool.mesh
+  assert.ok(pool.mesh.visible)
+  assert.equal(geometry.drawRange.count, 7 * 13 * 6)
+  assert.ok(geometry.drawRange.count <= geometry.index.count)
+  for (const a of Object.values(geometry.attributes)) assert.ok(a.array.every(Number.isFinite))
+  pool.finish()
+  assert.equal(pool.mesh.visible, false)
+  assert.equal(geometry.drawRange.count, 0)
+})
+
+test('the planted boot holds its world position through a steady walk', async () => {
+  const root = new Group()
+  const actor = poseOperator(root, await sourceRig(), 0, true)
+  const game = { mode: 0, map: 21 },
+    p = { hp: 100, pitch: 0, gun: 0, shots: 0, perk: 0, reloading: 0 }
+  const foot = new Vector3(),
+    last = new Vector3()
+  let planted = 0
+  for (let i = 0; i < 120; i++) {
+    root.position.z -= 0.04
+    actor.update(game, p, 1 / 60, 0, -0.04, !i)
+    actor.contact.legs[0].boot.getWorldPosition(foot)
+    if (i > 30 && Math.abs(last.y - 0.109) < 0.001 && Math.abs(foot.y - 0.109) < 0.001) {
+      assert.ok(foot.distanceTo(last) < 0.002)
+      planted++
+    }
+    last.copy(foot)
+  }
+  assert.ok(planted > 18)
+  const head = actor.contact.head,
+    base = head.getWorldPosition(new Vector3())
+  actor.react(1, 0, false)
+  p.hp -= 22
+  actor.update(game, p, 1 / 60, 0, 0, false)
+  assert.ok(head.getWorldPosition(foot).distanceTo(base) > 0.04)
 })
