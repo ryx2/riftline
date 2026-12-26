@@ -485,7 +485,7 @@ export function createView(canvas, mobile) {
     l.material.opacity = 1
     l.visible = true
   }
-  function draw(g, me, i, dt) {
+  function draw(g, me, i, dt, poses) {
     setMap(g.map)
     updateZone(g.relay, me)
     arena.userData.lift?.(-g.time)
@@ -555,11 +555,13 @@ export function createView(canvas, mobile) {
       if (p === me) continue
       const { g: m, actor, simple, glow, tag } = models[j++]
       const jump = m.userData.id !== p.id || m.userData.life !== p.life
-      const dx = (p.x - m.position.x) * (jump ? 1 : accel)
-      const dz = (p.z - m.position.z) * (jump ? 1 : accel)
+      const pose = poses?.get(p.id) ?? p
+      const blend = jump || poses ? 1 : accel
+      const dx = (pose.x - m.position.x) * blend
+      const dz = (pose.z - m.position.z) * blend
       m.position.x += dx
       m.position.z += dz
-      m.rotation.y += angle(-p.yaw - m.rotation.y) * (jump ? 1 : accel)
+      m.rotation.y += angle(-pose.yaw - m.rotation.y) * blend
       m.visible = p.hp > 0 || (!!actor && !actor.fallen && !jump)
       if (actor && m.visible) {
         actor.update(g, p, dt, dx, dz, jump)

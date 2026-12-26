@@ -1,3 +1,4 @@
+import { FORMAT, encodeFrame, decodeFrame, packet, congested } from './stream.mjs'
 import { MAX, add, accept, snapshot, newGame, bots } from './sim.mjs'
 export const clean = (s) =>
   String(s || '')
@@ -23,6 +24,7 @@ function send(c, msg) {
   if (c?.open)
     try {
       c.send(msg)
+      return true
     } catch {}
 }
 export function room(Peer, code, host, profile, ui) {
@@ -67,8 +69,18 @@ export function room(Peer, code, host, profile, ui) {
     clearTimeout(timer)
   }
   function state() {
-    const snap = snapshot(game)
-    for (let [c, v] of members) send(c, { type: 'state', id: v.player.id, game: snap })
+    let frame, compat
+    for (const [c, v] of members) {
+      if (v.sent && congested(c)) continue
+      const id = v.player.id
+      const msg = v.compact
+        ? packet((frame ??= encodeFrame(game)), game.events, id, v.serial)
+        : { type: 'state', id, game: (compat ??= snapshot(game)) }
+      if (send(c, msg)) {
+        v.sent = true
+        v.serial = game.serial
+      }
+    }
   }
   function connectClient(c) {
     let joined = false
@@ -91,7 +103,13 @@ export function room(Peer, code, host, profile, ui) {
         let player = add(game, 'g' + ++uid, clean(m.name), m.gun, false, m.perk)
         player.remote = true
         joined = true
-        members.set(c, { player, last: performance.now(), move: performance.now() })
+        members.set(c, {
+          player,
+          compact: m.format === FORMAT,
+          serial: game.serial,
+          last: performance.now(),
+          move: performance.now(),
+        })
         if (started) state()
         else lobby()
       } else if (joined) {
@@ -118,16 +136,19 @@ export function room(Peer, code, host, profile, ui) {
   }
   function connectHost() {
     const c = (server = peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
-    c.on('open', () => send(c, { name: profile.name, gun: profile.gun, perk: profile.perk, type: 'join' }))
+    c.on('open', () =>
+      send(c, { name: profile.name, gun: profile.gun, perk: profile.perk, type: 'join', format: FORMAT }),
+    )
     c.on('data', (m) => {
       if (done || !m) return
       if (m.type === 'full') return fail('Room full. Ask the host for a new match.')
       if (!ready) enter()
       last = performance.now()
       if (m.type === 'lobby' && !started) ui.lobby(m)
-      if (m.type === 'state' && m.game?.players?.some((p) => p.id === m.id)) {
+      const current = m.type === FORMAT ? decodeFrame(m) : m.type === 'state' ? m.game : null
+      if (current?.players?.some((p) => p.id === m.id)) {
         started = true
-        ui.state(m.game, m.id)
+        ui.state(current, m.id)
       }
     })
     c.on('close', () => fail('The host left or the connection closed.'))

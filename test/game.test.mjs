@@ -351,3 +351,46 @@ test('Relay host can pair friends before start and bots populate the other side'
   )
   assert.deepEqual(game.relay.score, [0, 0])
 })
+
+test('slow peers skip obsolete states and catch up on shots independently of older clients', async (t) => {
+  const code = randomCode()
+  const common = { fail: assert.fail, lobby() {}, state: assert.fail }
+  const host = room(Peer, code, true, { name: 'Host', gun: 0 }, common)
+  t.after(() => host.stop())
+  await wait()
+  const join = async (format) => {
+    const peer = new Peer()
+    t.after(() => peer.destroy())
+    const pipe = peer.connect('riftline-v2-' + code)
+    const packets = []
+    pipe.on('data', (m) => packets.push(m))
+    pipe.on('open', () => pipe.send({ name: 'Player', type: 'join', format }))
+    await wait()
+    return { channel: pipe.other, packets }
+  }
+  const fast = await join('frames-1')
+  const slow = await join('frames-1')
+  const legacy = await join()
+  host.start()
+  await wait()
+  const count = slow.packets.length
+  slow.channel.dataChannel = { bufferedAmount: 16000 }
+  const player = host.game.players[0]
+  player.input.fire = true
+  player.pitch = 1.22
+  step(host.game, 1)
+  host.state()
+  await wait()
+  assert.equal(fast.packets.at(-1).events.length, 1)
+  assert.equal(slow.packets.length, count)
+  assert.equal(legacy.packets.at(-1).type, 'state')
+  assert.equal(legacy.packets.at(-1).game.events[0].n, 1)
+  slow.channel.dataChannel.bufferedAmount = 0
+  host.state()
+  await wait()
+  assert.equal(fast.packets.at(-1).events.length, 0)
+  assert.equal(slow.packets.at(-1).events.length, 1)
+  host.state()
+  await wait()
+  assert.equal(slow.packets.at(-1).events.length, 0)
+})

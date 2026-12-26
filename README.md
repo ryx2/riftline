@@ -83,7 +83,9 @@ Other players carry simplified versions of all 28 weapons. The game loads them t
 
 The game loads PeerJS 1.5.5 from jsDelivr on the first multiplayer action. The public PeerJS service handles signaling. WebRTC carries game messages between the host and each guest. There is no dedicated relay or persistent server. Some cellular, VPN and restrictive NAT networks may fail to connect. Try another network or a different host. Peer connections can reveal network addresses. Share room links only with trusted friends. Rooms have no accounts or anti-cheat.
 
-The host runs firing, collision checks, bot navigation, health, scoring, spawns and rounds. Guests predict their movement and receive authoritative snapshots. See src/room.mjs and src/sim.mjs.
+The host runs firing, collision checks, bot navigation, health, scoring, spawns and rounds. Guests predict their own movement. Other players move between recent host positions using a short playback delay that adapts to uneven delivery. Health, scores and hit markers use the latest update. The host skips obsolete positions on a backed-up connection and sends fresh shot events when it drains. Stalls longer than 128 shot events can lose visual or audio cues. Older clients use the previous snapshot format.
+
+Run `node test/stream-benchmark.mjs` to compare the two formats over one simulated minute of Switchback Relay at 20 updates per second, with two idle players and six bots. It measures serialized game messages to one guest. Network overhead and signaling traffic are excluded.
 
 ## Development
 
