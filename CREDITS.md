@@ -1,0 +1,37 @@
+# Environment art
+
+These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses compressed WebP panoramas and surface maps and optimized glTF models. The listed artists retain credit for their original work.
+
+## Panoramas
+
+- [Forest Slope](https://polyhaven.com/a/forest_slope) — Andreas Mischok
+- [Gqeberha Port](https://polyhaven.com/a/gqeberha_port) — Jenelle van Heerden, Greg Zaal
+- [Lago d'Isola](https://polyhaven.com/a/lago_disola) — Andreas Mischok
+- [Quarry 01](https://polyhaven.com/a/quarry_01) — Sergej Majboroda
+- [Joburg Central Sunset](https://polyhaven.com/a/sunset_jhbcentral) — Greg Zaal, Dimitrios Savva
+
+## Materials
+
+- [Asphalt 02](https://polyhaven.com/a/asphalt_02) — Rob Tuytel
+- [Concrete](https://polyhaven.com/a/concrete) — Rob Tuytel
+- [Concrete Floor Damaged 01](https://polyhaven.com/a/concrete_floor_damaged_01) — Rob Tuytel
+- [Forest Floor](https://polyhaven.com/a/forest_floor) — eye-candy.xyz
+- [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) — Rob Tuytel
+- [Rusty Metal 03](https://polyhaven.com/a/rusty_metal_03) — Amal Kumar
+- [Sandy Gravel](https://polyhaven.com/a/sandy_gravel) — Charlotte Baglioni
+- [Snow 02](https://polyhaven.com/a/snow_02) — Rob Tuytel
+- [Wood Planks Grey](https://polyhaven.com/a/wood_planks_grey) — Rob Tuytel
+
+## Models
+
+- [Barrel 03](https://polyhaven.com/a/barrel_03) — Serhii Khromov
+- [Concrete Road Barrier](https://polyhaven.com/a/concrete_road_barrier) — Amal Kumar
+- [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) — Rob Tuytel, Rico Cilliers
+- [Modular Chainlink Fence](https://polyhaven.com/a/modular_chainlink_fence) — James Ray Cock, Amal Kumar
+- [Modular Electricity Poles](https://polyhaven.com/a/modular_electricity_poles) — James Ray Cock
+- [Namaqualand Boulder 04](https://polyhaven.com/a/namaqualand_boulder_04) — Jenelle van Heerden
+- [Old Military Compressor](https://polyhaven.com/a/old_military_compressor) — Brian Speight
+- [Power Box 01](https://polyhaven.com/a/power_box_01) — Rico Cilliers, Yann Kervran
+- [Rollershutter Door](https://polyhaven.com/a/rollershutter_door) — MP
+- [Shrub 02](https://polyhaven.com/a/shrub_02) — Rico Cilliers
+- [Wooden Military Crate](https://polyhaven.com/a/wooden_military_crate) — Prabhjinder Singh

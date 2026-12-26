@@ -1,0 +1,72 @@
+// Rate is seconds per shot. Spread is the hip-fire cone half-angle in radians.
+export const guns = [
+  // name, class, magazine, rate, damage, spread, reload, aimed FOV, length, trim, pellets
+  ['Kestrel', 'Rifle', 30, 0.1, 28, 0.013, 1.6, 50, 0.76, 0xd84b1b],
+  ['Viper', 'SMG', 36, 0.069, 20, 0.024, 1.28, 57, 0.57, 0x3691a0],
+  ['Talon', 'DMR', 12, 0.34, 55, 0.006, 1.85, 34, 0.93, 0xe9ac3f],
+  ['Comet', 'Pistol', 16, 0.15, 35, 0.018, 1, 58, 0.39, 0x62b7ff],
+  ['Riptide', 'Shotgun', 7, 0.72, 16, 0.102, 2.5, 59, 0.81, 0xff6040, 9],
+  ['Titan', 'LMG', 80, 0.115, 32, 0.025, 3.8, 51, 0.9, 0x85be59],
+  ['Glacier', 'Sniper', 5, 1.1, 105, 0.033, 2.9, 21, 1.1, 0xa5ebff],
+  ['Mako', 'Rifle', 24, 0.14, 38, 0.011, 1.75, 45, 0.8, 0x0ee3ce],
+  ['Hornet', 'SMG', 24, 0.05, 16, 0.033, 1.1, 60, 0.49, 0xffcc28],
+  ['Osprey', 'DMR', 18, 0.24, 43, 0.009, 1.75, 40, 0.85, 0x9db9fd],
+  ['Marshal', 'Pistol', 6, 0.39, 64, 0.014, 1.65, 46, 0.52, 0xffba55],
+  ['Blunder', 'Shotgun', 2, 0.19, 18, 0.135, 1.65, 62, 0.54, 0xe69b48, 12],
+  ['Atlas', 'LMG', 100, 0.087, 23, 0.031, 4.1, 55, 0.84, 0xb5a5ff],
+  ['Needle', 'Sniper', 8, 0.68, 79, 0.021, 2.35, 26, 0.99, 0xf68fbf],
+  ['Fennec', 'Rifle', 38, 0.082, 23, 0.019, 1.9, 54, 0.71, 0xc6c96c],
+  ['Cinder', 'SMG', 44, 0.077, 21, 0.029, 1.68, 59, 0.6, 0xff7140],
+  ['Meridian', 'DMR', 10, 0.44, 68, 0.008, 2.04, 30, 0.95, 0x5fd39f],
+  ['Flicker', 'Pistol', 20, 0.105, 24, 0.027, 0.85, 61, 0.43, 0xdc8bff],
+  ['Cyclone', 'Shotgun', 12, 0.3, 13, 0.115, 2.9, 58, 0.72, 0x3dd8fd, 7],
+  ['Bison', 'LMG', 55, 0.16, 44, 0.018, 3.15, 48, 0.92, 0xff7950],
+  ['Eclipse', 'Sniper', 3, 1.38, 125, 0.04, 2.4, 17, 1.16, 0xe7b9ff],
+  ['Lancer', 'Rifle', 32, 0.12, 31, 0.008, 1.58, 41, 0.83, 0x73baff],
+  ['Drift', 'SMG', 30, 0.093, 26, 0.017, 1.18, 53, 0.65, 0xca94ff],
+  ['Sable', 'DMR', 16, 0.28, 49, 0.005, 1.93, 36, 0.88, 0xd3eb89],
+  ['Nova', 'Shotgun', 5, 0.88, 21, 0.066, 2.25, 52, 0.88, 0xaadf64, 7],
+  ['Tempest', 'LMG', 72, 0.064, 18, 0.036, 3.48, 54, 0.79, 0x6edaff],
+  ['Mirage', 'Sniper', 6, 0.84, 92, 0.012, 2.62, 24, 1.05, 0xff9352],
+  ['Finale', 'Pistol', 1, 0.5, 110, 0.019, 1.35, 44, 0.46, 0xffda54],
+].map(([name, type, clip, rate, dmg, spread, reload, zoom, len, color, pellets = 1]) => ({
+  name,
+  type,
+  clip,
+  rate,
+  dmg,
+  spread,
+  reload,
+  zoom,
+  len,
+  color,
+  pellets,
+}))
+
+export const perks = [
+  ['Quickdraw', 'Reload 30% faster.'],
+  ['Sprinter', 'Move 18% faster, including while aiming.'],
+  ['Medic', 'Regenerate health after 1.5 seconds instead of 4.'],
+  ['Focus', 'Cut single-projectile spread in half. Tighten shotgun spread by 20%.'],
+  ['Siphon', 'Recover 35 HP on each elimination.'],
+  ['Ghost', 'Stay off radar when firing from cover. Scans still reveal you.'],
+  ['Scavenger', 'Refill your magazine after each elimination.'],
+  ['Tracker', 'See enemies within 9 m on radar, even through walls.'],
+].map(([name, detail]) => ({ name, detail }))
+export const modes = [
+  { name: 'Free-for-all', limit: 15, time: 300, detail: 'First to 15 eliminations wins.' },
+  {
+    name: 'Gun Game',
+    limit: guns.length,
+    time: 600,
+    detail: 'Each kill advances your weapon. Finish all 28 to win.',
+  },
+  { name: 'One Shot', limit: 20, time: 300, detail: 'Every hit is lethal. First to 20 wins.' },
+  {
+    name: 'Blitz',
+    limit: 30,
+    time: 90,
+    detail: 'Half reload time and instant respawns. Race to 30 in 90 seconds.',
+  },
+]
+export const validIndex = (list, n) => (Number.isInteger(n) && n >= 0 && n < list.length ? n : 0)

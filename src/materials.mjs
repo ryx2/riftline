@@ -1,0 +1,103 @@
+import * as T from 'three'
+
+const panoramas = ['lago_disola', 'quarry_01', 'sunset_jhbcentral', 'forest_slope', 'gqeberha_port']
+const floors = ['snow_02', 'sandy_gravel', 'asphalt_02', 'forest_floor', 'concrete_floor_damaged_01']
+const embedded = typeof INLINE_ART === 'undefined' ? {} : INLINE_ART
+export const assetURL = (file) => embedded[file] || 'assets/' + file
+function load(name, color = true, onLoad) {
+  const file = name + '.webp'
+  const t =
+    typeof Image === 'undefined' ? new T.Texture() : new T.TextureLoader().load(assetURL(file), onLoad)
+  if (color) t.colorSpace = T.SRGBColorSpace
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.anisotropy = 4
+  return t
+}
+export function landscape(arena, region, mobile) {
+  // Prefilter a small copy for reflections instead of the full panorama.
+  const reflection = new T.Texture()
+  reflection.colorSpace = T.SRGBColorSpace
+  reflection.mapping = T.EquirectangularReflectionMapping
+  arena.userData.reflection = reflection
+  arena.background = load(panoramas[region] + (mobile ? '_sky_mobile' : '_sky'), true, (t) => {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 256
+    c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height)
+    reflection.image = c
+    reflection.needsUpdate = true
+  })
+  arena.background.mapping = T.EquirectangularReflectionMapping
+  arena.fog = new T.FogExp2([0xc6d8e5, 0xf3c499, 0x9590a2, 0x9da995, 0xadc4df][region], 0.0135)
+  arena.userData.surfaces = []
+  function surface(name, scale, strength, metalness = 0, wear = false) {
+    const mat = new T.MeshStandardMaterial({
+      map: load(name + '_Diffuse'),
+      normalMap: load(name + '_nor_gl', false),
+      normalScale: new T.Vector2(strength, strength),
+      roughness: 0.86 - metalness * 0.5,
+      metalness,
+    })
+    // Planar projection keeps texel density consistent across different-sized cover.
+    mat.customProgramCacheKey = () => name + scale + wear
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 vSite;\n' +
+        shader.vertexShader.replace(
+          '#include <uv_vertex>',
+          `
+        #include <uv_vertex>
+        vSite = (instanceMatrix * vec4(position,1.)).xyz;
+        vec3 n = abs(normal);
+        vec2 st = n.y>.5 ? vSite.xz : (n.x>.5 ? vSite.zy : vSite.xy);
+        vMapUv=vNormalMapUv=st/${scale.toFixed(2)};
+      `,
+        )
+      shader.fragmentShader =
+        'varying vec3 vSite;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        vec3 paint = texture2D(map,vMapUv).rgb;
+        float value=dot(paint,vec3(.299,.587,.114));
+        ${
+          wear
+            ? `diffuseColor.rgb *= clamp(.30 + value*4.,.23,1.6);
+          diffuseColor.rgb=mix(diffuseColor.rgb,paint,.13);
+          diffuseColor.rgb *= .56+.44*smoothstep(.0,.78,vSite.y);`
+            : `diffuseColor.rgb *= paint;
+           diffuseColor.rgb *= .68+.32*texture2D(map,vMapUv*.27).r;`
+        }
+      `,
+        )
+    }
+    arena.userData.surfaces.push(mat)
+    return mat
+  }
+  return {
+    floor: surface(floors[region], region === 0 ? 4.2 : 6, 1.2),
+    wall: surface('concrete', 4, 0.94, 0, true),
+    cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true),
+    wood: surface('wood_planks_grey', 2, 0.75, 0, true),
+    steel: surface('metal_plate_02', 2.2, 0.7, 0.38, true),
+  }
+}
+export function unload(arena) {
+  arena.userData.bagGeo.dispose()
+  arena.userData.bagMat.dispose()
+  arena.background.dispose()
+  arena.userData.reflection.dispose()
+  for (const m of arena.userData.surfaces) {
+    m.map.dispose()
+    m.normalMap.dispose()
+    m.dispose()
+  }
+  arena.traverse((obj) => {
+    if (obj.isInstancedMesh) obj.dispose()
+    else if (obj.isMesh) {
+      obj.geometry.dispose()
+      obj.material.map?.dispose()
+      obj.material.dispose()
+    }
+  })
+}

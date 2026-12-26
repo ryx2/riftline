@@ -1,26 +1,36 @@
 # Riftline
 
-A first-person, free-for-all arena game for 1–8 players. Summit Station is an original alpine outpost. First to 15 eliminations wins, or the best score after five minutes. Deaths break ties. A new round starts after eight seconds.
+[**Play Riftline in your browser**](https://play-riftline.vercel.app) · [MIT license](LICENSE)
 
-## Play
+Riftline is an original first-person arena shooter for 1–8 players. Run a private room with friends on phones and computers, fill empty slots with bots, or practice solo.
 
-Open `dist/index.html` in a recent desktop browser with WebGL 2. **Practice with bots** works offline. For phones, use the deployed HTTPS link and rotate into landscape.
+## Quick start
 
-Choose a callsign and weapon, then **Create room**. Choose zero or more bots. Use **Copy link** and share with friends, then **Start match**. A friend can also open the game and type the six-character code under **Join room**. When running the file directly, Copy code replaces Copy link. Every player then needs a copy of the game. Friends arriving late can replace bots in a full room.
+1. Enter a player name. Open **Map & loadout** to preview the 26 arenas and choose from 28 weapons and eight perks.
+2. Select **Practice with bots** for a solo round. On a phone, rotate to landscape.
+3. For multiplayer, choose **Create room**, then **Copy link**. Friends can open the link or enter the six-character code under **Join room**. The host controls the arena, mode and bot count.
+4. Press **Start match**. Late arrivals can replace bots. Keep the host tab open and in front. Closing it ends the session.
 
-The host should stay in the foreground, ideally on a computer with good upload speed. Closing the host ends the match. An online match continues while the settings are open. Offline practice pauses.
+| Mode | Goal | Round |
+| --- | --- | --- |
+| Free-for-all | 15 eliminations | 5 minutes |
+| Gun Game | Advance through all 28 guns, one elimination per weapon | 10 minutes |
+| One Shot | 20 eliminations, any hit is lethal | 5 minutes |
+| Blitz | 30 eliminations with half reload times and instant respawns | 90 seconds |
 
-## Vercel
+Every third elimination in a life grants an eight-second radar scan. When time runs out, the highest score wins. Fewer deaths break ties. The next round begins after eight seconds.
 
-Run `vercel --prod` in the project root. Choose a new project and the default root. Alternatively, import this folder as a Git project on Vercel. The included configuration serves the prebuilt dist folder. No database, environment variables or server process are required. Use a deployment URL that your friends can access.
+Try **Summit Station** for the central radio tower, **Dry Gulch** for the long road, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
 
-For a minimal deployment, the standalone HTML can also be the only file in a fresh folder, named `index.html`, with Vercel's Other preset.
+## Loadouts
+
+Open **Map & loadout**. Use **Arena & mode** to change the map or match rules. On the Loadout tab, swipe the weapon to change guns, the perk to change perks, or the preset row to switch saved pairs. On a keyboard, use the left and right arrows for weapons, up and down for perks, and 1–3 for presets. Each preset saves locally as you change it. Gun Game overrides your starting weapon.
 
 ## Controls
 
 - PC — WASD moves, Shift sprints, mouse looks, left click shoots, right click aims, R reloads, Tab shows scores and Esc opens settings. Click the arena to capture the mouse. If pointer lock is unavailable, drag while aiming to turn.
 - Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag Fire to shoot and turn. Tap Aim to toggle zoom, Reload for a new magazine, or the score for standings.
-- The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. Health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
+- The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. By default, health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
 
 ## Networking and limitations
 
@@ -30,6 +40,23 @@ The host runs firing, collision checks, bot navigation, health, scoring, spawns 
 
 ## Development
 
-Use Node 22 or later. Run `npm install`, then `npm run build` after editing src. Commit the updated dist/index.html before deploying. Run `npm test` to exercise game rules, simulated peer messaging, DOM controls, and scene construction without a GPU. The tests use a simulated transport and do not verify live WebRTC or GPU rendering.
+Use Node.js 22 or newer and a WebGL 2 browser.
 
-Three.js is bundled with its MIT license. Cover art was generated for this game. The map, models, sound effects and interface are generated or drawn in code.
+```sh
+npm ci
+npm test
+python3 -m http.server 8080 --directory dist
+```
+
+Open [localhost](http://localhost:8080). Run `npm run build` after editing the source. Tests rebuild the game, simulate peer traffic and check game rules, spawn connectivity, weapon handling, scene construction and both control schemes. The renderer in the unit tests is a stub.
+
+For a self-contained offline practice file, run `npm run standalone` and open `Riftline.html`. Multiplayer requires internet access. To deploy on Vercel, import this repository. The included configuration builds and serves `dist`.
+
+- [maps.mjs](src/maps.mjs) defines level geometry shared by rendering, navigation, collision and radar. Cover collision uses bounding boxes, so irregular props may block shots close to their edges.
+- [catalog.mjs](src/catalog.mjs) defines weapon parameters, modes and perks.
+- [view.mjs](src/view.mjs), [weapon.mjs](src/weapon.mjs) and [props.mjs](src/props.mjs) render the arena, first-person equipment and instanced scenery.
+- [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.
+
+## Credits
+
+Riftline code is released under the [MIT license](LICENSE). Three.js ships with its MIT notice in the bundle. The cover was generated for this game. See [asset sources and licenses](CREDITS.md) for the third-party art.

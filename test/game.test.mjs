@@ -118,14 +118,20 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
     late,
     disconnected = false
   const common = { fail: assert.fail, lobby() {}, state: assert.fail }
-  let host = room(Peer, code, true, { name: 'Host', gun: 0 }, { ...common, lobby: (m) => (lobby = m) })
+  let host = room(
+    Peer,
+    code,
+    true,
+    { name: 'Host', gun: 0, map: 25, mode: 3 },
+    { ...common, lobby: (m) => (lobby = m) },
+  )
   t.after(() => host.stop())
   await wait()
   let client = room(
     Peer,
     code,
     false,
-    { name: 'Joiner', gun: 1 },
+    { name: 'Joiner', gun: 24, perk: 7 },
     {
       ...common,
       state: (s, i) => {
@@ -146,12 +152,16 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
   assert.equal(g.players.length, 8)
   let p = g.players.find((p) => p.id === id)
   assert.equal(p.name, 'Joiner')
+  assert.equal(p.gun, 24)
+  assert.equal(p.perk, 7)
+  assert.equal(g.map, 25)
+  assert.equal(g.mode, 3)
   client.input({ life: p.life, x: p.x, z: p.z, yaw: 0.7, pitch: 0.1, fire: true })
   await wait()
   step(host.game, 1)
   host.state()
   await wait()
-  assert.equal(g.players.find((p) => p.id === id).ammo, 35)
+  assert.equal(g.players.find((p) => p.id === id).ammo, 4)
   let other = room(Peer, code, false, { name: 'Late', gun: 2 }, { ...common, state: (s) => (late = s) })
   t.after(() => other.stop())
   await wait()
@@ -164,9 +174,92 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
   await wait()
   assert.equal(disconnected, true)
 })
-test('standalone file has embedded art, script and no unresolved template slots', () => {
+test('browser build has embedded cover, script and no unresolved template slots', () => {
   let html = readFileSync('dist/index.html', 'utf8')
   assert.match(html, /data:image\/webp;base64/)
   assert.ok(!html.includes('/*GAME*/') && !html.includes('url(COVER)'))
   new Function(html.split('<script>')[1].split('</script>')[0])
+})
+
+import { maps, layout } from '../src/maps.mjs'
+import { modes, perks } from '../src/catalog.mjs'
+test('each arena has distinct cover, connected spawns and safe bot navigation', () => {
+  assert.equal(maps.length, 26)
+  assert.equal(new Set(maps.map((_, i) => JSON.stringify(layout(i)))).size, 26)
+  maps.forEach((map, i) => {
+    const g = S.newGame(i)
+    assert.ok(S.connectedSpawns(), map.name)
+    assert.ok(
+      S.spawns.every(([x, z]) => S.free(x, z, 0.49)),
+      map.name,
+    )
+    S.bots(g, 7)
+    step(g, 200)
+    assert.ok(
+      g.players.every((p) => S.free(p.x, p.z)),
+      map.name,
+    )
+  })
+})
+test('all weapons fire, spend one round and reload', () => {
+  assert.equal(S.guns.length, 28)
+  S.guns.forEach((gun, index) => {
+    let g = S.newGame(),
+      p = S.add(g, 'test', 'Test', index)
+    p.input.fire = true
+    step(g, 1)
+    assert.equal(p.ammo, gun.clip - 1)
+    assert.equal(g.events.length, gun.pellets)
+    p.input.fire = false
+    p.input.reload = true
+    step(g, 270)
+    assert.equal(p.ammo, gun.clip)
+  })
+})
+test('Gun Game advances through every weapon and resets after victory', () => {
+  const g = S.newGame(0, 1),
+    p = S.add(g, 'p', 'P', 25),
+    q = S.add(g, 'q', 'Q')
+  for (let i = 0; i < S.guns.length; i++) {
+    assert.equal(p.gun, i)
+    Object.assign(p, { x: 19, z: -8, yaw: 0, pitch: 0, cool: 0 })
+    Object.assign(q, { x: 19, z: -8.8, hp: 1, shield: 0 })
+    p.input.fire = true
+    step(g, 1)
+    assert.equal(p.k, i + 1)
+  }
+  assert.ok(g.over)
+  step(g, 485)
+  assert.equal(p.gun, 0)
+  assert.equal(g.time > 590, true)
+})
+test('mode rules, recovery, radar reward and invalid loadouts', () => {
+  assert.equal(perks.length, 8)
+  assert.equal(modes.length, 4)
+  const g = S.newGame(0, 2),
+    p = S.add(g, 'a', 'a', 1, false, 4),
+    q = S.add(g, 'b', 'b', 999, false, -1)
+  assert.equal(q.gun, 0)
+  assert.equal(q.perk, 0)
+  Object.assign(p, { x: 19, z: -8, yaw: 0, streak: 2, hp: 55, hurt: 1 })
+  Object.assign(q, { x: 19, z: -10, shield: 0 })
+  p.input.fire = true
+  step(g, 1)
+  assert.equal(q.hp, 0)
+  assert.equal(p.hp, 90)
+  assert.equal(p.scan, 8)
+  const blitz = S.newGame(0, 3)
+  assert.equal(blitz.time, 90)
+  assert.equal(S.reloadTime(blitz, q), S.guns[0].reload * 0.35)
+})
+test('a guest tap survives a release packet delivered before the next host tick', () => {
+  const g = S.newGame(25, 2)
+  const p = S.add(g, 'p', 'Touch', 27)
+  p.remote = true
+  S.accept(p, { ...p, fire: true }, 0.03)
+  S.accept(p, { ...p, fire: false }, 0.03)
+  step(g, 1)
+  assert.equal(p.ammo, 0)
+  step(g, 120)
+  assert.equal(p.shots, 1)
 })

@@ -8,7 +8,7 @@ export function randomCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % 32]).join('')
 }
-const prefix = 'riftline-v1-'
+const prefix = 'riftline-v2-'
 export function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer)
   return new Promise((resolve, reject) => {
@@ -27,7 +27,7 @@ function send(c, msg) {
 }
 export function room(Peer, code, host, profile, ui) {
   const peer = new Peer(host ? prefix + code : undefined, { debug: 0, secure: true })
-  const game = newGame(),
+  const game = newGame(profile.map, profile.mode),
     members = new Map()
   let uid = 0,
     done = false,
@@ -56,7 +56,7 @@ export function room(Peer, code, host, profile, ui) {
   function lobby() {
     if (done || started) return
     nBots = Math.max(0, Math.min(nBots, MAX - game.players.length))
-    let msg = { type: 'lobby', names: game.players.map((p) => p.name), nBots }
+    let msg = { type: 'lobby', map: game.map, mode: game.mode, names: game.players.map((p) => p.name), nBots }
     ui.lobby(msg)
     for (let c of members.keys()) send(c, msg)
   }
@@ -87,7 +87,7 @@ export function room(Peer, code, host, profile, ui) {
           }
           game.players.splice(idx, 1)
         }
-        let player = add(game, 'g' + ++uid, clean(m.name), [0, 1, 2].includes(m.gun) ? m.gun : 0)
+        let player = add(game, 'g' + ++uid, clean(m.name), m.gun, false, m.perk)
         player.remote = true
         joined = true
         members.set(c, { player, last: performance.now(), move: performance.now() })
@@ -117,7 +117,7 @@ export function room(Peer, code, host, profile, ui) {
   }
   function connectHost() {
     const c = (server = peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
-    c.on('open', () => send(c, { ...profile, type: 'join' }))
+    c.on('open', () => send(c, { name: profile.name, gun: profile.gun, perk: profile.perk, type: 'join' }))
     c.on('data', (m) => {
       if (done || !m) return
       if (m.type === 'full') return fail('Room full. Ask the host for a new match.')
@@ -135,7 +135,7 @@ export function room(Peer, code, host, profile, ui) {
   peer.on('open', () => {
     if (done || ready || server) return
     if (host) {
-      add(game, 'host', profile.name, profile.gun)
+      add(game, 'host', profile.name, profile.gun, false, profile.perk)
       enter()
       lobby()
     } else connectHost()

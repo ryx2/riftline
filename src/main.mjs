@@ -1,3 +1,6 @@
+import { setup, selections } from './setup.mjs'
+import { modes, perks } from './catalog.mjs'
+import { maps, district } from './maps.mjs'
 import {
   newGame,
   add,
@@ -12,7 +15,7 @@ import {
   blocks,
   sight,
   MAX,
-  LIMIT,
+  activate,
 } from './sim.mjs'
 import { room, randomCode, clean, loadPeer } from './room.mjs'
 import { createView } from './view.mjs'
@@ -59,7 +62,7 @@ function save(k, v) {
   } catch {}
 }
 $('name').value = read('name', 'Ranger' + (10 + Math.floor(Math.random() * 90)))
-$('gun').value = read('gun', '0')
+const preview = setup(read, save, show)
 $('sens').value = read('sens', '100')
 $('sens').oninput = () => save('sens', $('sens').value)
 if (touch) $('hint').textContent = 'Drag to move and aim • Landscape recommended'
@@ -67,12 +70,10 @@ $('guide').textContent = touch
   ? 'Move with the left stick. Drag the right side to look. Drag Fire to shoot and aim together. Tap Aim to zoom. Push the stick to its edge to sprint. Tap the score for standings.'
   : 'WASD to move, Shift to sprint. Move the mouse to look, or drag if mouse lock is unavailable. Hold left click to shoot and right click to aim. R reloads. Hold Tab for scores. Esc opens the menu.'
 function profile() {
-  let name = clean($('name').value),
-    gun = Number($('gun').value) || 0
+  let name = clean($('name').value)
   $('name').value = name
   save('name', name)
-  save('gun', gun)
-  return { name, gun }
+  return { name, ...selections() }
 }
 function show(id) {
   menu.hidden = !id
@@ -164,6 +165,7 @@ function exit(msg) {
   reset()
   show()
   hud.hidden = true
+  preview?.play(true)
   $('home').hidden = false
   if (msg) toast(msg)
 }
@@ -195,6 +197,7 @@ function lock() {
   } catch {}
 }
 function begin(g, id) {
+  activate(g.map)
   game = g
   me = g.players.find((p) => p.id === id)
   lastLife = me.life
@@ -202,6 +205,7 @@ function begin(g, id) {
   feed = []
   hitUntil = killUntil = hurtUntil = acc = netTime = 0
   prev = performance.now()
+  preview?.play(false)
   $('home').hidden = true
   hud.hidden = false
   $('touch').hidden = !touch
@@ -215,13 +219,14 @@ function begin(g, id) {
 }
 $('solo').onclick = () => {
   if (!ensure()) return
-  let g = newGame(),
-    p = profile()
-  add(g, 'you', p.name, p.gun)
-  bots(g, 4)
+  const p = profile(),
+    g = newGame(p.map, p.mode)
+  add(g, 'you', p.name, p.gun, false, p.perk)
+  bots(g, p.count + 1)
   begin(g, 'you')
 }
-function updateLobby({ names, nBots }) {
+function updateLobby({ names, nBots, map, mode }) {
+  $('roomRules').textContent = maps[map].name + ' / ' + modes[mode].name
   show('lobby')
   $('code').textContent = net.code
   $('players').textContent = names.length + ' / ' + MAX + ' players  ·  ' + names.map(clean).join('  /  ')
@@ -336,7 +341,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !e.repeat) {
     if (document.pointerLockElement) return
     if (!menu.hidden) {
-      if (!$('options').hidden) $('resume').click()
+      if (!$('armory').hidden) $('done').click()
+      else if (!$('options').hidden) $('resume').click()
       else exit()
     } else if (game) options()
     return
@@ -459,8 +465,11 @@ function event(e, now) {
   if (!p) return
   view.shot(p, e, p === me)
   let vol = p === me ? 0.26 : 0.12 / (1 + dist(me, p) * 0.2)
-  fx(175, 38, 0.16, vol)
-  fx([2500, 4000, 1650][p.gun], 0, 0.175, vol, true)
+  if (!e.extra) {
+    const w = guns[e.gun]
+    fx(210 - w.len * 85, 38, Math.min(0.24, w.rate + 0.07), vol)
+    fx(1100 + 150 / w.rate, 0, 0.175, vol, true)
+  }
   if (!q) return
   if (q === me) {
     hurtUntil = now + 210
@@ -493,7 +502,12 @@ function radar() {
   c.fillStyle = '#849db3'
   for (let o of blocks) c.fillRect(o.l, o.t, o.w, o.d)
   for (let p of game.players) {
-    if (p === me || !p.hp || (!sight(me, p) && !p.cool)) continue
+    if (
+      p === me ||
+      !p.hp ||
+      (!me.scan && !(me.perk === 7 && dist(me, p) <= 9) && !sight(me, p) && (!p.cool || p.perk === 5))
+    )
+      continue
     c.fillStyle = '#ff6236'
     c.beginPath()
     c.arc(p.x, p.z, 0.91, 0, Math.PI * 2)
@@ -526,7 +540,7 @@ function ui(now) {
     'scorebar',
     me.k +
       ' / ' +
-      LIMIT +
+      modes[game.mode].limit +
       '　 ' +
       Math.floor(t / 60) +
       ':' +
@@ -535,17 +549,31 @@ function ui(now) {
       Math.max(...game.players.map((p) => p.k)) +
       ' TOP',
   )
+  str(
+    'intel',
+    me.scan > 0 && !dead
+      ? 'Radar scan • ' + Math.ceil(me.scan) + 's'
+      : district(game.map, me.z) + ' / ' + perks[me.perk].name,
+  )
   str('hptext', me.shield ? '◆ Protected' : '+  ' + Math.ceil(me.hp) + ' HP')
   $('hp').style.width = me.hp + '%'
   $('hp').style.background = me.shield ? '#74eeff' : me.hp < 35 ? '#ff643c' : 'white'
-  let ammo = gun.name + '　 <b>' + me.ammo + '</b> / ' + gun.clip
+  let ammo = gun.name + '　 <b>' + Number(me.ammo) + '</b> / ' + gun.clip
   if ($('ammo').dataset.last !== ammo) {
     $('ammo').innerHTML = ammo
     $('ammo').dataset.last = ammo
   }
   str(
     'reload',
-    dead ? '' : me.reloading ? 'Reloading…' : me.ammo < 6 ? (touch ? 'Reload' : 'R  /  Reload') : '',
+    dead
+      ? ''
+      : me.reloading
+        ? 'Reloading…'
+        : me.ammo <= Math.floor(gun.clip * 0.2)
+          ? touch
+            ? 'Reload'
+            : 'R  /  Reload'
+          : '',
   )
   str('center', dead && !over ? 'Respawning in ' + Math.ceil(me.dead) : '')
   $('board').hidden = !(over || keys.has('Tab'))
@@ -560,7 +588,7 @@ function ui(now) {
           ' • ' +
           Math.ceil(game.over) +
           's'
-        : 'Standings') +
+        : maps[game.map].name + ' • ' + modes[game.mode].name) +
       '</h3><table><tr><th>Player</th><th>Kills</th><th>Deaths</th></tr>' +
       ranks
         .map(

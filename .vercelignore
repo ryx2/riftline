@@ -1,6 +1,4 @@
-src
-test
-node_modules
-.openai
-build.mjs
-README.md
+dist/
+node_modules/
+.openai/
+Riftline.html

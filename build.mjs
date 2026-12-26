@@ -1,11 +1,22 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { cpSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 const require = createRequire(import.meta.url)
 const esbuild = require('esbuild')
+const standalone = process.argv.includes('--standalone')
+const assets = standalone
+  ? Object.fromEntries(
+      readdirSync('src/assets').map((file) => [
+        file,
+        (file.endsWith('.glb') ? 'data:model/gltf-binary;base64,' : 'data:image/webp;base64,') +
+          readFileSync('src/assets/' + file).toString('base64'),
+      ]),
+    )
+  : {}
 const bundle = esbuild.buildSync({
   entryPoints: ['src/main.mjs'],
   bundle: true,
+  define: { INLINE_ART: JSON.stringify(assets) },
   format: 'iife',
   target: 'es2020',
   minify: true,
@@ -22,5 +33,6 @@ html = html.replace(
   () => '/*! Three.js\n' + license + '*/\n' + bundle.replace(/<\/script/gi, '<\\/script'),
 )
 mkdirSync('dist', { recursive: true })
-writeFileSync('dist/index.html', html)
+if (!standalone) cpSync('src/assets', 'dist/assets', { recursive: true })
+writeFileSync(standalone ? 'Riftline.html' : 'dist/index.html', html)
 console.log('Built', html.length, 'characters')

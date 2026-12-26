@@ -1,0 +1,157 @@
+// Each authored plan is nine columns by seven rows. Empty lanes between cells
+// leave enough clearance for the one-metre navigation grid.
+export const regions = [
+  {
+    name: 'Alpine',
+    trim: 0xe3491c,
+    cargo: 0x255471,
+    roof: 0xebf3fc,
+  },
+  {
+    name: 'Badlands',
+    trim: 0xaa3020,
+    cargo: 0x197078,
+    roof: 0xeece9a,
+  },
+  {
+    name: 'Metro',
+    trim: 0xff3e92,
+    cargo: 0x147ca1,
+    roof: 0x87dced,
+  },
+  {
+    name: 'Woodlands',
+    trim: 0xe7a130,
+    cargo: 0x335544,
+    roof: 0xc9cc9d,
+  },
+  {
+    name: 'Harbor',
+    trim: 0xef5e29,
+    cargo: 0x174db0,
+    roof: 0xc6d3dd,
+  },
+]
+export const maps = [
+  ['Summit Station', 0],
+  ['Icebreaker', 0, '.-..c..-. .S.|.|.S. .c.|.|.c. ..-...-.. .c.|.|.c. .S.|.|.S. .-..c..-.'],
+  ['North Pass', 0, '..c...c.. .SS...SS. ...-.-... .|..c..|. ..-.R.-.. .S.....S. ...|.|...'],
+  ['Switchback', 0, '.c....|.. .---..|S. .....c... ..|.R.|.. ...c..... .S|..---. ..|....c.'],
+  ['Avalanche', 0, '...S.S... .-..c..-. .c.|.|.c. S...R...S ..c...c.. .-..-..-. ...|.|...'],
+  ['Whiteout', 0, '.c.c.c.c. ..c.c.c.. .c.c.c.c. ...-.-... .c.c.c.c. ..c.c.c.. .c.c.c.c.'],
+  ['Dry Gulch', 1],
+  ['Kiln', 1, '.S.....S. ...---... .|..c..|. .|.cRc.|. .|..c..|. ...---... .S.....S.'],
+  ['Scorpion', 1, '...-.-... .|.....|. .S.c.c.S. ....|.... ..-.|.-.. .c..|..c. ....R....'],
+  ['Sun Dial', 1, '.c..|..c. ..S.|.S.. ...c..... .--.R.--. .....c... ..S.|.S.. .c..|..c.'],
+  ['Dust Bowl', 1, '..-...-.. .S..c..S. |..c.c..| ..c...c.. |..c.c..| .S..c..S. ..-...-..'],
+  ['Skyline', 2, '.S..S..S. ...c.c... ..S...S.. .c..R..c. ..S...S.. ...c.c... .S..S..S.'],
+  ['Night Market', 2],
+  ['Crosswalk', 2, '..|...|.. .S|...|S. .--...--. ....c.... .--...--. .S|...|S. ..|...|..'],
+  ['Afterglow', 2, '.-....c.. ..|.S..-. S.|...|.. ...cRc... ..|...|.S .-..S.|.. ..c....-.'],
+  ['The Grid', 2, '......... .|.|.|.|. ..c...c.. .|.|.|.|. ..c...c.. .|.|.|.|. .........'],
+  ['Timberline', 3, '.-..c..-. ...|.|... .S.....S. ..-...-.. ...cSc... .|.....|. ..--.--..'],
+  ['Firewatch', 3, '.c..R..c. ..-...-.. .|.S.S.|. ......... .|.S.S.|. ..-...-.. .c..R..c.'],
+  ['Canopy', 3, '..c..S... .|.c..-.. .S...c.|. ...S.S... .|.c...S. ..-..c.|. ...S..c..'],
+  ['Ridgeline', 3, '..|...... .c|.S..-. ....|..c. .-..|..-. .c..|.... .-..S.|c. ......|..'],
+  ['Lookout', 3, '....S.... .R..|..R. ..c...c.. .-.---.-. ..c...c.. .R..|..R. ....S....'],
+  ['Drydock', 4],
+  ['Freight', 4, '..-..-... .|..-..|. .|.-..-|. ...|.|... .|-..-.|. .|..-..|. ...-..-..'],
+  ['High Tide', 4, '...|.|... .-.|.|.-. .c.....c. S..---..S .c.....c. .-.|.|.-. ...|.|...'],
+  ['Pier Nine', 4, '.S.c.c.S. ......... .|.|.|.|. .|.|R|.|. .|.|.|.|. ......... .S.c.c.S.'],
+  ['Breakwater', 4, '..-...-.. .|.c.c.|. .|..-..|. ...|.|... .-..S..-. ..c...c.. .S..-..S.'],
+].map(([name, region, plan]) => ({ name, region, plan }))
+const shapes = {
+  S: [3.3, 3.2, 5.1, 'station'],
+  R: [3.2, 3, 3.2, 'relay'],
+  '|': [1.65, 3.3, 2.6, 'red'],
+  '-': [3.45, 1.7, 2.6, 'blue'],
+  c: [1.85, 1.85, 1.17, 'crate'],
+}
+export function layout(index) {
+  const blocks = []
+  function box(x, z, w, d, h, type = 'crate') {
+    blocks.push({ x, z, w, d, h, type, l: x - w / 2, r: x + w / 2, t: z - d / 2, b: z + d / 2 })
+  }
+  box(-23, 0, 2, 38, 3, 'wall')
+  box(23, 0, 2, 38, 3, 'wall')
+  box(0, -18, 44, 2, 3, 'wall')
+  box(0, 18, 44, 2, 3, 'wall')
+  if (index === 0) {
+    for (let s of [-1, 1]) {
+      const B = (x, z, ...a) => box(x * s, z * s, ...a)
+      B(-13, -9, 7, 6, 5.1, 'station')
+      B(-18, 1, 3, 6, 2.6, 'red')
+      B(-11, 4, 5.8, 2.8, 2.6, 'blue')
+      B(-13.1, 6.4, 1.5, 1.5, 1.45)
+      B(-12, 12.8, 3.6, 1.9, 1.1)
+      B(-4, 10, 4, 5, 3.7, 'station')
+      B(-3, -6, 2.3, 5.6, 2.6, 'red')
+      B(-6.1, -4.3, 1.6, 1.6, 1.6)
+      B(0, 14.5, 2.4, 1.8, 1.5)
+      B(-18.8, -5.8, 1.8, 1.8, 1.8)
+      B(-7.5, 0, 2, 2, 1.2)
+    }
+    box(0, 0, 4.6, 3.5, 3.2, 'relay')
+  } else if (index === 6) {
+    // Dry Gulch. A clear central road between fuel tanks and two narrow cuts.
+    for (const s of [-1, 1]) {
+      const B = (x, z, ...args) => box(x * s, z * s, ...args)
+      B(-13, -5.5, 8, 5, 4.6, 'station')
+      B(-12, -12.5, 4.3, 2.1, 2.7, 'blue')
+      B(-4.8, -10.2, 2.5, 6.4, 2.6, 'red')
+      B(2, -5.4, 4.8, 2.3, 2.6, 'blue')
+      B(11, -10, 5, 5, 4.2, 'station')
+      B(-10, 1.2, 3.3, 1.35, 1.07)
+      B(17, -4.5, 2.4, 2.5, 1.24)
+      B(0.8, -12, 1.9, 1.9, 1.22)
+      B(-17, 11.6, 2.2, 2.3, 1.4)
+    }
+  } else if (index === 12) {
+    // Night Market. Two offset covered lanes feed a central square.
+    for (const s of [-1, 1]) {
+      const B = (x, z, ...args) => box(x * s, z * s, ...args)
+      B(-15, -8.8, 7.8, 5.4, 5.3, 'station')
+      B(-6, -5, 4.1, 2, 1.25, 'stall')
+      B(-5, -11.5, 5.6, 1.8, 1.24, 'stall')
+      B(3, -9.7, 3.4, 5.5, 5.2, 'station')
+      B(10, -4.6, 6.2, 2.8, 1.1, 'stall')
+      B(15, -11.9, 5, 2.4, 2.6, 'blue')
+      B(-16, -0.3, 2, 4.4, 2.6, 'red')
+      B(6, 0.5, 2, 2, 1.18)
+      B(17, -7, 2, 1.7, 1.24)
+    }
+  } else if (index === 21) {
+    // Drydock. Cross the basin or rotate through the two loading sheds.
+    for (const s of [-1, 1]) {
+      const B = (x, z, ...args) => box(x * s, z * s, ...args)
+      B(-12, -13, 10, 1.8, 4.7, 'station')
+      B(-12, -5, 10, 2, 4.7, 'station')
+      B(-12, -9, 2.4, 1.8, 1.25)
+      B(-3, -10, 2.2, 6, 2.6, 'red')
+      B(6, -12, 6, 2.8, 2.6, 'blue')
+      B(14, -7.6, 2.5, 6, 2.6, 'red')
+      B(-6, 0, 3.6, 1.9, 1.08)
+      B(17, -1, 1.8, 2.2, 1.32)
+      B(-2, -4, 2, 1.8, 1.24)
+    }
+    box(0, 0, 3.7, 3.7, 3.2, 'relay')
+  } else {
+    maps[index].plan.split(' ').forEach((row, i) =>
+      [...row].forEach((symbol, j) => {
+        if (symbol !== '.') box((j - 4) * 4.5, (i - 3) * 4.4, ...shapes[symbol])
+      }),
+    )
+  }
+  return blocks
+}
+
+const districts = {
+  0: ['Cable lift', 'Radio tower', 'South depot'],
+  6: ['Fuel yard', 'Main road', 'Service cut'],
+  12: ['Silk row', 'Lantern square', 'Tea houses'],
+  21: ['North shed', 'Pump house', 'South shed'],
+}
+export function district(index, z) {
+  const areas = districts[index]
+  return areas ? areas[z < -4 ? 0 : z > 4 ? 2 : 1] : maps[index].name
+}

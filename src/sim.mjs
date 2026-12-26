@@ -1,8 +1,6 @@
-export const guns = [
-  { name: 'Kestrel', type: 'Rifle', clip: 30, rate: 0.1, dmg: 28, spread: 0.013, reload: 1.6, zoom: 50 },
-  { name: 'Viper', type: 'SMG', clip: 36, rate: 0.069, dmg: 20, spread: 0.024, reload: 1.28, zoom: 57 },
-  { name: 'Talon', type: 'DMR', clip: 12, rate: 0.34, dmg: 55, spread: 0.006, reload: 1.85, zoom: 34 },
-]
+import { guns, modes, perks, validIndex } from './catalog.mjs'
+import { maps, layout } from './maps.mjs'
+export { guns }
 export const LIMIT = 15,
   ROUND = 300,
   MAX = 8,
@@ -11,29 +9,7 @@ export const LIMIT = 15,
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 export const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x))
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export const blocks = []
-function box(x, z, w, d, h, type = 'crate') {
-  blocks.push({ x, z, w, d, h, type, l: x - w / 2, r: x + w / 2, t: z - d / 2, b: z + d / 2 })
-}
-box(-23, 0, 2, 38, 3, 'wall')
-box(23, 0, 2, 38, 3, 'wall')
-box(0, -18, 44, 2, 3, 'wall')
-box(0, 18, 44, 2, 3, 'wall')
-for (let s of [-1, 1]) {
-  const B = (x, z, ...a) => box(x * s, z * s, ...a)
-  B(-13, -9, 7, 6, 5.1, 'station')
-  B(-18, 1, 3, 6, 2.6, 'red')
-  B(-11, 4, 5.8, 2.8, 2.6, 'blue')
-  B(-13.1, 6.4, 1.5, 1.5, 1.45)
-  B(-12, 12.8, 3.6, 1.9, 1.1)
-  B(-4, 10, 4, 5, 3.7, 'station')
-  B(-3, -6, 2.3, 5.6, 2.6, 'red')
-  B(-6.1, -4.3, 1.6, 1.6, 1.6)
-  B(0, 14.5, 2.4, 1.8, 1.5)
-  B(-18.8, -5.8, 1.8, 1.8, 1.8)
-  B(-7.5, 0, 2, 2, 1.2)
-}
-box(0, 0, 4.6, 3.5, 3.2, 'relay')
+export let blocks
 export const free = (x, z, r = R) =>
   !blocks.some((o) => x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r)
 export function move(p, dx, dz) {
@@ -41,7 +17,7 @@ export function move(p, dx, dz) {
   if (free(p.x, p.z + dz)) p.z += dz
 }
 export function walk(p, i, dt) {
-  let v = (dt * (i.ads ? 3.3 : i.run && !i.fire ? 8.5 : 5.9)) / Math.max(1, Math.hypot(i.a, i.f)),
+  let v = (dt * speed(p) * (i.ads ? 3.3 : i.run && !i.fire ? 8.5 : 5.9)) / Math.max(1, Math.hypot(i.a, i.f)),
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw)
   move(p, (i.a * c + i.f * s) * v, (i.a * s - i.f * c) * v)
@@ -68,7 +44,7 @@ export function sight(p, q) {
   const d = dist(p, q) || 0.001
   return wall(p.x, EYE, p.z, (q.x - p.x) / d, 0, (q.z - p.z) / d) > d
 }
-const spawns = [
+const originalSpawns = [
   [-20, 14],
   [20, -14],
   [-20, -15],
@@ -83,15 +59,50 @@ const spawns = [
   [15, -9],
 ]
 // Bots route around cover on a one-metre grid with clearance for their bodies.
-const nav = []
-for (let x = -21; x <= 21; x++)
-  for (let z = -16; z <= 16; z++) if (free(x, z, 0.49)) nav.push({ x, z, near: [] })
-const grid = new Map(nav.map((p) => [p.x * 100 + p.z, p]))
-for (let p of nav)
-  for (let offset of [100, -100, 1, -1]) {
-    let q = grid.get(p.x * 100 + p.z + offset)
-    if (q) p.near.push(q)
-  }
+let nav, grid, currentMap
+export let spawns
+// One active world per tab. Guests activate the host's map on first snapshot.
+export function activate(index) {
+  if (currentMap === index) return
+  blocks = layout(index)
+  currentMap = index
+  spawns =
+    index === 0
+      ? originalSpawns
+      : [
+          [-21, 14],
+          [21, -14],
+          [-21, -14],
+          [21, 14],
+          [-21, 0],
+          [21, 0],
+          [0, -16],
+          [0, 16],
+          [-10, -16],
+          [10, 16],
+          [-10, 16],
+          [10, -16],
+          [-21, 7],
+          [21, -7],
+          [-21, -7],
+          [21, 7],
+        ]
+  nav = []
+  for (let x = -21; x <= 21; x++)
+    for (let z = -16; z <= 16; z++) if (free(x, z, 0.49)) nav.push({ x, z, near: [] })
+  grid = new Map(nav.map((p) => [p.x * 100 + p.z, p]))
+  for (let p of nav)
+    for (let offset of [100, -100, 1, -1]) {
+      let q = grid.get(p.x * 100 + p.z + offset)
+      if (q) p.near.push(q)
+    }
+}
+activate(0)
+export function connectedSpawns() {
+  const seen = new Set([closest({ x: spawns[0][0], z: spawns[0][1] })])
+  for (const n of seen) for (const next of n.near) seen.add(next)
+  return spawns.every(([x, z]) => seen.has(closest({ x, z })))
+}
 function closest(p) {
   return (
     grid.get(Math.round(p.x) * 100 + Math.round(p.z)) ||
@@ -119,8 +130,13 @@ function route(p, q) {
 export function blank() {
   return { a: 0, f: 0, ads: false, run: false, fire: false, reload: false }
 }
-export function newGame() {
-  return { players: [], time: ROUND, over: 0, round: 1, events: [], serial: 0 }
+const speed = (p) => (p.perk === 1 ? 1.18 : 1)
+export const reloadTime = (g, p) => guns[p.gun].reload * (p.perk === 0 ? 0.7 : 1) * (g.mode === 3 ? 0.5 : 1)
+export function newGame(map = 0, mode = 0) {
+  map = validIndex(maps, map)
+  mode = validIndex(modes, mode)
+  activate(map)
+  return { map, mode, players: [], time: modes[mode].time, over: 0, round: 1, events: [], serial: 0 }
 }
 function spawn(g, p) {
   let others = g.players.filter((q) => q !== p && q.hp > 0)
@@ -146,6 +162,7 @@ function spawn(g, p) {
     dead: 0,
     hurt: 0,
     streak: 0,
+    scan: 0,
     life: p.life + 1,
     yaw: Math.atan2(-spot.x, spot.z),
     pitch: 0,
@@ -156,9 +173,20 @@ function spawn(g, p) {
     focus: null,
   })
 }
-export function add(g, id, name, gun = 0, bot = false) {
+export function add(g, id, name, gun = 0, bot = false, perk = 0) {
   if (g.players.length >= MAX || g.players.some((p) => p.id === id)) return
-  let p = { id, name, gun, bot, life: 0, k: 0, d: 0, shots: 0 }
+  activate(g.map)
+  let p = {
+    id,
+    name,
+    gun: g.mode === 1 ? 0 : validIndex(guns, gun),
+    perk: validIndex(perks, perk),
+    bot,
+    life: 0,
+    k: 0,
+    d: 0,
+    shots: 0,
+  }
   g.players.push(p)
   spawn(g, p)
   return p
@@ -166,7 +194,14 @@ export function add(g, id, name, gun = 0, bot = false) {
 export function bots(g, n) {
   g.players = g.players.filter((p) => !p.bot)
   for (let i = 0; i < n; i++)
-    add(g, 'bot' + i, ['Echo', 'Flint', 'Onyx', 'Volt', 'Drift', 'Juno', 'Wolf'][i], i % 3, true)
+    add(
+      g,
+      'bot' + i,
+      ['Echo', 'Flint', 'Onyx', 'Volt', 'Drift', 'Juno', 'Wolf'][i],
+      Math.floor(Math.random() * guns.length),
+      true,
+      i % perks.length,
+    )
 }
 function ai(g, p, dt) {
   const targets = g.players.filter((q) => q !== p && q.hp > 0).sort((a, b) => dist(a, p) - dist(b, p))
@@ -187,7 +222,7 @@ function ai(g, p, dt) {
     p.pitch = Math.atan2(-0.38, d)
     i.fire = Math.abs(delta) < 0.11 && p.aimTime > 0.55 && p.aimTime % 2.1 < 1.65
     const side = Math.sin(g.time * 2 + p.gun) * dt * 2,
-      step = clamp(d - 8, -1, 1) * dt * 2.3
+      step = clamp(d - (guns[p.gun].pellets > 1 ? 3 : 8), -1, 1) * dt * 2.3 * speed(p)
     move(p, Math.sin(a) * step + Math.cos(a) * side, -Math.cos(a) * step + Math.sin(a) * side)
   } else if (targets.length) {
     p.focus = null
@@ -199,7 +234,7 @@ function ai(g, p, dt) {
     if (next) {
       let a = Math.atan2(next.x - p.x, p.z - next.z)
       p.yaw = a
-      move(p, Math.sin(a) * dt * 3.9, -Math.cos(a) * dt * 3.9)
+      move(p, Math.sin(a) * dt * 3.9 * speed(p), -Math.cos(a) * dt * 3.9 * speed(p))
       if (dist(p, next) < 0.12) p.path.shift()
     }
   }
@@ -211,7 +246,26 @@ function shoot(g, p) {
   p.ammo--
   p.cool = gun.rate * (p.bot ? 1.38 : 1)
   p.shield = 0
-  let spread = p.bot ? 0.092 : gun.spread * (i.ads ? 0.22 : 1)
+  const scatter = gun.pellets > 1
+  let spread =
+    (p.bot ? Math.max(0.092, gun.spread) : gun.spread * (i.ads ? (scatter ? 0.78 : 0.22) : 1)) *
+    (p.perk === 3 ? (scatter ? 0.8 : 0.5) : 1)
+  // Only one weapon advance per trigger pull in Gun Game.
+  const kills = p.k
+  for (let n = 0; n < gun.pellets; n++) {
+    pellet(g, p, gun, spread, n)
+    if (g.mode === 1 && p.k > kills) {
+      if (p.k < guns.length) {
+        p.gun = p.k
+        p.ammo = guns[p.gun].clip
+        p.cool = 0.38
+      }
+      break
+    }
+    if (p.k >= modes[g.mode].limit) break
+  }
+}
+function pellet(g, p, gun, spread, n) {
   let a = p.yaw + (Math.random() - 0.5) * spread * 2,
     b = p.pitch + (Math.random() - 0.5) * spread * 2
   let dx = Math.sin(a),
@@ -233,18 +287,29 @@ function shoot(g, p) {
       reach = t
     }
   }
-  let e = { n: ++g.serial, by: p.id, x: p.x + dx * reach, y: EYE + slope * reach, z: p.z + dz * reach }
+  let e = {
+    extra: n > 0,
+    gun: p.gun,
+    n: ++g.serial,
+    by: p.id,
+    x: p.x + dx * reach,
+    y: EYE + slope * reach,
+    z: p.z + dz * reach,
+  }
   if (victim) {
     let q = victim
     e.hit = q.id
     e.head = head
-    q.hurt = 4
-    q.hp = Math.max(0, q.hp - Math.round(gun.dmg * (head ? 2 : 1) * (p.bot ? 0.55 : 1)))
+    q.hurt = q.perk === 2 ? 1.5 : 4
+    q.hp = g.mode === 2 ? 0 : Math.max(0, q.hp - Math.round(gun.dmg * (head ? 2 : 1) * (p.bot ? 0.55 : 1)))
     if (!q.hp) {
-      q.dead = 2.6
+      q.dead = g.mode === 3 ? 0 : 2.6
       p.k++
       q.d++
       p.streak++
+      if (p.streak % 3 === 0) p.scan = 8
+      if (p.perk === 4) p.hp = Math.min(100, p.hp + 35)
+      if (p.perk === 6) p.ammo = gun.clip
       e.kill = true
       e.streak = p.streak
     }
@@ -253,15 +318,17 @@ function shoot(g, p) {
   if (g.events.length > 24) g.events.shift()
 }
 export function tick(g, dt) {
+  activate(g.map)
   if (g.over > 0) {
     g.over -= dt
     if (g.over <= 0) {
       g.over = 0
-      g.time = ROUND
+      g.time = modes[g.mode].time
       g.round++
       g.events = []
       for (let p of g.players) {
         p.k = p.d = 0
+        if (g.mode === 1) p.gun = 0
         spawn(g, p)
       }
     }
@@ -274,6 +341,7 @@ export function tick(g, dt) {
       if (p.dead <= 0) spawn(g, p)
       continue
     }
+    p.scan = Math.max(0, p.scan - dt)
     p.cool = Math.max(0, p.cool - dt)
     p.shield = Math.max(0, p.shield - dt)
     p.hurt = Math.max(0, p.hurt - dt)
@@ -285,25 +353,28 @@ export function tick(g, dt) {
     if (p.reloading > 0) {
       p.reloading = Math.max(0, p.reloading - dt)
       if (!p.reloading) p.ammo = gun.clip
-    } else if ((i.reload || !p.ammo) && p.ammo < gun.clip) p.reloading = gun.reload
-    else if (i.fire && !p.cool) {
+    } else if ((i.reload || !p.ammo) && p.ammo < gun.clip) p.reloading = reloadTime(g, p)
+    else if ((i.fire || i.tap) && !p.cool) {
       shoot(g, p)
-      if (p.k >= LIMIT) {
+      if (p.k >= modes[g.mode].limit) {
         g.over = 8
         break
       }
     }
+    i.tap = false
     i.reload = false
   }
   if (g.time <= 0) g.over = 8
 }
 export function snapshot(g) {
   return {
+    map: g.map,
+    mode: g.mode,
     time: g.time,
     over: g.over,
     round: g.round,
     serial: g.serial,
-    events: g.events.slice(-10),
+    events: g.events.slice(-24),
     players: g.players.map(({ path, input, think, aimTime, focus, remote, ...p }) => p),
   }
 }
@@ -312,7 +383,7 @@ export function accept(p, m, elapsed) {
   if (!p || !p.hp || m.life !== p.life || ![m.x, m.z, m.yaw, m.pitch].every(Number.isFinite)) return
   const d = dist(p, m)
   if (
-    d <= Math.max(0.52, Math.min(0.4, elapsed) * 9 + 0.1) &&
+    d <= Math.max(0.52, Math.min(0.4, elapsed) * 9 * speed(p) + 0.1) &&
     Math.abs(m.x) < 22 &&
     Math.abs(m.z) < 17 &&
     free(m.x, m.z) &&
@@ -325,5 +396,12 @@ export function accept(p, m, elapsed) {
   }
   p.yaw = angle(m.yaw)
   p.pitch = clamp(m.pitch, -1.38, 1.38)
-  p.input = { ...blank(), fire: !!m.fire, ads: !!m.ads, reload: !!m.reload || p.input.reload }
+  // A touch press and release can both arrive before the next host tick.
+  p.input = {
+    ...blank(),
+    tap: !!m.fire || !!p.input.tap,
+    fire: !!m.fire,
+    ads: !!m.ads,
+    reload: !!m.reload || p.input.reload,
+  }
 }

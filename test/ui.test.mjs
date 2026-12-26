@@ -23,7 +23,8 @@ for (let touch of [false, true])
       frameTime = performance.now(),
       events = {}
     const $ = (id) => document.getElementById(id)
-    Object.defineProperty($('gun'), 'value', { value: '0', writable: true })
+    for (const id of ['map', 'gun', 'perk', 'mode', 'count'])
+      Object.defineProperty($(id), 'value', { value: '0', writable: true })
     const ctx = new Proxy(
       {
         createLinearGradient() {
@@ -55,7 +56,7 @@ for (let touch of [false, true])
     vm.runInNewContext(compiled, {
       window: win,
       document,
-      require: () => ({ ...three, WebGLRenderer: NullRenderer }),
+      require: (id) => (id === 'three' ? { ...three, WebGLRenderer: NullRenderer } : require(id)),
       requestAnimationFrame: (f) => (next = f),
       matchMedia: () => ({ matches: touch }),
       navigator: { maxTouchPoints: 0 },
@@ -90,4 +91,19 @@ for (let touch of [false, true])
     $('pause').click()
     $('leave').click()
     assert.equal($('home').hidden, false)
+    if (!touch) {
+      for (let j = 0; j < 28; j++) {
+        $('edit').click()
+        $('map').value = String(j % 26)
+        $('gun').value = String(j)
+        $('perk').value = String(j % 8)
+        $('gun').onchange()
+        $('done').click()
+        $('solo').click()
+        frame()
+        assert.equal($('hud').hidden, false)
+        $('pause').click()
+        $('leave').click()
+      }
+    }
   })
