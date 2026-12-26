@@ -13,7 +13,7 @@ export const hasLights = (index) =>
   [0, 1, 2, 4, 5].includes(index) ||
   maps[index].region === 2 ||
   [21, 22, 24].includes(index) ||
-  [6, 7, 8].includes(index) ||
+  [6, 7, 8, 16].includes(index) ||
   index === REDOUBT
 export const pixel = (x, z, y) => (Math.floor(y / 4) * d + z) * 4 * w + (y % 4) * w + x
 

@@ -163,6 +163,7 @@ export function unload(arena) {
   arena.userData.disposeMarket?.()
   arena.userData.disposeBags?.()
   arena.userData.disposeSnow?.()
+  arena.userData.disposeDust?.()
   arena.userData.range?.dispose()
   arena.userData.plaster?.paint.dispose()
   arena.userData.plaster?.relief.dispose()

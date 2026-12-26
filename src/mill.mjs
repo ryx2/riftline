@@ -1,13 +1,13 @@
+import { rollerBed } from './log-yard.mjs'
 import { causeway } from './quay.mjs'
 
 const sides = [-1, 1],
   bark = 0x53341e,
   pine = 0xb08256,
   stone = 0x83786a,
-  iron = 0x383534,
-  amber = 0xe59d25
+  iron = 0x383534
 const half = Math.PI / 2
-export function mill({ wood, steel, wall, log, accent, watch }) {
+export function mill({ wood, steel, wall, log, accent, watch, yard }) {
   return (o) => {
     const { type, x, z, h, w, d, base } = o
     if (type === 'deck' || type === 'bulwark')
@@ -50,12 +50,7 @@ export function mill({ wood, steel, wall, log, accent, watch }) {
       }
       steel(x, base + 0.04, z, 5.4, 0.1, 5.4, bark, log)
     } else if (type === 'rollers') {
-      steel(x, 0.46, z, w, 0.92, d, iron)
-      for (const s of sides) {
-        steel(x, 0.9, z + s * 0.75, w, 0.31, 0.12, amber)
-        for (let i = -3; i <= 3; i++) steel(x + i, 0.41, z + s * 0.78, 0.91, 0.74, 0.08, 0x436661)
-      }
-      for (let i = -12; i <= 12; i++) steel(x + 0.3 * i, 0.99, z, 0.26, 1.44, 0.26, 0xb5bbc1, log, half)
+      rollerBed(steel, log, w, d)
     } else if (['link', 'mill', 'ridge'].includes(type)) {
       // A transverse truss every few metres with a matching corrugated roof.
       const turn = type === 'ridge',
@@ -99,12 +94,7 @@ export function mill({ wood, steel, wall, log, accent, watch }) {
           }
       }
       beam(steel, 0, h, 0, len, 0.18, 0.18, iron)
-      if (type === 'mill') {
-        steel(0, 4.57, 0, 13, 0.29, 0.24, amber)
-        steel(-2, 4.3, 0, 1.14, 0.44, 0.72, amber)
-        for (const s of sides) steel(-2 + s * 0.31, 3.8, 0, 0.042, 0.86, 0.042, iron)
-        steel(-2, 3.42, 0, 0.73, 0.14, 0.27, amber)
-      }
+      if (type === 'mill') yard()
     } else return false
     return true
   }

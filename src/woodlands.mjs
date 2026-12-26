@@ -1,3 +1,4 @@
+import { logYard } from './log-yard.mjs'
 import { mill } from './mill.mjs'
 import { lumberMaterial, coverPile } from './sawyer.mjs'
 import * as T from 'three'
@@ -196,7 +197,15 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
   function understory(x, z, scale) {
     tree.fern(x, z, scale)
   }
-  const feature = mill({ wood, steel, wall, log, accent, watch })
+  const feature = mill({
+    wood,
+    steel,
+    wall,
+    log,
+    accent,
+    watch,
+    yard: () => logYard(root, pack, surfaces, timber, trunk, wood, steel, log),
+  })
   blocks.slice(4).forEach((o, n) => {
     const { x, z, w, d, h, type } = o
     if (feature(o)) return
