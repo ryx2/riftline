@@ -1,3 +1,4 @@
+import { hullHit } from './slipway.mjs'
 import { below, crossing, flatSite, ground, setFloors, topAt } from './elevation.mjs'
 import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
 import { classes, guns, modes, perks, validIndex } from './catalog.mjs'
@@ -133,10 +134,25 @@ export function wall(x, y, z, dx, dy, dz, moving = false, lower = below(z)) {
       az = (o.t - z) / dz,
       bz = (o.b - z) / dz,
       ay = (base - y) / dy,
-      by = (o.h - y) / dy
+      by = ((o.ridge ?? o.h) - y) / dy
     let a = Math.max(Math.min(ax, bx), Math.min(az, bz), Math.min(ay, by), 0)
-    const end = Math.min(Math.max(ax, bx), Math.max(az, bz), Math.max(ay, by))
+    let end = Math.min(Math.max(ax, bx), Math.max(az, bz), Math.max(ay, by))
     if (a >= best || a > end) continue
+    if (o.ridge) {
+      // Clip the slab against both sloping faces above the eaves.
+      for (const slope of [-o.grade, o.grade]) {
+        const gap = y - o.ridge + slope * (x - o.x)
+        const rate = dy + slope * dx
+        if (rate < 0) a = Math.max(a, -gap / rate)
+        else if (rate > 0) end = Math.min(end, -gap / rate)
+        else if (gap > 0) end = -1
+      }
+      if (a >= best || a > end) continue
+    }
+    if (o.type === 'rescueHull') {
+      best = hullHit(x, y, z, dx, dy, dz, best, a, end)
+      continue
+    }
     if (o.type === 'arch') {
       // Inside the semicircular opening, only the exit from the cylinder
       // can hit stone. A ray leaving the slab first passes under the arch.

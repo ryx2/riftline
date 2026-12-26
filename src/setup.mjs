@@ -1,3 +1,4 @@
+import { stations } from './slipway.mjs'
 import { RADIUS } from './relay.mjs'
 import { assetURL } from './materials.mjs'
 import { icon, modeIcon, perkIcon } from './insignia.mjs'
@@ -295,6 +296,22 @@ export function floorPlan(ctx, map) {
   const region = regions[maps[map].region]
   for (const b of layout(map)) {
     if (b.railing || b.type === 'abutment') continue
+    if (b.type === 'wheelhouse') continue
+    if (b.type === 'rescueHull') {
+      ctx.save()
+      ctx.beginPath()
+      for (const [x, z] of stations) ctx.lineTo(x, -z)
+      for (let i = stations.length - 1; i >= 0; i--) ctx.lineTo(stations[i][0], stations[i][1])
+      ctx.closePath()
+      ctx.fillStyle = '#163640'
+      ctx.fill()
+      ctx.strokeStyle = '#abeafa'
+      ctx.setLineDash([0.52, 0.29])
+      ctx.lineWidth = 0.14
+      ctx.stroke()
+      ctx.restore()
+      continue
+    }
     if (b.vault) {
       ctx.fillStyle = '#163640'
       ctx.fillRect(b.l, b.t, b.w, b.d)

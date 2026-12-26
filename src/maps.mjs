@@ -1,3 +1,4 @@
+import { slipway } from './slipway.mjs'
 import { labs, wings, inLab, ceiling } from './summit-plan.mjs'
 import { airstrip } from './airstrip.mjs'
 import { buses, coach } from './bus-plan.mjs'
@@ -94,6 +95,7 @@ export const layoutVersions = {
   18: 3,
   19: 1,
   20: 1,
+  21: 1,
   22: 2,
   23: 1,
   24: 1,
@@ -236,17 +238,28 @@ export function layout(index) {
     // Drydock. Cross the basin or rotate through the two loading sheds.
     for (const s of [-1, 1]) {
       const B = (x, z, ...args) => box(x * s, z * s, ...args)
-      B(-12, -13, 10, 1.8, 4.7, 'station')
-      B(-12, -5, 10, 2, 4.7, 'station')
+      for (const [z, d] of [
+        [-13, 1.8],
+        [-5, 2],
+      ]) {
+        B(-12, z, 10, d, 4.7, 'station')
+        const shed = blocks.at(-1)
+        shed.pitch = 0.18
+        shed.grade = Math.tan(shed.pitch)
+        // Include half of the 135 mm roof panel in the ridge height.
+        shed.ridge = shed.h + shed.grade * shed.w * 0.5 + 0.0675 / Math.cos(shed.pitch)
+      }
+      B(-12, -9, 9, 7, 3.925, 'catwalk')
+      blocks.at(-1).base = 3.715
       B(-12, -9, 2.4, 1.8, 1.25)
       B(-3, -10, 2.2, 6, 2.6, 'red')
       B(6, -12, 6, 2.8, 2.6, 'blue')
       B(14, -7.6, 2.5, 6, 2.6, 'red')
-      B(-6, 0, 3.6, 1.9, 1.08)
+      B(-10.2, 0, 2.35, 2, 1.08)
       B(17, -1, 1.8, 2.2, 1.32)
-      B(-2, -4, 2, 1.8, 1.24)
+      B(4.7, -4.8, 2, 1.8, 1.24)
     }
-    box(0, 0, 3.7, 3.7, 3.2, 'relay')
+    slipway(box, blocks)
   } else if (maps[index].region === 4) {
     portPlan(index, box, blocks)
   }
@@ -310,7 +323,7 @@ const districts = {
   18: ['High grove', 'Twin lodges', 'Low grove'],
   19: ['North ridge', 'Cut line', 'South ridge'],
   20: ['North post', 'Logging road', 'South post'],
-  21: ['North shed', 'Pump house', 'South shed'],
+  21: ['North shed', 'Slipway', 'South shed'],
 }
 export const inLodge = (index, x, z) =>
   index === 18 && Math.abs(z) <= 3 && Math.abs(x) >= 4.3 && Math.abs(x) <= 9.7
@@ -343,6 +356,8 @@ export function district(index, z, x = 0, under = false) {
   }
   if (index === 19 && Math.abs(x - 6) < 2.4 && Math.abs(z) < 11.25) return 'Ridge crossing'
   if (index === 20 && Math.abs(x + 3) < 3 && Math.abs(z - 1) < 3) return 'Water tower'
+  if (index === 21 && Math.abs(z) < 2.8 && x >= -8.25 && x <= 7.35)
+    return x < -4.2 ? 'Bow' : x > 4.2 ? 'Stern' : 'Keel'
   if (index === 22) {
     if (Math.abs(z) < 3.5) return x < -2 ? 'Locomotive' : x > 2 ? 'Mail car' : 'Rail crossing'
     return z < 0 ? 'North siding' : 'Loading bay'

@@ -1,3 +1,4 @@
+import { rescue, yardPaint } from './rescue.mjs'
 import { portLandmarks } from './terminal.mjs'
 import { causeway, reservoir, portal, portSigns } from './quay.mjs'
 import { dockLoads } from './freight.mjs'
@@ -35,7 +36,7 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     3,
     3,
     0.13,
-    index !== 21 ? (image) => portSigns(image, index) : undefined,
+    index !== 21 ? (image) => portSigns(image, index) : yardPaint,
   )
   let seed = index * 713
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -95,10 +96,10 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     if (near) for (const dy of [0.055, h - 0.055]) draw(x, y + dy, z, w + 0.083, 0.11, d + 0.083, shade)
   }
   const pallet = dockLoads(scene, batches, panel, mobile, place)
-  function warehouse({ x, z, w, h, d, type }) {
+  function warehouse({ x, z, w, h, d, type, pitch: roofPitch }) {
     const shed = w > 6,
       tower = type === 'station' && !shed
-    const pitch = shed ? 0.18 : 0.07,
+    const pitch = roofPitch ?? (shed ? 0.18 : 0.07),
       rise = w * 0.5 * Math.tan(pitch)
     batches.wall(x, h / 2, z, w - 0.024, h, d - 0.024, 0x8f8980)
     for (const s of sides) {
@@ -185,10 +186,11 @@ export function harbor(scene, index, blocks, batches, far, mobile, place) {
     steel(x, h, z, w + 0.12, 0.17, d + 0.12, iron)
   }
   const landmark = portLandmarks(scene, index, steel, far, pipe, panel, load)
+  if (index === 21) rescue(scene, blocks, steel, far, pipe, panel, mobile)
   let n = 0
   for (const o of blocks) {
     if (o.type === 'wall') quay(o)
-    else if (landmark(o)) continue
+    else if (o.slipway || o.type === 'catwalk' || landmark(o)) continue
     else if (o.type === 'tower') reservoir(o, steel, pipe, panel)
     else if (o.type === 'portal') portal(o, steel, pipe, panel)
     else if (o.type === 'support' || o.type === 'cab') continue

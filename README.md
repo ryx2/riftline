@@ -8,7 +8,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 [Desktop practice HUD](docs/redoubt.jpg) · [Firewatch in Relay on emulated touch controls](docs/firewatch-touch.jpg) · [Close-up of two operators in a staged render test](docs/operators.jpg)
 
-[Timberline sawmill](src/assets/map16.webp) · [Watch a scripted Drydock encounter](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
+[Timberline sawmill](src/assets/map16.webp) · [Watch an earlier Drydock layout](docs/encounter.mp4) · [Aiming, reloading and switching scopes](docs/handling.mp4)
 
 [Redoubt’s outer court](docs/palms.jpg) is a staged desktop view with the HUD hidden. Redoubt and the five Badlands arenas share [windblown date palms and layered cliffs](docs/desert-art.md).
 
@@ -101,7 +101,11 @@ Take the high route in **Match → High Tide** or **Breakwater**. Follow the che
 
 ![Drydock loading shed and container lane, staged in-engine with the HUD hidden](docs/harbor.jpg)
 
-Select **Match → Drydock** to play under the gantry cranes. The five Harbor arenas use ribbed cargo containers, loading sheds and a wet concrete apron. Phones use fewer folds in the steel panels. All players share the same cover and collision boundaries.
+In **Match → Drydock**, take the first Relay point underneath the rescue tug. Enter between the two tool chests or flank along the keel. The yellow stands stop fire at head height. Crouch behind a red chest to reload. The six lights on the tug and each side of the stands show control of the point. One goes dark every five seconds. When the point moves to another lane, the lights go out.
+
+[Watch the staged capture](docs/slipway.mp4) · [Stern view](docs/slipway.jpg). The clip uses the phone renderer with the HUD hidden. The still uses the desktop renderer.
+
+The five Harbor arenas use ribbed cargo containers, loading sheds and a wet concrete apron. Phones use fewer folds in the steel panels. All players share the same cover and collision boundaries.
 
 ## Loadouts
 
@@ -190,7 +194,7 @@ Open [localhost](http://localhost:8080). Run `npm run build` after editing the s
 
 With Chrome installed, run `npm run test:browser` for a headless Playwright check of the WebGL game. It runs desktop and touch controls in isolated profiles, serves local files in memory, mutes audio and counts pointer lock requests without capturing your mouse.
 
-After building, run `node test/reconnect.mjs` for an optional two-player test using Chrome and the public PeerJS service. This requires internet access. It interrupts a real WebRTC connection, refreshes the guest tab and verifies that the same player can fire again. Set `RIFT_ARENA=6` to test Dry Gulch. Run `RIFT_ARENA=15 RIFT_SLIDE=1 node test/reconnect.mjs` to exercise the two-thumb slide in the open lanes of The Grid. Add `RIFT_SCOPE=1` to have the guest aim and fire a Glacier. Run `RIFT_ARENA=10 RIFT_VAULT=1 node test/reconnect.mjs` to steer the guest under the aqueduct and verify the same level after a disconnect and a reload. Add `RIFT_LAG=1` to queue host updates during the first 3.2 metres and check for jumps when they arrive. Add `RIFT_BURST=1` to deliver 4.5 metres of guest input in one batch. Add `RIFT_LAPS=1` to run three longer loops past the fountain and under the aqueduct.
+After building, run `node test/reconnect.mjs` for an optional two-player test using Chrome and the public PeerJS service. This requires internet access. It interrupts a real WebRTC connection, refreshes the guest tab and verifies that the same player can fire again. Set `RIFT_KEEL=1` on Drydock to run a touch guest into the center, confirm capture on the host and rejoin under the boat. Set `RIFT_ARENA=6` to test Dry Gulch. Run `RIFT_ARENA=15 RIFT_SLIDE=1 node test/reconnect.mjs` to exercise the two-thumb slide in the open lanes of The Grid. Add `RIFT_SCOPE=1` to have the guest aim and fire a Glacier. Run `RIFT_ARENA=10 RIFT_VAULT=1 node test/reconnect.mjs` to steer the guest under the aqueduct and verify the same level after a disconnect and a reload. Add `RIFT_LAG=1` to queue host updates during the first 3.2 metres and check for jumps when they arrive. Add `RIFT_BURST=1` to deliver 4.5 metres of guest input in one batch. Add `RIFT_LAPS=1` to run three longer loops past the fountain and under the aqueduct.
 
 For a self-contained offline practice file, run `npm run standalone` and open `Riftline.html`. Multiplayer requires internet access. To deploy on Vercel, import this repository. The included configuration builds and serves `dist`.
 

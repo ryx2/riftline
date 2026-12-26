@@ -50,20 +50,21 @@ function group(root) {
 // Group repeated geometry into instanced draws to reduce work on mobile GPUs.
 export function pack(root, shadow = true, material = matte) {
   let sets = new Map()
-  function draw(x, y, z, w, h, d, c, geo = cube, rx = 0, ry = 0, rz = 0, lit = true) {
+  function draw(x, y, z, w, h, d, c, geo = cube, rx = 0, ry = 0, rz = 0, lit = true, onPack) {
     let key = geo.id * 2 + Number(lit)
     if (!sets.has(key)) sets.set(key, { geo, lit, list: [] })
     let mat = new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz))
     mat.scale(new T.Vector3(w, h, d)).setPosition(x, y, z)
-    sets.get(key).list.push([mat, new T.Color(c)])
+    sets.get(key).list.push([mat, new T.Color(c), onPack])
   }
   draw.end = () => {
     for (let { geo, lit, list } of sets.values()) {
       if (lit && material.userData.siteWear) markProfile(geo)
       const mesh = new T.InstancedMesh(geo, lit ? material : bright, list.length)
-      list.forEach(([m, c], i) => {
+      list.forEach(([m, c, onPack], i) => {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, c)
+        onPack?.(mesh, i)
       })
       mesh.castShadow = shadow && lit
       mesh.receiveShadow = shadow && lit
@@ -203,8 +204,8 @@ export function world(scene, index, mobile) {
         scene.userData.lamps?.push([x + offset, y - 0.52, z + j, 0xfff2d6, 0.81, 5.7])
     }
   }
-  for (const s of [-1, 1]) {
-    if (index === 21) bridge(-12 * s, -9 * s, 9, 7, 3.82)
+  for (const o of blocks) {
+    if (o.type === 'catwalk') bridge(o.x, o.z, o.w, o.d, (o.h + o.base) * 0.5)
   }
   harbor(scene, index, blocks, batches, far, mobile)
   for (const batch of Object.values(batches)) batch.end()
@@ -614,6 +615,7 @@ export function createView(canvas, mobile, onStep) {
     arena.userData.lift?.(-g.time)
     arena.userData.express?.(remaining)
     arena.userData.consoleUpdate?.(g)
+    arena.userData.cutter?.(-remaining, g.relay, me.team)
     arena.userData.airborne?.(-g.time)
     if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time
     arena.userData.snow?.(g, !!models.body, dt)

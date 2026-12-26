@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 const origin = process.argv[2] || 'https://riftline.test/'
 const arena = Number(process.env.RIFT_ARENA ?? 21)
 const scoped = process.env.RIFT_SCOPE === '1'
+const keel = arena === 21 && process.env.RIFT_KEEL === '1'
 const vault = arena === 10 && process.env.RIFT_VAULT === '1'
 const launch = () =>
   chromium.launch({
@@ -125,7 +126,7 @@ async function client(touch) {
         } catch {
           return send.call(this, data)
         }
-        if (arena === 10 && msg.type === 'input') {
+        if ((arena === 10 || arena === 21) && msg.type === 'input') {
           const last = window.pose
           if (last) window.maxStep = Math.max(window.maxStep || 0, Math.hypot(msg.x - last.x, msg.z - last.z))
           window.pose = { x: msg.x, z: msg.z, yaw: msg.yaw }
@@ -152,6 +153,10 @@ async function client(touch) {
           if (arena === 0) window.objective = msg.relay.zones[msg.relay.index]
           const p = msg.players[1]
           if (p[30] > 0) window.sawSlide = true
+          if (arena === 21) {
+            window.position = [p[9], p[10]]
+            if (msg.relay.index === 0 && msg.relay.owner === p[25] && p[26] > 0) window.captured = true
+          }
           if (arena === 10) {
             window.position = [p[9], p[10]]
             const delay = window.delay
@@ -243,11 +248,11 @@ try {
     )
     console.log('Host confirmed two-thumb guest slide and return to standing without a position correction')
   }
-  if (vault) {
+  if (vault || keel) {
     // Begin a touch in Chrome and steer the stick using the positions
     // reported by the guest. The game controls movement for the entire run.
     const cdp = await guest.context().newCDPSession(guest)
-    if (process.env.RIFT_LAG)
+    if (vault && process.env.RIFT_LAG)
       await host.evaluate(() => {
         const [x, z] = window.position
         window.delay = { x, z, frames: [] }
@@ -271,73 +276,77 @@ try {
     const corrections = await host.evaluate(() => window.corrections)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] })
     await guest.waitForFunction(() => window.thumb && window.pose)
-    const laps = process.env.RIFT_LAPS === '1'
-    await guest.evaluate((laps) => {
-      const stick = document.querySelector('#stick')
-      const { x, z } = window.pose
-      // The south spawn passes the fountain. All other starts have a
-      // clear perimeter lane to the northern entrance.
-      const path =
-        z > 15
-          ? [
-              [2.5, 16],
-              [2.5, 0],
-              [0, 0],
-            ]
-          : [
-              [x, -16],
-              [0, -16],
-            ]
-      if (laps) {
-        // Cross under the arch both ways and turn along the fountain lane.
-        for (let i = 0; i < 3; i++)
-          path.push(
-            [0, -7],
-            [0, -16],
-            [10, -16],
-            [-10, -16],
-            [0, -16],
-            [0, 0],
-            [2.49, 0],
-            [2.49, 16],
-            [2.49, 0],
-            [0, 0],
-          )
-      }
-      path.push([0, -7])
-      function steer() {
-        const { x, z, yaw } = window.pose
-        while (path.length && Math.hypot(path[0][0] - x, path[0][1] - z) < 0.16) path.shift()
-        if (!path.length) {
-          window.arrived = true
-          return
+    const laps = vault && process.env.RIFT_LAPS === '1'
+    await guest.evaluate(
+      ({ laps, keel }) => {
+        const stick = document.querySelector('#stick')
+        const { x, z } = window.pose
+        const path = []
+        if (keel) {
+          // Both perimeter lanes lead to the gap between the tool chests.
+          const lane = z > 0 ? 16 : -16
+          path.push([x, lane], [0, lane], [0, 0])
+        } else {
+          // Dust Bowl's south spawn passes the fountain on the way north.
+          if (z > 15) path.push([2.5, 16], [2.5, 0], [0, 0])
+          else path.push([x, -16], [0, -16])
+          if (laps) {
+            // Cross under the arch both ways and turn along the fountain lane.
+            for (let i = 0; i < 3; i++)
+              path.push(
+                [0, -7],
+                [0, -16],
+                [10, -16],
+                [-10, -16],
+                [0, -16],
+                [0, 0],
+                [2.49, 0],
+                [2.49, 16],
+                [2.49, 0],
+                [0, 0],
+              )
+          }
+          path.push([0, -7])
         }
-        const [u, v] = path[0],
-          dx = u - x,
-          dz = v - z
-        const box = stick.getBoundingClientRect()
-        const scale = (0.35 * box.width) / Math.max(0.85, Math.hypot(dx, dz))
-        const right = dx * Math.cos(yaw) + dz * Math.sin(yaw)
-        const back = dz * Math.cos(yaw) - dx * Math.sin(yaw)
-        stick.dispatchEvent(
-          new PointerEvent('pointermove', {
-            pointerId: window.thumb,
-            pointerType: 'touch',
-            bubbles: true,
-            clientX: box.left + box.width / 2 + right * scale,
-            clientY: box.top + box.height / 2 + back * scale,
-          }),
-        )
-        requestAnimationFrame(steer)
-      }
-      steer()
-    }, laps)
+        function steer() {
+          const { x, z, yaw } = window.pose
+          while (path.length && Math.hypot(path[0][0] - x, path[0][1] - z) < 0.16) path.shift()
+          if (!path.length) {
+            window.arrived = true
+            return
+          }
+          const [u, v] = path[0],
+            dx = u - x,
+            dz = v - z
+          const box = stick.getBoundingClientRect()
+          const scale = (0.35 * box.width) / Math.max(0.85, Math.hypot(dx, dz))
+          const right = dx * Math.cos(yaw) + dz * Math.sin(yaw)
+          const back = dz * Math.cos(yaw) - dx * Math.sin(yaw)
+          stick.dispatchEvent(
+            new PointerEvent('pointermove', {
+              pointerId: window.thumb,
+              pointerType: 'touch',
+              bubbles: true,
+              clientX: box.left + box.width / 2 + right * scale,
+              clientY: box.top + box.height / 2 + back * scale,
+            }),
+          )
+          requestAnimationFrame(steer)
+        }
+        steer()
+      },
+      { laps, keel },
+    )
     await guest.waitForFunction(() => window.arrived, null, { timeout: laps ? 300000 : 120000 })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await host.waitForFunction(() => window.stats?.under)
-    await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Vaults'))
+    if (keel) {
+      await host.waitForFunction(() => window.captured && Math.hypot(...window.position) < 0.65)
+      await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Keel'))
+    } else await host.waitForFunction(() => window.stats?.under)
+    if (vault)
+      await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Vaults'))
     assert.equal(await host.evaluate(() => window.corrections), corrections)
-    if (process.env.RIFT_LAG) {
+    if (vault && process.env.RIFT_LAG) {
       const delayed = await host.evaluate(() => window.delayed)
       assert.ok(delayed > 0 && delayed < 90)
       const step = await guest.evaluate(() => window.maxStep)
@@ -349,8 +358,13 @@ try {
       assert.ok(batched > 0 && batched < 60)
       console.log('Delivered ' + batched + ' buffered guest inputs')
     }
-    console.log('Touch guest entered the middle vault without a host correction')
-    if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'vault.jpg') })
+    console.log(
+      keel
+        ? 'Guest captured the first point below the keel without a host correction'
+        : 'Touch guest entered the middle vault without a host correction',
+    )
+    if (process.env.CAPTURE)
+      await guest.screenshot({ path: resolve(process.env.CAPTURE, keel ? 'keel.jpg' : 'vault.jpg') })
   }
   if (scoped) {
     await guest.tap('#aim')
@@ -410,6 +424,7 @@ try {
     await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Vaults'))
     console.log('Restored the guest below the aqueduct after refresh')
   }
+  if (keel) await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Keel'))
   console.log('Arena loaded after refresh')
   await guest.waitForSelector('#menu', { state: 'hidden' })
   await guest.tap('#shoot')
