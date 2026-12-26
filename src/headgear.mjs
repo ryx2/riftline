@@ -52,6 +52,8 @@ export function headGeometry(index) {
     faces = []
   const tint = new T.Color()
   const width = [1, 0.92, 0.99, 1.03, 0.91, 1.03, 0.99, 1, 0.92, 1.04, 1, 0.91][index]
+  // Negative U values tag untextured surfaces. Reserve positive UVs for
+  // the portrait sheet so all head materials still share a single draw.
   function vertex(x, y, z, c, value = 1, u = -1, v = -1) {
     xyz.push(x * 0.001, (y - 1550) * 0.001, z * 0.001)
     color.push(...tint.setHex(c).multiplyScalar(value).toArray())
@@ -61,10 +63,10 @@ export function headGeometry(index) {
   function quad(i, j, k, l) {
     faces.push(i, k, j, j, k, l)
   }
-  function add(g, c) {
+  function add(g, c, surface = -1) {
     const p = g.attributes.position
     const start = xyz.length / 3
-    for (let i = 0; i < p.count; i++) vertex(p.getX(i), p.getY(i), p.getZ(i), c)
+    for (let i = 0; i < p.count; i++) vertex(p.getX(i), p.getY(i), p.getZ(i), c, 1, surface)
     for (const i of g.index.array) faces.push(i + start)
     g.dispose()
   }
@@ -125,7 +127,7 @@ export function headGeometry(index) {
     [1834, 50, 55, 0, eye - 78],
     [1840, 1, 1, 0, eye - 78],
   ]
-  rings(skull, 48, ([y, r, depth, noseDepth, v], a) => {
+  rings(skull, 36, ([y, r, depth, noseDepth, v], a) => {
     const x = r * Math.sin(a) * width
     const front = Math.max(0, Math.cos(a))
     const ax = Math.abs(x)
@@ -152,6 +154,7 @@ export function headGeometry(index) {
   const wrap = index === 5 ? 1.15 : 1
   rings(
     [
+      [1480, 141],
       [1508, 137],
       [1533, 145],
       [1543, 131],
@@ -172,7 +175,8 @@ export function headGeometry(index) {
         y + fold * 0.64 + Math.sin(a + 0.21 * i) * 9,
         -12 - Math.cos(a) * (radius + 6),
         scarf,
-        i % 2 ? 1 : 0.58,
+        i % 2 ? 0.43 : 1,
+        -4,
       )
     },
   )
@@ -184,7 +188,7 @@ export function headGeometry(index) {
   // follows the jaw into the nape, covering the back of the portrait UVs.
   for (const side of [-1, 1]) {
     add(new T.SphereGeometry(1, 14, 10).scale(17, 63, 54).translate(side * 84, 1697, -6), black)
-    block(side * 95, 1753, -12, 32, 38, 98, strap, 0.13)
+    block(side * 93, 1753, -12, 33, 38, 103, strap, 0.13)
   }
   rings(
     [
@@ -208,41 +212,142 @@ export function headGeometry(index) {
       )
     },
   )
-  const cover = hood
-    ? [
-        [1515, 173],
-        [1586, 160],
-        [1688, 145],
-        [1778, 132],
-        [1825, 121],
-        [1867, 76],
-        [1882, 1],
+  // Section height, half width, depth and the half-angle of the opening.
+  // A separate inside surface closes the gap between the ears and the cowl.
+  if (hood) {
+    const rows = [
+      [1494, 165, 158, 0.54],
+      [1528, 174, 169, 0.63],
+      [1570, 164, 165, 0.75],
+      [1623, 154, 159, 0.82],
+      [1680, 147, 158, 0.79],
+      [1730, 147, 163, 0.67],
+      [1765, 145, 164, 0.41],
+      [1779, 141, 178, 0],
+      [1801, 131, 162, 0],
+      [1831, 111, 129, 0],
+      [1854, 86, 96, 0],
+      [1871, 53, 58, 0],
+      [1878, 1, 1, 0],
+    ]
+    function cloth(i, a, offset = 0) {
+      const [y, w, d, angle] = rows[i]
+      const r = Math.min(1, w / 80)
+      const ripple =
+        (6 * Math.sin(10 * a + i * 0.45) + 3 * Math.cos(17 * a - i * 0.51) + 4 * Math.cos(5 * a)) * r
+      const turn = angle + ((tau - 2 * angle) * a) / tau
+      return [
+        Math.sin(turn) * (w + ripple + offset),
+        y + r * (3 * Math.sin(turn * 3 + i * 0.36) - 7 * Math.cos(turn * 2)),
+        -12 - Math.cos(turn) * (d + ripple + offset),
       ]
-    : [
-        [1740, 112],
-        [1750, 114],
-        [1760, 113],
-        [1798, 113],
-        [1833, 99],
-        [1856, 71],
-        [1871, 39],
-        [1876, 1],
-      ]
-  rings(cover, 32, ([y, r], a, i) => {
-    const front = Math.cos(a)
-    const fold = (hood ? 5 : 1.2) * Math.sin(a * 9 + i * 0.7) + 2 * Math.cos(4 * a)
-    const cut = hood ? Math.pow(Math.max(0, front), 2.2) : 0
-    const edge = hood ? Math.max(0, 1777 - y) * cut : Math.max(0, 1800 - y) * 0.29 * front
-    const z = -14 - ((r - 45 * cut * Math.max(0, (1778 - y) / 263)) * 1.19 * bulk + fold) * front
-    return vertex(
-      (r + fold) * Math.sin(a) * (hood ? 1.13 : bulk),
-      y + edge + fold * 0.5,
-      z,
-      top,
-      i === 0 ? 0.43 : 1,
+    }
+    const n = 32
+    for (let layer = 0; layer < 2; layer++) {
+      for (let i = 0; i < (layer ? 9 : rows.length); i++)
+        for (let j = 0; j <= n; j++) {
+          const a = (tau * j) / n
+          const k = vertex(
+            ...cloth(i, a, layer ? -6 : 0),
+            top,
+            layer ? 0.16 : 0.84 + 0.16 * Math.cos(10 * a + i * 0.45),
+            -2,
+          )
+          if (i && j) {
+            if (layer) quad(k - n - 1, k - n - 2, k, k - 1)
+            else quad(k - n - 2, k - n - 1, k - 1, k)
+          }
+        }
+    }
+    const rim = []
+    for (let i = 0; i <= 7; i++) rim.push(cloth(i, 0, -3))
+    for (let i = 6; i >= 0; i--) rim.push(cloth(i, tau, -3))
+    seam(rim, 7, index === 11 ? 0x86939e : scarf)
+    seam(
+      rim.map(([x, y, z]) => [x, y + 3, z - 5]),
+      2.1,
+      index === 2 ? 0x938964 : top,
     )
-  })
-  if (!hood) {
+    if (index === 2) {
+      // Folded strips of torn scrim. Both sides remain visible at grazing angles.
+      for (let j = 0; j < 52; j++) {
+        const a = ((j + 0.5) * tau) / 52
+        const from = 9 + (j % 3),
+          to = j % 4 === 0 ? 6 : 1 + (j % 6)
+        const color = [0x777248, 0x45492b, 0x61663b, 0x3c4129, 0x897951][j % 5]
+        for (let i = from; i >= to; i--) {
+          const t = (from - i) / (from - to)
+          const u = a + 0.042 * Math.sin(1.37 * i + j)
+          const w = (0.045 + 0.021 * Math.cos(j)) * (i === to ? 0.31 : 1)
+          const h = 4 + t * (12 + 10 * Math.sin(j * 0.74 + i * 0.45))
+          const one = cloth(i, u - w, h)
+          const two = cloth(i, u + w, h + 5 * Math.cos(j + i))
+          if (i === to) one[1] -= 9 + (j % 13)
+          const k = vertex(...one, color, 0.62 + 0.25 * Math.sin(i + j), -2)
+          vertex(...two, color, 0.9, -2)
+          vertex(...one, color, 0.35, -2)
+          vertex(...two, color, 0.49, -2)
+          if (i !== from) {
+            quad(k - 4, k - 3, k, k + 1)
+            quad(k - 1, k - 2, k + 3, k + 2)
+          }
+        }
+      }
+    }
+  } else {
+    const cover = [
+      [1740, 112],
+      [1750, 114],
+      [1760, 113],
+      [1798, 113],
+      [1833, 99],
+      [1856, 71],
+      [1871, 39],
+      [1876, 1],
+    ]
+    const locks = hair && index !== 10
+    function crown(y, r, a, i, offset = 0) {
+      const front = Math.cos(a)
+      const edge = Math.max(0, 1800 - y) * 0.29 * front
+      const ridge = (locks ? 2.6 : 1.2) * Math.sin(a * (locks ? 17 : 9) + i * 0.7) + 2 * Math.cos(4 * a)
+      const fold = (ridge + offset) * Math.min(1, r / 32)
+      return [(r * bulk + fold) * Math.sin(a), y + edge + fold * 0.5, -14 - (r * 1.19 * bulk + fold) * front]
+    }
+    rings(cover, locks ? 60 : 36, ([y, r], a, i) =>
+      vertex(
+        ...crown(y, r, a, i),
+        top,
+        locks ? 0.87 + 0.37 * Math.sin(17 * a + i * 0.7) : i === 0 ? 0.43 : 1,
+        locks ? -3 : -2,
+      ),
+    )
+    if (locks) {
+      // Break up the hairline with swept, tapered locks of varying length.
+      for (let j = 0; j < 40; j++) {
+        const a = (j * tau) / 40
+        const curl = 0.21 * Math.cos(j * 0.5) + 0.26
+        for (let i = 0; i < 5; i++) {
+          const [y, r] = cover[i + 2]
+          const turn = a + (curl * i) / 4
+          const v = crown(y, r, turn, i + 2, i === 4 ? -2 : 2)
+          const w = i === 4 ? 1 : 5 + 2 * Math.sin(j)
+          const color = j % 5 === 0 ? 0x543f2f : top
+          const k = vertex(v[0] - Math.cos(turn) * w, v[1], v[2] - Math.sin(turn) * w, color, 0.65, -3)
+          vertex(v[0] + Math.cos(turn) * w, v[1] + 2, v[2] + Math.sin(turn) * w, color, 1.25, -3)
+          if (i) quad(k - 2, k - 1, k, k + 1)
+        }
+      }
+    } else {
+      // Stitched panel boundaries follow the crown instead of floating above it.
+      for (let j = 0; j < 6; j++) {
+        const a = ((j + 0.5) * tau) / 6
+        seam(
+          cover.slice(2).map(([y, r], i) => crown(y, r, a, i + 2, 0)),
+          1.45,
+          scarf,
+        )
+      }
+    }
     const band = index === 1 || index === 4 || index === 10
     const brim = index === 7
     rings(
@@ -263,34 +368,21 @@ export function headGeometry(index) {
           -13 - front * rad * 1.19,
           band ? cap : i < 2 ? strap : top,
           i === 2 ? 0.59 : 1,
+          -4,
         )
       },
     )
     if (index === 8) {
       const brim = new T.SphereGeometry(1, 16, 6).scale(110, 5, 76).rotateX(-0.14).translate(0, 1745, -123)
-      add(brim, cap)
+      add(brim, cap, -2)
     } else if (!hair && !brim) {
-      block(0, 1797, -150, 63, 71, 18, strap, -0.21)
-      block(0, 1797, -163, 41, 47, 17, black, -0.21)
-      block(0, 1804, -172, 29, 13, 8, steel, -0.21)
-    }
-  }
-  if (index === 2) {
-    // Strips of loose scrim, attached at the crown.
-    for (let i = 0; i < 38; i++) {
-      const a = i * 2.39996
-      const near = Math.cos(a) > 0.59
-      const r = near ? 124 : 147
-      const y = near ? 1752 + 13 * Math.sin(i * 45) : 1509 + 69 * Math.cos(i * 23)
-      seam(
-        [
-          [Math.sin(a) * 72, 1870, -Math.cos(a) * 91],
-          [Math.sin(a + 0.08) * 124, 1822, -Math.cos(a + 0.08) * 146],
-          [Math.sin(a) * r, y, -Math.cos(a) * r * 1.37],
-        ],
-        3 + (i % 4),
-        i % 3 === 0 ? 0x807847 : 0x444c2c,
-      )
+      block(0, 1794, -147, 63, 71, 15, strap, 0.19)
+      for (const side of [-1, 1]) {
+        block(side * 25, 1794, -155, 7, 61, 7, black, 0.19)
+        for (const y of [1771, 1816]) disc(side * 25, y, -160 + (y - 1794) * 0.18, 5, 4, 5, steel)
+      }
+      block(0, 1797, -155, 39, 47, 12, black, 0.19)
+      block(0, 1804, -162, 26, 10, 6, steel, 0.19)
     }
   }
   if (index === 6) {
@@ -309,7 +401,7 @@ export function headGeometry(index) {
         .scale(62, 32, 21)
         .rotateY(-side * 0.43)
         .translate(side * 47, height, -134)
-      add(lens, index === 11 ? 0xb4581e : index === 3 ? 0x434a51 : 0x574b3c)
+      add(lens, index === 11 ? 0xb4581e : index === 3 ? 0x434a51 : 0x574b3c, -5)
       seam(
         [
           [side * 3, height + 20, -155],
@@ -357,16 +449,42 @@ export function headMaterial(map, neon) {
         .replace(
           '#include <map_fragment>',
           `
-   vec2 clothUv=(vCap.xy+vec2(.74,.24)*vCap.z)*4.;
-   vec4 grain=texture2D(weave,clothUv);
+   vec2 clothUv=vCap.xy+vec2(.74,.24)*vCap.z;
+   float part=1.;
+   #ifdef USE_MAP
+   part=floor(-vMapUv.x+.5);
+   #endif
+   float hair=1.-step(.5,abs(part-3.));
+   float glass=1.-step(.5,abs(part-5.));
+   vec2 fiber=mix(clothUv*6.,vec2((vCap.x+.64*vCap.z-.32*vCap.y)*16.,vCap.y*.8),hair);
+
+   vec4 grain=texture2D(weave,fiber);
+   vec4 pattern=texture2D(weave,clothUv*2.);
+   float thread=1.-smoothstep(.001,.004,length(fwidth(clothUv)));
    #ifdef USE_MAP
    vec3 face=texture2D(map,vMapUv).rgb;
    if(vMapUv.x>=0.){
-     diffuseColor.rgb*=face*1.29+vec3(.027,.016,.009);
+     float visor=1.-.52*smoothstep(.155,.215,vCap.y);
+     diffuseColor.rgb*=(face*1.34+vec3(.021,.012,.007))*visor;
    }else
    #endif
    {
-     diffuseColor.rgb*=.3+.61*grain.r+.75*grain.b;
+     float wear=.26+.63*grain.r+.72*grain.b+.36*(grain.a-.5);
+     if(part==2.){
+       float camo=.68+.49*smoothstep(.44,.475,pattern.b)+.28*smoothstep(.555,.58,pattern.b);
+       wear*=camo*(.83+.36*pattern.r);
+     }
+     if(part==4.){
+       // Alternating warp and weft with a wider contrasting check.
+       vec2 s=fract((clothUv*mat2(.9,.44,-.44,.9))*68.);
+       vec2 line=smoothstep(vec2(.73),vec2(.88),s);
+       float check=mix(.97,1.18-.4*line.x-.33*line.y,thread);
+       wear*=check*(.54+.85*pattern.r);
+     }
+     wear*=mix(1.,.36+1.12*grain.r+.32*pattern.b,hair);
+     diffuseColor.rgb*=mix(wear,1.,glass);
+     if(glass>.5)diffuseColor.rgb*=.44+1.1*smoothstep(.143,.208,vCap.y);
+
    }
   `,
         )
@@ -374,13 +492,15 @@ export function headMaterial(map, neon) {
           '#include <roughnessmap_fragment>',
           `
    #include <roughnessmap_fragment>
-   if(vCap.z<-.145&&vCap.y>.125&&vCap.y<.21)roughnessFactor=.37;
+   roughnessFactor=mix(roughnessFactor,.53,hair);
+   roughnessFactor=mix(roughnessFactor,.17,glass);
   `,
         )
         .replace(
           '#include <opaque_fragment>',
           `
    float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+   outgoingLight+=vec3(.066,.103,.142)*rim*glass;
    outgoingLight+=neon*(vec3(.052,.138,.19)*rim+diffuseColor.rgb*vec3(.6,.33,.19));
    #include <opaque_fragment>
   `,

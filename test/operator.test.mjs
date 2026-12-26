@@ -293,3 +293,40 @@ test('a sliding operator extends one boot while the other knee folds up', async 
   assert.ok(pos(lead.knee).y < pos(support.knee).y)
   for (const { boot } of actor.contact.legs) assert.ok(Math.abs(pos(boot).y - 0.112) < 0.035)
 })
+
+test('headgear triangles stay on a single material, with lined hoods and separate lenses', async () => {
+  const rig = await sourceRig()
+  const actor = poseOperator(new Group(), rig, 0, true)
+  const head = actor.rig.getObjectByName('Class head')
+  for (let kit = 0; kit < 12; kit++) {
+    actor.update(
+      { mode: 0 },
+      { kit, gun: 0, shots: 0, perk: 1, pitch: 0, hp: 100, reloading: 0 },
+      1 / 60,
+      0,
+      0,
+      true,
+    )
+    const {
+      attributes: { uv, normal, position },
+      index,
+    } = head.geometry
+    const part = (i) => Math.min(0, uv.getX(index.getX(i)))
+    let inner = 0,
+      outer = 0,
+      lens = 0
+    for (let i = 0; i < index.count; i += 3) {
+      assert.equal(part(i), part(i + 1))
+      assert.equal(part(i), part(i + 2))
+      if (part(i) === -5) lens++
+      if (part(i) !== -2) continue
+      const k = index.getX(i)
+      if (position.getY(k) > 0.16) continue
+      const radial = position.getX(k) * normal.getX(k) + position.getZ(k) * normal.getZ(k)
+      if (radial < -0.04) inner++
+      if (radial > 0.04) outer++
+    }
+    assert.equal(lens > 0, [3, 9, 11].includes(kit))
+    if ([2, 6, 11].includes(kit)) assert.ok(inner > 100 && outer > 100)
+  }
+})
