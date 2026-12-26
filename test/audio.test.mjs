@@ -60,11 +60,23 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
       sound.update(game, p, {})
       assert.equal(cues.length, before)
     }
-    assert.equal(cues.filter((v) => v === 4.86).length, 1)
-    assert.equal(cues.filter((v) => v === 3.28).length, w.type === 'Shotgun' ? w.clip : 1)
+    assert.equal(cues.filter((v) => v === 2.11).length, 1)
+    assert.equal(cues.filter((v) => v === 0.53).length, w.type === 'Shotgun' ? w.clip : 1)
   }
   cues.length = 0
+  p.id = 'self'
+  const e = { by: p.id, volley: 12 }
+  sound.impact(e, p, p)
+  assert.equal(cues.length, 0)
+  sound.impact({ ...e, extra: true, hit: 'other' }, p, p)
+  assert.deepEqual(cues, [15.3, 15.3])
+  sound.impact({ ...e, extra: true, hit: 'other', kill: true }, p, p)
+  assert.equal(cues.length, 2)
+  sound.impact({ ...e, volley: 13, hit: 'other' }, p, p)
+  assert.equal(cues.length, 4)
+  cues.length = 0
   sound.mute(true)
+  sound.impact({ ...e, volley: 14, hit: 'other' }, p, p)
   sound.shot(p, p, 0)
   assert.equal(cues.length, 0)
 })

@@ -506,14 +506,13 @@ function event(e, now) {
   view.shot(p, e, p === me)
   if (!e.extra) sound?.shot(p, me, e.gun)
   if (!q) return
+  sound?.impact(e,p,me)
   if (q === me) {
     hurtUntil = now + 210
-    if (!e.extra) sound?.play('clunk', 0.32, 0.64, 0, 0, 900)
   }
   if (p === me) {
     hitUntil = now + 145
     $('hit').style.color = e.kill ? '#ff5522' : 'white'
-    if (!e.extra || e.kill) sound?.play('catch', 0.27, e.head ? 1.7 : 1.31, 0, 0.052)
     if (e.kill) {
       killUntil = now + 1400
       $('kill').textContent =
@@ -521,7 +520,6 @@ function event(e, now) {
         '  •  ' +
         clean(q.name) +
         (e.streak > 1 ? '  /  ' + e.streak + ' streak' : '')
-      sound?.play('brass', 0.22, 1.15, 0, 0.074)
     }
   }
   if (e.kill) feed.unshift({ t: now + 3900, text: clean(p.name) + '  ×  ' + clean(q.name) })
