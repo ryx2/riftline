@@ -75,7 +75,7 @@ The support hand opens to reach the magazine and closes around it during reloads
 
 [Kestrel in the courtyard](docs/kestrel.jpg) · [Comet with a compact sight](docs/comet.jpg)
 
-The rotating preview and first-person view share 28 compressed models. Each weapon loads the first time you select it. The finish shader distinguishes matte polymer, worn metal and walnut. Baked shadows darken recessed areas around the moving parts. A simpler model is available while the asset downloads or if decoding fails.
+[The rotating preview](docs/turntable.jpg) and first-person view share 28 compressed models. The 23 shoulder stocks include open frames, cheek rests, folding designs and carved walnut. The loadout view uses a small studio reflection map on supported GPUs. Each weapon loads the first time you select it. The finish shader distinguishes matte polymer, worn metal and walnut. Baked shadows darken recessed areas around the moving parts. A simpler model is available while the asset downloads or if decoding fails.
 
 [Kestrel with a polymer stock](docs/kestrel-finish.jpg) · [Riptide with walnut furniture](docs/riptide-finish.jpg) — staged reloads in Redoubt.
 
@@ -120,6 +120,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [impacts.mjs](src/impacts.mjs) matches shot endpoints to nearby surface geometry and draws marks and debris in a single batch.
 - [guest-fire.mjs](src/guest-fire.mjs) tracks pending local shots until the host processes the corresponding input.
 - [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [headgear.mjs](src/headgear.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
+- [stocks.mjs](tools/stocks.mjs) rebuilds the stocks, magazines and handguards from the previous model set. Run it from a full Git checkout containing commit `e44f41c` with the optional dependencies listed in [remote-weapons.mjs](tools/remote-weapons.mjs). Then run `node tools/weapon-occlusion.mjs` and `node tools/remote-weapons.mjs` to update baked lighting and multiplayer models.
 - [weapon-occlusion.mjs](tools/weapon-occlusion.mjs) bakes visibility from 80 directions into the first-person models and classifies the source colors for [receiver.mjs](src/receiver.mjs). To rebuild a model, install `meshoptimizer@1.3.0` with `npm install --no-save --package-lock=false meshoptimizer@1.3.0` and run `node tools/weapon-occlusion.mjs 0` for Kestrel. Omit the number to process the full set.
 - [remote-weapons.mjs](tools/remote-weapons.mjs) rebuilds the reduced armory from the checked-in weapon models. Optional dependencies are listed at the top of that script.
 - [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.

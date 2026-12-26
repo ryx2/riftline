@@ -59,7 +59,7 @@ The twelve class portraits in operators.webp were generated for Riftline with Op
 
 ## Weapon art
 
-The 28 arm*.glb files are adaptations of the [Mega Weapon Pack](https://3dassets.dev/packs/mega-weapon-pack) by 3DAssets.dev under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The models were rescaled, fitted for the first-person camera and sight mounts, given vertex colors, grouped by moving part and compressed with meshoptimizer. The game adds optics, surface wear, reload and firing motion. The remote.glb weapon set is a further simplified adaptation of these models. Equipment attachments and animation are built in Three.js.
+The 28 arm*.glb files are adaptations of the [Mega Weapon Pack](https://3dassets.dev/packs/mega-weapon-pack) by 3DAssets.dev under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The models were rescaled, fitted for the first-person camera and sight mounts, given vertex colors, grouped by moving part and compressed with meshoptimizer. Riftline adds original stock, magazine and handguard geometry, optics, surface wear, reload and firing motion. The remote.glb weapon set is a further simplified adaptation of these models. Equipment attachments and animation are built in Three.js.
 
 ## Metro district
 
