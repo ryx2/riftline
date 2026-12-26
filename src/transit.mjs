@@ -1,3 +1,4 @@
+import { soundStage } from './afterglow.mjs'
 import { coach } from './bus-plan.mjs'
 import * as T from 'three'
 
@@ -341,6 +342,7 @@ export function landmarkRenderer({
       }
     }
     if (club) {
+      soundStage({ arena, metal, detail, luminous, pipe, haze, lamp, sign })
       // Three suspended bands, each assembled from straight light strips.
       for (const [y, r, c] of [
         [3.89, 3.2, 0xfd2469],
@@ -407,6 +409,9 @@ export function landmarkRenderer({
     lamp(x, 1.9, z + Math.sign(-z) * (0.28 + d / 2), 0x2ebefa, 1.15, 3)
   }
   return (b) => {
+    // The stage model supplies the desk hardware and projecting cabinets.
+    if (b.type === 'speaker') return
+    if (b.type === 'console') b = { ...b, type: 'counter', h: 1.08 }
     const { type, x, z, w, h, d, base = 0 } = b
     if (type === 'bus') return bus(b)
     if (type === 'deck') return entry(b)
@@ -427,7 +432,7 @@ export function landmarkRenderer({
         const long = w > d
         const yaw = long ? (s > 0 ? 0 : Math.PI) : (s * Math.PI) / 2
         sign.wide(
-          (long ? 0 : 2) + (s > 0 ? 1 : 0),
+          long ? (s > 0 ? 1 : 0) : 2,
           x + (long ? 0 : s * (w * 0.5 + 0.048)),
           base ? y : 2.13,
           z + (long ? s * (d * 0.5 + 0.048) : 0),

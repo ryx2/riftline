@@ -22,7 +22,8 @@ export function cityArt(c, index) {
     c.rect(0, 0, 512, 256)
     c.clip()
     rect(0, 0, 512, 256, '#0a1421')
-    if (index === 14) {
+    if (index === 14 && i === 3) drivers(c, rect, rand)
+    else if (index === 14) {
       const magenta = i % 2
       const color = magenta ? '#fe288a' : '#2bd3ec'
       const ramp = c.createLinearGradient(0, 0, 0, 256)
@@ -199,4 +200,74 @@ export function cityArt(c, index) {
     c.translate(0, 256)
   }
   c.restore()
+}
+
+// Two vented cabinets fill the fourth Afterglow sign tile. Restrict the
+// perforated steel grille to the fronts and leave the rim screws exposed.
+function drivers(c, rect, rand) {
+  const circle = (x, y, r, color) => {
+    c.beginPath()
+    c.arc(x, y, r, 0, Math.PI * 2)
+    c.fillStyle = color
+    c.fill()
+  }
+  for (let side = 0; side < 2; side++) {
+    c.save()
+    c.translate(256 * side, 0)
+    const face = c.createLinearGradient(0, 0, 0, 256)
+    face.addColorStop(0, '#56606d')
+    face.addColorStop(0.38, '#2e303a')
+    face.addColorStop(1, '#16191f')
+    rect(6, 6, 244, 244, face)
+    rect(11, 10, 234, 235, '#151821')
+    for (const [cx, cy, r] of [
+      [128, 144, 93],
+      [128, 41, 27],
+    ]) {
+      c.save()
+      c.translate(cx, cy)
+      c.scale(1, 0.985)
+      const g = c.createLinearGradient(0, -r, 0, r)
+      g.addColorStop(0, '#b2bdd0')
+      g.addColorStop(0.25, '#636b7c')
+      g.addColorStop(0.85, '#23232d')
+      g.addColorStop(1, '#575663')
+      circle(0, 0, r, g)
+      circle(0, 0, r * 0.967, '#070911')
+      const cone = c.createRadialGradient(0, -r * 0.1, 0, 0, 0, r * 0.96)
+      for (const [k, col] of [
+        [0, '#8c96ab'],
+        [0.23, '#424757'],
+        [0.32, '#1a1d27'],
+        [0.36, '#090914'],
+        [0.67, '#525563'],
+        [0.77, '#686579'],
+        [0.79, '#1c1b21'],
+        [0.87, '#3d4053'],
+        [0.98, '#060812'],
+      ])
+        cone.addColorStop(k, col)
+      circle(0, 0, 0.946 * r, cone)
+      for (let k = 0; k < 10; k++) {
+        c.rotate(Math.PI / 5)
+        circle(0.934 * r, 0, 2.3, '#a9b6c6')
+        circle(0.934 * r, 0, 1.6, '#1a1819')
+      }
+      c.restore()
+    }
+    for (const x of [46, 210]) {
+      rect(x - 26, 27, 52, 27, '#070b14')
+      for (let k = 0; k < 5; k++) rect(x - 24, 27 + k * 6, 48, 2, '#3b4759')
+    }
+    for (let j = 0; j < 47; j++)
+      for (let i = 0; i < 46; i++) {
+        circle(14 + i * 5 + (j % 2) * 2.5, 14 + j * 5, 1.6, rand() < 0.5 ? '#05060aa1' : '#00000096')
+      }
+    rect(95, 218, 66, 18, '#060912')
+    c.fillStyle = '#cfcbcc'
+    c.font = 'bold 12px sans-serif'
+    c.textAlign = 'center'
+    c.fillText('AG  /  12', 128, 231)
+    c.restore()
+  }
 }

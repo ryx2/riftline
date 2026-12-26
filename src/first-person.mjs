@@ -84,6 +84,7 @@ export function firstPersonBody(scene, source, mobile) {
     uniforms.friendly.value = Number(p.team != null)
     uniforms.skyAccess.value = skyAt(arena.userData.skyLight, p.x, p.z, 6 + Math.round(root.position.y * 5))
     fixtureAt(arena.userData.fixtures, p.x, p.z, uniforms.lamps.value)
+    arena.userData.stage?.spill(p, 0.58, uniforms.lamps.value)
     const slide = skid(p)
     const plant = actor.update(game, p, dt, dx, dz, jump, undefined, slide, phase)
     // Don't submit geometry below the bottom edge of the view.

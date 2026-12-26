@@ -119,7 +119,8 @@ export function signs(arena, mirror, texture, index = 12) {
 // Camera-facing light scatter with a small hot core and wide falloff.
 export function halos(arena, texture) {
   const list = []
-  const add = (x, y, z, size, color, power) => list.push({ x, y, z, size, color, power })
+  const add = (x, y, z, size, color, power, stageIndex = 0) =>
+    list.push({ x, y, z, size, color, power, stageIndex })
   add.finish = () => {
     const map = texture(128, 128, (c) => {
       const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
@@ -140,7 +141,10 @@ export function halos(arena, texture) {
       depthWrite: false,
       blending: T.AdditiveBlending,
     })
+    const stage = arena.userData.stage
+    material.customProgramCacheKey = () => (stage ? 'haze-beams' : 'haze')
     material.onBeforeCompile = (shader) => {
+      if (stage) return stage.shader(shader)
       shader.vertexShader = shader.vertexShader.replace(
         '#include <project_vertex>',
         `
@@ -150,6 +154,11 @@ export function halos(arena, texture) {
       )
     }
     const lights = new T.InstancedMesh(new T.PlaneGeometry(), material, list.length)
+    if (stage)
+      lights.geometry.setAttribute(
+        'stageIndex',
+        new T.InstancedBufferAttribute(new Float32Array(list.map((l) => l.stageIndex)), 1),
+      )
     list.forEach(({ x, y, z, size, color, power }, i) => {
       lights.setMatrixAt(i, new T.Matrix4().makeScale(size, size, size).setPosition(x, y, z))
       lights.setColorAt(i, new T.Color(color).multiplyScalar(power))

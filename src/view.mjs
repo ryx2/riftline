@@ -607,6 +607,7 @@ export function createView(canvas, mobile, onStep) {
       round = g.round
     }
     updateZone(g.relay, me)
+    arena.userData.stage?.update(-g.time)
     arena.userData.lift?.(-g.time)
     arena.userData.airborne?.(-g.time)
     if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time
@@ -758,6 +759,7 @@ export function createView(canvas, mobile, onStep) {
           m.position.z,
           actor.skin.material.userData.lamps.value,
         )
+        arena.userData.stage?.spill(m.position, eye(pose), actor.skin.material.userData.lamps.value)
         const plant = actor.update(g, p, dt, dx, dz, jump, low, slide)
         actor.fade.value = Math.max(fade, actor.fadeOut)
         if (footsteps && plant && !pose.slide) onStep(maps[g.map].region, m.position, me, plant, false, g.map)
@@ -900,6 +902,7 @@ export function createView(canvas, mobile, onStep) {
     hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
     handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
     fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor)
+    arena.userData.stage?.spill(me, eye(me), lampColor)
     handSky.color.copy(baseSky).add(lampColor.multiplyScalar(2.7 / handSky.intensity))
     // Three negates the environment angles before sampling the cube.
     hands.environmentRotation.set(
