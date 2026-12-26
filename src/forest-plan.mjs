@@ -1,3 +1,4 @@
+import { crossingPlan } from './trestle-plan.mjs'
 import { embankment } from './elevation.mjs'
 
 export function forestPlan(index, box, blocks) {
@@ -42,12 +43,11 @@ export function forestPlan(index, box, blocks) {
     }
   }
   if (index === 18) {
-    overhead(0, 0, 8.6, 3.3, 3.15, 5.1, 'link')
+    crossingPlan(box, blocks)
     for (const s of [-1, 1]) {
-      overhead(7 * s, 0, 5.4, 6, 2.81, 5.4, 'loft')
       fir(2 * s, 6.6 * s)
-      fir(6.1 * s, 10.9 * s)
-      fir(16 * s, 1.2 * s)
+      fir(11.35 * s, 9.85 * s)
+      fir(16 * s, 4.1 * s)
       pile(13 * s, -6 * s, false)
       pile(15.5 * s, 8 * s)
       low(11.6 * s, 12.3 * s)
@@ -55,12 +55,12 @@ export function forestPlan(index, box, blocks) {
       lodge(1.7 * s, -12 * s, 4, 3.3)
       low(17.6 * s, -11.1 * s)
     }
-    // Keep the two upper floors and bridge. The ground floors have two
-    // trail doors, a side entrance and an open firing port under the link.
+    // The lower lodges have two trail doors and a side entrance beside the ramp.
     for (const s of [-1, 1]) {
       function piece(x, z, w, d, h = 2.81, base = 0, type = 'planks') {
         box(s * x, s * z, w, d, h, type)
         if (base) blocks.at(-1).base = base
+        else blocks.at(-1).downstairs = true
       }
       for (const end of [-1, 1]) {
         for (const j of [-1, 1]) piece(7 + j * 1.84, end * 2.86, 1.72, 0.28)

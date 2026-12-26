@@ -7,6 +7,8 @@ const origin = process.argv[2] || 'https://riftline.test/'
 const arena = Number(process.env.RIFT_ARENA ?? 21)
 const scoped = process.env.RIFT_SCOPE === '1'
 const glass = arena === 18 && process.env.RIFT_GLASS === '1'
+const trestle = glass && process.env.RIFT_TRESTLE === '1'
+const panes = trestle ? 8 : 48
 const keel = arena === 21 && process.env.RIFT_KEEL === '1'
 const vault = arena === 10 && process.env.RIFT_VAULT === '1'
 const launch = () =>
@@ -175,6 +177,11 @@ async function client(touch) {
           if (arena === 0) window.objective = msg.relay.zones[msg.relay.index]
           const p = msg.players[1]
           if (p[30] > 0) window.sawSlide = true
+          if (arena === 18) {
+            if (p[31] === 1 && p[9] < -6) window.downstairs = true
+            if (window.downstairs && p[31] !== 1 && Math.abs(p[9]) <= 3 && Math.abs(p[10]) < 2.5)
+              window.crossed = true
+          }
           if (arena === 21) {
             window.position = [p[9], p[10]]
             if (msg.relay.index === 0 && msg.relay.owner === p[25] && p[26] > 0) window.captured = true
@@ -196,7 +203,7 @@ async function client(touch) {
           }
           window.corrections = p[24]
           window.stats = {
-            ...(arena === 10 ? { under: p[31] === 1 } : {}),
+            ...(arena === 10 || arena === 18 ? { under: p[31] === 1 } : {}),
             map: msg.map,
             kills: p[6],
             deaths: p[7],
@@ -300,13 +307,26 @@ try {
     await guest.waitForFunction(() => window.thumb && window.pose)
     const laps = process.env.RIFT_LAPS === '1'
     await guest.evaluate(
-      ({ laps, keel, glass }) => {
+      ({ laps, keel, glass, trestle }) => {
         const stick = document.querySelector('#stick')
         const { x, z } = window.pose
         const path = []
         if (glass) {
-          const s = Math.sign(z)
-          path.push([s * 1.3, s * 16], [s * 1.3, s * 9], [0, s * 9], [0, s * 4.35], [-7, s * 4.35], [-7, 0])
+          // The Rescue side door and ramp are neighbours. Test both in one run.
+          path.push([-20.6, z], [-20.6, 1.5], [-7, 1.5])
+          if (trestle)
+            path.push(
+              [-19, 1.5],
+              [-19, -1],
+              [-6, -1],
+              [-5.8, 1],
+              [-3, 1],
+              [-1.8, 1.58],
+              [1.8, 1.58],
+              [3.25, 1],
+              [7, 1],
+            )
+          else path.push([-7, 0])
         } else if (keel) {
           // Both perimeter lanes lead to the gap between the tool chests.
           const lane = z > 0 ? 16 : -16
@@ -375,23 +395,32 @@ try {
         }
         steer()
       },
-      { laps, keel, glass },
+      { laps, keel, glass, trestle },
     )
     await guest.waitForFunction(() => window.arrived, null, { timeout: laps ? 300000 : 120000 })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     if (glass) {
-      // A horizontal drag turns the guest to face the opposite lodge.
-      const dx = await guest.evaluate(() => {
-        const angle = Math.PI / 2 - window.pose.yaw
+      await host.waitForFunction(() => window.downstairs)
+      if (trestle) {
+        await host.waitForFunction(() => window.crossed && !window.stats.under)
+        await guest.waitForFunction(() =>
+          document.querySelector('#intel').textContent.includes('Dispatch loft'),
+        )
+        console.log('Guest used the lower side door, climbed Rescue ramp and crossed to Dispatch loft')
+      }
+      const yaw = trestle ? Math.PI : Math.PI / 2
+      const dx = await guest.evaluate((yaw) => {
+        const angle = yaw - window.pose.yaw
         return Math.atan2(Math.sin(angle), Math.cos(angle)) / 0.0054
-      })
+      }, yaw)
       const drag = (type, x) =>
         cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 184 }] })
       await drag('touchStart', 422 - dx / 2)
       await drag('touchMove', 422 + dx / 2)
       await drag('touchEnd')
       await guest.waitForFunction(
-        () => Math.abs(window.pose.yaw - Math.PI / 2) < 0.06 && window.paneMask === 0,
+        (yaw) => Math.cos(window.pose.yaw - yaw) > 0.998 && window.paneMask === 0,
+        yaw,
       )
     } else if (keel) {
       await host.waitForFunction(() => window.captured && Math.hypot(...window.position) < 0.65)
@@ -418,14 +447,17 @@ try {
     }
     console.log(
       glass
-        ? 'Guest reached the west lodge without a host correction'
+        ? 'Guest reached the lodge window without a host correction'
         : keel
           ? 'Guest captured the first point below the keel without a host correction'
           : 'Touch guest entered the middle vault without a host correction',
     )
     if (process.env.CAPTURE)
       await guest.screenshot({
-        path: resolve(process.env.CAPTURE, glass ? 'lodge.jpg' : keel ? 'keel.jpg' : 'vault.jpg'),
+        path: resolve(
+          process.env.CAPTURE,
+          glass ? (trestle ? 'loft.jpg' : 'lodge.jpg') : keel ? 'keel.jpg' : 'vault.jpg',
+        ),
       })
   }
   if (scoped) {
@@ -442,8 +474,8 @@ try {
   await host.waitForFunction(() => window.stats?.shots > 0)
   if (glass) {
     for (const page of [host, guest])
-      await page.waitForFunction(() => window.paneMask === 3 && window.shatters === 1)
-    console.log('Both screens showed both windows broken and played one shatter')
+      await page.waitForFunction((panes) => window.paneMask === panes && window.shatters === 1, panes)
+    console.log('Both screens rendered the broken glass and played one shatter')
   }
   const before = await host.evaluate(() => window.stats)
   assert.equal(before.map, arena)
@@ -493,9 +525,13 @@ try {
   }
   if (keel) await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Keel'))
   if (glass) {
-    await guest.waitForFunction(() => window.paneMask === 3)
+    await guest.waitForFunction((panes) => window.paneMask === panes, panes)
+    if (trestle)
+      await guest.waitForFunction(() =>
+        document.querySelector('#intel').textContent.includes('Dispatch loft'),
+      )
     assert.equal(await guest.evaluate(() => window.shatters || 0), 0)
-    console.log('Both openings survived refresh without replaying old audio')
+    console.log('Window damage survived refresh without replaying old audio')
   }
   console.log('Arena loaded after refresh')
   await guest.waitForSelector('#menu', { state: 'hidden' })

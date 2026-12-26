@@ -445,6 +445,17 @@ test('Canopy meshes leave every door and standing sightline clear, with solid si
           assert.equal(ray(11 * s, y, -1.5 * s + offset, -s, 0, 4).length, 0)
         }
       }
+      // The loft approaches clear the rafters and the stacked cases
+      // break a standing sight line while leaving both options around it.
+      for (const y of [3.61, 4.43, 4.96, 5.29]) {
+        assert.equal(ray(10 * s, y, 0.85 * s, -s, 0, 7).length, 0)
+        assert.equal(ray(-4.8, y, 1.21 * s, 1, 0, 9.6).length, 0)
+      }
+      assert.ok(ray(-3, 4.96, 0, 1, 0, 6).length)
+      for (const t of [-1, 1]) {
+        assert.ok(ray(7 * s, 4.2, 0, 0, t, 3).length)
+        assert.equal(ray(7 * s, 4.96, 0, 0, t, 3).length, 0)
+      }
       for (const z of [-1, 0, 1]) {
         assert.equal(ray(7 * s, 1.56, z, -s, 0, 14).length, 0)
         assert.ok(ray(7 * s, 1.02, z, -s, 0, 2.5).length)

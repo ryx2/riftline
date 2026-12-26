@@ -1,3 +1,4 @@
+import { trestle } from './trestle-plan.mjs'
 import { slipway } from './slipway.mjs'
 import { labs, wings, inLab, ceiling } from './summit-plan.mjs'
 import { airstrip } from './airstrip.mjs'
@@ -92,7 +93,7 @@ export const layoutVersions = {
   15: 1,
   16: 1,
   17: 1,
-  18: 3,
+  18: 4,
   19: 1,
   20: 1,
   21: 1,
@@ -351,6 +352,14 @@ export function district(index, z, x = 0, under = false) {
   if (index === 16 && Math.abs(x) < 7 && Math.abs(z) < 4) return 'Sawmill'
   if (index === 17 && Math.abs(x) < 3.1 && Math.abs(z) < 3.1) return 'Fire tower'
   if (index === 18 && Math.abs(z) <= 3) {
+    if (!under && Math.abs(x) <= trestle.end)
+      return Math.abs(x) < 4.3 ? 'Trestle' : x > 0 ? 'Dispatch loft' : 'Rescue loft'
+    if (
+      Math.abs(x) > trestle.end &&
+      Math.abs(x) < trestle.end + trestle.run &&
+      Math.abs(z - Math.sign(x) * trestle.offset) < trestle.width / 2
+    )
+      return x > 0 ? 'Dispatch ramp' : 'Rescue ramp'
     if (inLodge(index, x, z)) return x > 0 ? 'Dispatch' : 'Rescue'
     if (Math.abs(x) < 4.3 && Math.abs(z) < 1.65) return 'Underbridge'
   }

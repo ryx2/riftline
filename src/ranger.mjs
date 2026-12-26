@@ -1,3 +1,4 @@
+import { trestleArt } from './trestle.mjs'
 import { siding } from './panels.mjs'
 
 const ends = [-1, 1],
@@ -287,5 +288,9 @@ export function rangerPosts({ root, wood, steel, wall, log, texture, boards }) {
       }
     }
   }
-  return { piece, finish: panel.finish }
+  return {
+    piece,
+    crossing: trestleArt({ root, wood, steel, wall, log, sign: panel, boards }),
+    finish: panel.finish,
+  }
 }

@@ -45,7 +45,7 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
   // Cabin roofs project beyond the eaves. Keep the door, sill and awning
   // in relief and give both storeys real shadows.
   function cabin({ x, z, w, d, h, type }, n) {
-    const loft = type === 'loft'
+    const loft = type === 'loftRoof'
     const lookout = type === 'relay'
     const stories = lookout ? 1 : 2
     const floor = (h - 0.22) / stories
@@ -55,13 +55,12 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
       roofHeight = roofRun / Math.cos(pitch)
     const windowTile = (n + index) % 2 ? 1 : 4
     if (!loft) wall(x, 0.14, z, w + 0.08, 0.28, d + 0.08, 0x675f54)
-    const base = loft ? 2.81 : 0
-    wood(x, (h + base) / 2, z, w - 0.028, h - base, d - 0.028, bark)
+    if (!loft) wood(x, h / 2, z, w - 0.028, h, d - 0.028, bark)
     for (const s of sides) {
       const faceZ = z + (s * d) / 2,
         faceX = x + (s * w) / 2
       const angle = s === 1 ? 0 : Math.PI
-      for (let level = loft ? 1 : 0; level < stories; level++) {
+      for (let level = 0; !loft && level < stories; level++) {
         const y = 0.22 + (level + 0.5) * floor
         const tile = level ? windowTile : s === (n % 2 ? 1 : -1) ? 0 : 2
         panel(tile, x, y, faceZ, w, floor, angle, { brightness: 1.14 })
@@ -213,10 +212,13 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
   blocks.slice(4).forEach((o, n) => {
     const { x, z, w, d, h, type } = o
     if (post && post.piece(o)) return
-    if (type === 'loft') return cabin(o, n)
+    if (post && post.crossing(o)) {
+      if (type === 'loftRoof') cabin({ ...o, h: o.base + 0.16 }, n)
+      return
+    }
     if (feature(o)) return
     if (type === 'tower') {
-      tree(x, z, w / 2, h, true)
+      tree(x, z, w / 2, h, true, index === 18 && Math.abs(z) < 8 ? 5.68 : 0)
       for (let j = 0; j < 5; j++) {
         const a = j * 1.256
         wood(

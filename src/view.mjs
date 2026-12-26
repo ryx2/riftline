@@ -742,7 +742,7 @@ export function createView(canvas, mobile, onStep) {
       const dz = (pose.z - m.position.z) * blend
       m.position.x += dx
       m.position.z += dz
-      const under = below(pose.z, pose.under)
+      const under = below(pose.z, pose.under, pose.x)
       m.position.y = ground(m.position.x, m.position.z, under)
       let dragging = false
       if (pose.slide && p.hp && !jump) {
