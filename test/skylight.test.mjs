@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
+import { panoramas } from '../src/materials.mjs'
 import { maps } from '../src/maps.mjs'
 import { atlasPixel, width, depth, layers, columns, sunPosition } from '../src/sky-grid.mjs'
 import { unpackSky, skyAt, directAt, shadeArena } from '../src/skylight.mjs'
@@ -108,4 +109,12 @@ test('fixture falloff preserves tint, fades with distance and stops behind a wal
   assert.equal(sample(1.4).r, 0)
   assert.equal(sample(55).r, 0)
   assert.equal(fixtureAt(undefined, 1, 1, hot).getHex(), 0)
+})
+
+test('each sky has a 128-pixel CubeUV probe with all roughness bands', () => {
+  for (const name of panoramas) {
+    const image = readFileSync('src/assets/' + name + '_probe.webp')
+    checkWebP(image, 384, 512)
+    assert.ok(image.length < 64 * 1024, name)
+  }
 })

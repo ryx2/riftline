@@ -1,13 +1,12 @@
 import * as T from 'three'
 
-const panoramas = ['range', 'quarry_01', 'sunset_jhbcentral', 'kloofendal_38d', 'gqeberha_port']
+export const panoramas = ['range', 'quarry_01', 'sunset_jhbcentral', 'kloofendal_38d', 'gqeberha_port']
 const floors = ['snow_02', 'sandy_gravel', 'asphalt_02', 'forest_floor', 'concrete_floor_damaged_01']
 const embedded = typeof INLINE_ART === 'undefined' ? {} : INLINE_ART
 export const assetURL = (file) => embedded[file] || 'assets/' + file
-function load(name, color = true, onLoad) {
+function load(loader, name, color = true, onLoad) {
   const file = name + '.webp'
-  const t =
-    typeof Image === 'undefined' ? new T.Texture() : new T.TextureLoader().load(assetURL(file), onLoad)
+  const t = loader ? loader.load(assetURL(file), onLoad) : new T.Texture()
   if (color) t.colorSpace = T.SRGBColorSpace
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.anisotropy = 4
@@ -15,7 +14,7 @@ function load(name, color = true, onLoad) {
 }
 // Crossfade the ends of the alpine sky when wrapping it around the arena.
 // Keep the horizon continuous in both the background and the reflection probe.
-function wrapRange(image) {
+export function wrapRange(image) {
   const { width: w, height: h } = image
   const edge = Math.round(w * 0.045)
   const sky = document.createElement('canvas')
@@ -35,28 +34,37 @@ function wrapRange(image) {
 }
 
 export function landscape(arena, region, mobile, fortress = false) {
-  // Prefilter a small copy for reflections instead of the full panorama.
-  const reflection = new T.Texture()
-  reflection.colorSpace = T.SRGBColorSpace
-  reflection.mapping = T.EquirectangularReflectionMapping
-  arena.userData.reflection = reflection
+  // Environment lighting changes the shader variant, so include the sky and
+  // surface images in startup along with the geometry and baked lighting.
+  const manager = new T.LoadingManager()
+  const loader = typeof Image === 'undefined' ? null : new T.TextureLoader(manager)
+  if (loader)
+    arena.userData.texturesReady = new Promise((resolve) => {
+      manager.onLoad = resolve
+    })
   const sky = fortress ? 'kloofendal_38d' : panoramas[region]
-  arena.background = load(sky + (mobile ? '_sky_mobile' : '_sky'), true, (t) => {
+  // Only the visible sky needs the large panorama. The reflection atlas
+  // is filtered offline and reused at all material roughness levels.
+  const probe = load(loader, sky + '_probe')
+  probe.mapping = T.CubeUVReflectionMapping
+  probe.wrapS = probe.wrapT = T.ClampToEdgeWrapping
+  probe.minFilter = T.LinearFilter
+  probe.anisotropy = 1
+  probe.generateMipmaps = false
+  arena.userData.reflection = probe
+  arena.background = load(loader, sky + (mobile ? '_sky_mobile' : '_sky'), true, (t) => {
     if (region === 0) t.image = wrapRange(t.image)
-    const c = document.createElement('canvas')
-    c.width = 512
-    c.height = 256
-    c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height)
-    reflection.image = c
-    reflection.needsUpdate = true
   })
-  arena.background.mapping = T.EquirectangularReflectionMapping
+  arena.background.wrapT = T.ClampToEdgeWrapping
+  arena.background.anisotropy = 1
+  arena.background.generateMipmaps = false
+  arena.background.minFilter = T.LinearFilter
   arena.fog = new T.FogExp2([0xc6d8e5, 0xf3c499, 0x9590a2, 0x9da995, 0xadc4df][region], 0.0135)
   arena.userData.surfaces = []
   function surface(name, scale, strength, metalness = 0, wear = false) {
     const mat = new T.MeshStandardMaterial({
-      map: load(name + '_Diffuse'),
-      normalMap: load(name + '_nor_gl', false),
+      map: load(loader, name + '_Diffuse'),
+      normalMap: load(loader, name + '_nor_gl', false),
       normalScale: new T.Vector2(strength, strength),
       roughness: 0.86 - metalness * 0.5,
       metalness,
@@ -156,4 +164,49 @@ export function unload(arena) {
       obj.material.dispose()
     }
   })
+}
+
+// One triangle at the far plane. Opaque scenery rejects covered pixels,
+// and the GPU never has to allocate or draw six full-resolution sky faces.
+export function panorama(scene) {
+  const uniforms = {
+    sky: { value: null },
+    turn: { value: new T.Vector2() },
+    brightness: { value: 1 },
+  }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    depthWrite: false,
+    toneMapped: false,
+    vertexShader: `
+      varying vec3 ray;
+      uniform vec2 turn;
+      void main(){
+        gl_Position=vec4(position.xy,1.,1.);
+        vec3 eye=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.);
+        ray=eye*mat3(viewMatrix);
+        ray.xz=mat2(turn.x,turn.y,-turn.y,turn.x)*ray.xz;
+      }`,
+    fragmentShader: `
+      #include <common>
+      varying vec3 ray;
+      uniform sampler2D sky;
+      uniform float brightness;
+      void main(){
+        gl_FragColor=vec4(texture2D(sky,equirectUv(normalize(ray))).rgb*brightness,1.);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+  const mesh = new T.Mesh(geometry, material)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 1000
+  scene.add(mesh)
+  return (texture) => {
+    uniforms.sky.value = texture
+    const angle = scene.backgroundRotation.y
+    uniforms.turn.value.set(Math.cos(angle), Math.sin(angle))
+    uniforms.brightness.value = scene.backgroundIntensity
+  }
 }

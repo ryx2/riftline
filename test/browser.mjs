@@ -15,13 +15,16 @@ try {
     })
     page.setDefaultTimeout(60000)
     const errors = []
-    const skies = [],
+    const probes = [],
+      skies = [],
       fixtures = []
     let districtTextures = 0,
       forestTextures = 0
     let models = 0,
       banks = 0
     page.on('response', (res) => {
+      const probe = res.url().match(/assets\/([a-z0-9_]+)_probe\.webp$/)
+      if (probe && res.ok()) probes.push(probe[1])
       const atlas = res.url().match(/\/sky(\d+)\.webp$/)
       const lights = res.url().match(/\/lights(\d+)\.webp$/)
       if (lights && res.ok()) fixtures.push(Number(lights[1]))
@@ -128,7 +131,22 @@ try {
     assert.equal(await page.inputValue('#gun'), '1')
     await page.waitForSelector('#turntable[data-model="1"]')
     await press('#done')
+    // Hold one image until the briefing can be inspected on a fast machine.
+    let release
+    const pending = new Promise((resolve) => {
+      release = resolve
+    })
+    await page.route('**/assets/sky' + (touch ? 12 : 26) + '.webp', async (route) => {
+      await pending
+      await route.fallback()
+    })
     await press('#solo')
+    await page.waitForSelector('#loading')
+    assert.equal(await page.textContent('#briefTitle'), touch ? 'Night Market' : 'Redoubt')
+    assert.match(await page.textContent('#briefControls'), touch ? /Look/ : /Hold E/)
+    assert.equal(await page.locator('#briefKey span').count(), 1)
+    assert.equal(await page.locator('#ammo b').count(), 0)
+    release()
     await page.waitForSelector('#ammo b')
     await page.waitForSelector('#loading', { state: 'hidden' })
     const rounds = Number(await page.textContent('#ammo b'))
@@ -191,6 +209,10 @@ try {
         document.getElementById('intel').textContent.includes('grove') ||
         document.getElementById('intel').textContent.includes('lodges'),
     )
+    assert.equal(await page.textContent('#briefTitle'), 'Canopy')
+    assert.equal(await page.locator('#briefKey span').count(), 2)
+    // Redoubt and Canopy share one sky. Chrome may reuse its decoded image.
+    assert.deepEqual([...new Set(probes)], touch ? ['sunset_jhbcentral', 'kloofendal_38d'] : ['kloofendal_38d'])
     assert.equal(forestTextures, 2)
     assert.deepEqual(fixtures, touch ? [12] : [])
     assert.deepEqual(skies, [touch ? 12 : 26, 18])
