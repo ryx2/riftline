@@ -40,6 +40,7 @@ const bank = {
   long1: [14.54, 0.74],
   impact: [15.3, 0.31],
   low: [15.63, 0.44],
+  glass: [21.25, 1.24],
 }
 // Four independent contacts per surface, with a 20ms safety gap per take.
 const floor = ['snow', 'gravel', 'stone', 'grass', 'stone']
@@ -303,6 +304,19 @@ export function createSound(ctx) {
     train: railAudio(ctx, bus),
     play,
     shot,
+    shatter(p, me) {
+      if (!buffer || buffer.duration < bank.glass[0] + bank.glass[1] - 0.001) return
+      const d = dist(p, me)
+      if (d > 28) return
+      play(
+        'glass',
+        0.93 / (1 + d * 0.14),
+        0.94 + Math.random() * 0.12,
+        direction(p, me, d),
+        d / 343 + 0.016,
+        Math.max(3600, 16000 - d * 500),
+      )
+    },
     impact,
     step,
     update,

@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 const origin = process.argv[2] || 'https://riftline.test/'
 const arena = Number(process.env.RIFT_ARENA ?? 21)
 const scoped = process.env.RIFT_SCOPE === '1'
+const glass = arena === 18 && process.env.RIFT_GLASS === '1'
 const keel = arena === 21 && process.env.RIFT_KEEL === '1'
 const vault = arena === 10 && process.env.RIFT_VAULT === '1'
 const launch = () =>
@@ -64,6 +65,26 @@ async function client(touch) {
         perk3: 0,
       }))
         localStorage.setItem('rift-' + key, value)
+      if (arena === 18) {
+        const gl = WebGL2RenderingContext.prototype
+        const find = gl.getUniformLocation,
+          upload = gl.uniform1f
+        const masks = new WeakSet()
+        gl.getUniformLocation = function (program, name) {
+          const location = find.call(this, program, name)
+          if (location && name === 'broken') masks.add(location)
+          return location
+        }
+        gl.uniform1f = function (location, value) {
+          if (masks.has(location)) window.paneMask = value
+          return upload.call(this, location, value)
+        }
+        const play = AudioBufferSourceNode.prototype.start
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if (args[1] === 21.25) window.shatters = (window.shatters || 0) + 1
+          return play.apply(this, args)
+        }
+      }
       if (arena === 0) {
         // Observe the actual site plan shader on each device, including the
         // guest that reconstructs Relay state from network frames.
@@ -126,7 +147,7 @@ async function client(touch) {
         } catch {
           return send.call(this, data)
         }
-        if ((arena === 10 || arena === 21) && msg.type === 'input') {
+        if ((arena === 10 || arena === 21 || arena === 18) && msg.type === 'input') {
           const last = window.pose
           if (last) window.maxStep = Math.max(window.maxStep || 0, Math.hypot(msg.x - last.x, msg.z - last.z))
           window.pose = { x: msg.x, z: msg.z, yaw: msg.yaw }
@@ -249,7 +270,7 @@ try {
     )
     console.log('Host confirmed two-thumb guest slide and return to standing without a position correction')
   }
-  if (vault || keel) {
+  if (vault || keel || glass) {
     // Begin a touch in Chrome and steer the stick using the positions
     // reported by the guest. The game controls movement for the entire run.
     const cdp = await guest.context().newCDPSession(guest)
@@ -279,11 +300,14 @@ try {
     await guest.waitForFunction(() => window.thumb && window.pose)
     const laps = process.env.RIFT_LAPS === '1'
     await guest.evaluate(
-      ({ laps, keel }) => {
+      ({ laps, keel, glass }) => {
         const stick = document.querySelector('#stick')
         const { x, z } = window.pose
         const path = []
-        if (keel) {
+        if (glass) {
+          const s = Math.sign(z)
+          path.push([s * 1.3, s * 16], [s * 1.3, s * 9], [0, s * 9], [0, s * 4.35], [-7, s * 4.35], [-7, 0])
+        } else if (keel) {
           // Both perimeter lanes lead to the gap between the tool chests.
           const lane = z > 0 ? 16 : -16
           path.push([x, lane], [0, lane], [0, 0])
@@ -351,11 +375,25 @@ try {
         }
         steer()
       },
-      { laps, keel },
+      { laps, keel, glass },
     )
     await guest.waitForFunction(() => window.arrived, null, { timeout: laps ? 300000 : 120000 })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    if (keel) {
+    if (glass) {
+      // A horizontal drag turns the guest to face the opposite lodge.
+      const dx = await guest.evaluate(() => {
+        const angle = Math.PI / 2 - window.pose.yaw
+        return Math.atan2(Math.sin(angle), Math.cos(angle)) / 0.0054
+      })
+      const drag = (type, x) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 184 }] })
+      await drag('touchStart', 422 - dx / 2)
+      await drag('touchMove', 422 + dx / 2)
+      await drag('touchEnd')
+      await guest.waitForFunction(
+        () => Math.abs(window.pose.yaw - Math.PI / 2) < 0.06 && window.paneMask === 0,
+      )
+    } else if (keel) {
       await host.waitForFunction(() => window.captured && Math.hypot(...window.position) < 0.65)
       await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Keel'))
     } else await host.waitForFunction(() => window.stats?.under)
@@ -379,12 +417,16 @@ try {
       } else console.log('Delivered ' + batched + ' buffered guest inputs')
     }
     console.log(
-      keel
-        ? 'Guest captured the first point below the keel without a host correction'
-        : 'Touch guest entered the middle vault without a host correction',
+      glass
+        ? 'Guest reached the west lodge without a host correction'
+        : keel
+          ? 'Guest captured the first point below the keel without a host correction'
+          : 'Touch guest entered the middle vault without a host correction',
     )
     if (process.env.CAPTURE)
-      await guest.screenshot({ path: resolve(process.env.CAPTURE, keel ? 'keel.jpg' : 'vault.jpg') })
+      await guest.screenshot({
+        path: resolve(process.env.CAPTURE, glass ? 'lodge.jpg' : keel ? 'keel.jpg' : 'vault.jpg'),
+      })
   }
   if (scoped) {
     await guest.tap('#aim')
@@ -398,6 +440,11 @@ try {
   }
   await guest.tap('#shoot')
   await host.waitForFunction(() => window.stats?.shots > 0)
+  if (glass) {
+    for (const page of [host, guest])
+      await page.waitForFunction(() => window.paneMask === 3 && window.shatters === 1)
+    console.log('Both screens showed both windows broken and played one shatter')
+  }
   const before = await host.evaluate(() => window.stats)
   assert.equal(before.map, arena)
   if (scoped) {
@@ -445,6 +492,11 @@ try {
     console.log('Restored the guest below the aqueduct after refresh')
   }
   if (keel) await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Keel'))
+  if (glass) {
+    await guest.waitForFunction(() => window.paneMask === 3)
+    assert.equal(await guest.evaluate(() => window.shatters || 0), 0)
+    console.log('Both openings survived refresh without replaying old audio')
+  }
   console.log('Arena loaded after refresh')
   await guest.waitForSelector('#menu', { state: 'hidden' })
   await guest.tap('#shoot')
@@ -456,6 +508,7 @@ try {
   assert.equal(after.life, before.life)
   assert.ok(after.ammo < before.ammo)
   console.log('Same seat and ammo after reload, host accepted another shot')
+  if (glass) assert.equal(await guest.evaluate(() => window.shatters || 0), 0)
   await guest.tap('#pause')
   await guest.tap('#leave')
   assert.equal(await guest.evaluate(() => sessionStorage.getItem('rift-rejoin')), null)

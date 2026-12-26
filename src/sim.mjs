@@ -1,3 +1,4 @@
+import { windows, pierce } from './windows.mjs'
 import { hullHit } from './slipway.mjs'
 import { below, crossing, flatSite, ground, setFloors, topAt } from './elevation.mjs'
 import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
@@ -193,12 +194,13 @@ const originalSpawns = [
   [15, -9],
 ]
 // Bots route around cover on a one-metre grid with clearance for their bodies.
-let nav, grid, currentMap
+let nav, grid, currentMap, panes
 export let spawns
 // One active world per tab. Guests activate the host's map on first snapshot.
 export function activate(index) {
   if (currentMap === index) return
   blocks = layout(index)
+  panes = windows(blocks)
   setFloors(blocks)
   currentMap = index
   spawns =
@@ -623,6 +625,7 @@ function pellet(g, p, gun, spread, n) {
     y: origin + slope * reach,
     z: p.z + dz * reach,
   }
+  pierce(g, panes, e, p, origin)
   if (victim) {
     let q = victim
     e.hit = q.id
@@ -660,6 +663,7 @@ export function tick(g, dt) {
       g.over = 0
       g.time = modes[g.mode].time
       g.round++
+      delete g.broken
       if (g.relay) g.relay = relayState(g.relay.zones, g.round)
       g.events = []
       for (let p of g.players) {
@@ -717,6 +721,7 @@ export function snapshot(g) {
     time: g.time,
     over: g.over,
     round: g.round,
+    ...(g.broken ? { broken: g.broken } : {}),
     serial: g.serial,
     events: g.events.slice(-24),
     players: g.players.map(

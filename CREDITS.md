@@ -53,6 +53,7 @@ The 32 kHz mono field.wav bank contains edited sounds, normalized, filtered, fad
 - Footsteps from Fission9’s hiking boot recordings on [grass](https://freesound.org/people/Fission9/sounds/521587/), [gravel](https://freesound.org/people/Fission9/sounds/521588/) and [stone](https://freesound.org/people/Fission9/sounds/521590/), plus [Footsteps on snow](https://freesound.org/people/xkeril/sounds/611277/) by xkeril (CC0). Edited into four takes per surface with a low-frequency boot layer. The stereo preview in docs uses the same clips.
 - Gunshots from [The Free Firearm Sound Library](https://github.com/petroulacl/fps-asset-kit/tree/main/sfx/firearm_sfx) by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (CC0). Near and mid-distance takes are layered according to distance.
 - Hit effects from [Pound of Flesh 1](https://freesound.org/people/magnuswaker/sounds/522091/) by magnuswaker (CC0). Wet paper and liquid foley.
+- Window break generated with OpenAI Sound for Riftline, trimmed and high-pass filtered.
 - Weapon handling and bass reinforcement from two original Sound generations for Riftline.
 
 The passing train in `express.mp3` uses an original OpenAI Sound effect for Riftline. The approach crossfades into a reversed, pitch-shifted tail. The Web Audio mixer pans it with the train.

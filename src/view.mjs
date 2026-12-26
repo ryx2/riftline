@@ -1,3 +1,5 @@
+import { glazing } from './glazing.mjs'
+import { windows } from './windows.mjs'
 import { scopeSurround } from './surround.mjs'
 import { windborne } from './windborne.mjs'
 import { mayday } from './mayday.mjs'
@@ -411,6 +413,7 @@ export function createView(canvas, mobile, onStep) {
     crossfire.clear()
     strikes.bind(null)
     world(arena, index, mobile)
+    arena.userData.panes = glazing(arena, windows(blocks), mobile)
     windborne(arena, sun, maps[index].region, mobile)
     skylight(arena, index)
     const loaded = arena
@@ -580,7 +583,7 @@ export function createView(canvas, mobile, onStep) {
   function fire(gun, n) {
     pending = { gun, n }
   }
-  function shot(p, e, mine) {
+  function shot(p, e, mine, listener = p) {
     if (e.hit) {
       const victim = models.find((slot) => slot.g.userData.id === e.hit)
       if (victim?.g.visible && strikes.fabric(p, e, victim.g.position))
@@ -589,6 +592,7 @@ export function createView(canvas, mobile, onStep) {
     if (mine && !e.extra && !e.previewed) fire(e.gun, e.n)
     if (!e.hit) strikes.hit(p, e, mine)
     if (!mine) crossfire.queue(p, e)
+    if (e.glass) return arena?.userData.panes?.hit(e.glass, listener)
   }
   let round,
     replaying = false
@@ -596,6 +600,9 @@ export function createView(canvas, mobile, onStep) {
     if (!prepare(g.map, me.gun)) return false
     if (!scene.environment && arena.userData.reflection.image)
       scene.environment = hands.environment = arena.userData.reflection
+    const panes = arena.userData.panes
+    if (replaying !== !!g.replay || round !== g.round) panes?.clear()
+    panes?.advance(g.broken || 0, dt, scene)
     const spray = arena.userData.spray
     if (spray && (replaying !== !!g.replay || round !== g.round)) spray.advance(0, true)
     if (replaying !== !!g.replay) {
@@ -937,7 +944,10 @@ export function createView(canvas, mobile, onStep) {
     draw,
     shot,
     fire,
-    clearImpacts: strikes.clear,
+    clearImpacts() {
+      strikes.clear()
+      arena?.userData.panes?.clear()
+    },
     viewport: () => viewport,
     halfAngle: () => Math.atan(camera.aspect * Math.tan((camera.fov * Math.PI) / 360)),
   }
