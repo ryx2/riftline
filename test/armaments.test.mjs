@@ -23,6 +23,22 @@ test('every selectable weapon decodes with a receiver and room for the optic', a
     const bounds = new T.Box3().setFromObject(scene, true)
     assert.ok(bounds.min.z < -0.3 && bounds.max.y < 0.09, gun.name)
     assert.ok(scene.children.length <= 4, gun.name)
+    const stock = scene.getObjectByName('stock')
+    const expected = gun.type !== 'Pistol' && gun.name !== 'Blunder'
+    assert.equal(Boolean(stock), expected, gun.name)
+    if (stock) {
+      const body = new T.Box3().setFromObject(scene.getObjectByName('shell'), true)
+      const rear = new T.Box3().setFromObject(stock, true)
+      assert.ok(body.intersectsBox(rear), gun.name + ' stock joint')
+      assert.ok(rear.max.z > 0.2 && rear.max.z < 0.51 && rear.max.y < 0.08, gun.name + ' cheek clearance')
+      const triangles = stock.geometry.index.count / 3
+      assert.ok(triangles < 7000, gun.name + ' stock triangle count')
+      const feed = scene.getObjectByName('feed')
+      if (feed) {
+        const mag = new T.Box3().setFromObject(feed, true)
+        assert.ok(mag.intersectsBox(body), gun.name + ' magazine joint')
+      }
+    }
     const [z, y, width, depth] = panels[index]
     const target = gun.type === 'Pistol' ? 'slide' : 'shell'
     for (const dx of [-0.4, 0, 0.4])
