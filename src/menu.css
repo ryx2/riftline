@@ -825,3 +825,31 @@
 #botGrid button {
   transition: none;
 }
+
+#retryInfo {
+  margin-bottom: 18px;
+}
+#retryCount {
+  color: #fc9c57;
+}
+.signalBar {
+  height: 3px;
+  margin-bottom: 15px;
+  background: #ffffff1c;
+  overflow: hidden;
+}
+.signalBar::after {
+  content: '';
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #ff6429, #ffc586);
+  animation: reconnect 1.5s ease-in-out infinite;
+}
+@keyframes reconnect {
+  from {transform:translateX(-100%)}
+  to {transform:translateX(245%)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .signalBar::after {animation:none}
+}

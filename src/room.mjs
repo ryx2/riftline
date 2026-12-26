@@ -1,5 +1,6 @@
-import { FORMAT, encodeFrame, decodeFrame, packet, congested } from './stream.mjs'
-import { MAX, add, accept, snapshot, newGame, bots } from './sim.mjs'
+import { guestLink, grace, send } from './guest-link.mjs'
+import { FORMAT, encodeFrame, packet, congested } from './stream.mjs'
+import { MAX, add, accept, snapshot, newGame, bots, blank } from './sim.mjs'
 export const clean = (s) =>
   String(s || '')
     .replace(/[^a-zA-Z0-9 _-]/g, '')
@@ -20,38 +21,39 @@ export function loadPeer() {
     document.head.appendChild(el)
   })
 }
-function send(c, msg) {
-  if (c?.open)
-    try {
-      c.send(msg)
-      return true
-    } catch {}
-}
 export function room(Peer, code, host, profile, ui) {
-  const peer = new Peer(host ? prefix + code : undefined, { debug: 0, secure: true })
+  if (!host) return { host, code, switchTeam() {}, ...guestLink(Peer, prefix + code, profile, ui) }
+  const peer = new Peer(prefix + code, { debug: 0, secure: true })
   const game = newGame(profile.map, profile.mode),
-    members = new Map()
+    members = new Map(),
+    seats = new Map()
   let loaded = false,
     deadline = 0,
-    launch = 0,
-    waiting = false
+    launch = 0
   let uid = 0,
     done = false,
     started = false,
-    server,
     ready = false,
-    nBots = 0,
-    last = 0
+    nBots = 0
   const timer = setTimeout(
     () => fail('Connection timed out. Try a different network or play offline.'),
     18000,
   )
   const stop = () => {
+    if (done) return
     done = true
     clearTimeout(timer)
     clearInterval(heartbeat)
-    for (let c of members.keys()) c.close()
-    peer.destroy()
+    for (const seat of seats.values()) clearTimeout(seat.expiry)
+    const flush = seats.size > 0
+    seats.clear()
+    for (const [c, v] of members) if (v.ticket) send(c, { type: 'ended' })
+    const close = () => {
+      for (const c of members.keys()) c.close()
+      peer.destroy()
+    }
+    if (flush) setTimeout(close, 200)
+    else close()
   }
   function fail(msg) {
     if (!done) {
@@ -63,18 +65,21 @@ export function room(Peer, code, host, profile, ui) {
     if (done || started) return
     nBots = Math.max(0, Math.min(profile.count || 0, MAX - game.players.length))
     let msg = { type: 'lobby', map: game.map, mode: game.mode, names: game.players.map((p) => p.name), nBots }
+    if (game.players.some((p) => p.away)) msg.away = game.players.map((p) => !!p.away)
     if (game.relay) msg.teams = game.players.map((p) => p.team)
     ui.lobby(msg)
     for (let c of members.keys()) send(c, msg)
   }
   function enter() {
     ready = true
-    last = performance.now()
     clearTimeout(timer)
   }
   function state() {
     let frame, compat
+    const now = performance.now()
     for (const [c, v] of members) {
+      // Silence a held trigger even while the transport still looks open.
+      if (now - v.move > 600) v.player.input.fire = v.player.input.tap = false
       if (v.sent && congested(c)) continue
       const id = v.player.id
       const msg = v.compact
@@ -93,10 +98,6 @@ export function room(Peer, code, host, profile, ui) {
   // joiners never stop a running match. A stalled device cannot block friends
   // indefinitely and an older client can still join without this handshake.
   function staging(rendered, now = performance.now()) {
-    if (!host) {
-      if (rendered && !loaded) loaded = send(server, { type: 'loaded' })
-      return
-    }
     const old = game.warmup
     if (!old) return
     if (rendered && !loaded) {
@@ -121,41 +122,86 @@ export function room(Peer, code, host, profile, ui) {
     }
     state()
   }
+  function release(v) {
+    clearTimeout(v.expiry)
+    seats.delete(v.ticket)
+    game.players = game.players.filter((p) => p !== v.player)
+    lobby()
+  }
   function connectClient(c) {
-    let joined = false
-    const timeout = setTimeout(() => {
-      if (!joined) c.close()
-    }, 10000)
+    let closed = false
+    const timeout = setTimeout(() => c.close(), 10000)
+    function leave(voluntary = false) {
+      if (closed) return
+      closed = true
+      clearTimeout(timeout)
+      const v = members.get(c)
+      members.delete(c)
+      if (!v || done) return
+      if (voluntary || !v.ticket) return release(v)
+      v.player.input = blank()
+      v.player.away = true
+      v.channel = null
+      v.expires = performance.now() + grace
+      v.expiry = setTimeout(() => release(v), grace)
+      lobby()
+    }
+    function reject(type) {
+      closed = true
+      send(c, { type })
+      setTimeout(() => c.close(), 500)
+    }
     c.on('data', (m) => {
-      if (done || !m || typeof m !== 'object') return
-      if (!joined && m.type === 'join') {
+      if (done || closed || !m || typeof m !== 'object') return
+      let v = members.get(c)
+      const now = performance.now()
+      if (!v && m.type === 'join') {
         clearTimeout(timeout)
-        if (game.players.length >= MAX) {
-          let idx = game.players.findIndex((p) => p.bot)
-          if (idx < 0) {
-            send(c, { type: 'full' })
-            setTimeout(() => c.close(), 500)
-            return
+        // A private ticket belongs only to the channel that received it.
+        // Never use the name, public room code or a frame ID as identity.
+        if (m.resume != null) {
+          v = seats.get(m.resume)
+          if (!v || m.format !== FORMAT || (!v.channel && now >= v.expires)) return reject('expired')
+          // A freshly duplicated tab cannot displace an active player.
+          if (v.channel && now - v.last < 2500) return reject('busy')
+          clearTimeout(v.expiry)
+          if (v.channel) {
+            // The old channel can still look open after a network switch.
+            members.delete(v.channel)
+            v.channel.close()
           }
-          game.players.splice(idx, 1)
+          delete v.player.away
+          v.player.input = blank()
+          v.loaded = false
+          v.sent = false
+        } else {
+          if (game.players.length >= MAX) {
+            const idx = game.players.findIndex((p) => p.bot)
+            if (idx < 0) return reject('full')
+            game.players.splice(idx, 1)
+          }
+          const player = add(game, 'g' + ++uid, clean(m.name), m.gun, false, m.perk, m.kit)
+          player.remote = true
+          const compact = m.format === FORMAT
+          v = { player, compact, wait: !started && compact && m.syncStart === true }
+          if (compact && m.recover === true) {
+            v.ticket = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+              b.toString(16).padStart(2, '0'),
+            ).join('')
+            seats.set(v.ticket, v)
+          }
         }
-        let player = add(game, 'g' + ++uid, clean(m.name), m.gun, false, m.perk, m.kit)
-        player.remote = true
-        joined = true
-        members.set(c, {
-          player,
-          compact: m.format === FORMAT,
-          wait: !started && m.format === FORMAT && m.syncStart === true,
-          serial: game.serial,
-          last: performance.now(),
-          move: performance.now(),
-        })
+        Object.assign(v, { channel: c, serial: game.serial, last: now, move: now })
+        members.set(c, v)
+        if (v.ticket) send(c, { type: 'ticket', value: v.ticket })
         if (started) state()
         else lobby()
-      } else if (joined) {
-        const v = members.get(c)
-        if (!v) return
-        let now = performance.now()
+      } else if (v) {
+        if (m.type === 'leave') {
+          leave(true)
+          c.close()
+          return
+        }
         v.last = now
         if (game.warmup && m.type === 'loaded') v.loaded = true
         if (started && !game.warmup && !game.over && m.type === 'input') {
@@ -164,56 +210,17 @@ export function room(Peer, code, host, profile, ui) {
         }
       }
     })
-    const leave = () => {
-      clearTimeout(timeout)
-      let v = members.get(c)
-      if (!v) return
-      game.players = game.players.filter((p) => p !== v.player)
-      members.delete(c)
-      lobby()
-    }
-    c.on('close', leave)
-    c.on('error', leave)
-  }
-  function connectHost() {
-    const c = (server = peer.connect(prefix + code, { reliable: true, serialization: 'json' }))
-    c.on('open', () =>
-      send(c, {
-        name: profile.name,
-        gun: profile.gun,
-        perk: profile.perk,
-        kit: profile.kit,
-        type: 'join',
-        format: FORMAT,
-        syncStart: !!ui.syncStart,
-      }),
-    )
-    c.on('data', (m) => {
-      if (done || !m) return
-      if (m.type === 'full') return fail('Room full. Ask the host for a new match.')
-      if (!ready) enter()
-      last = performance.now()
-      if (m.type === 'lobby' && !started) ui.lobby(m)
-      const current = m.type === FORMAT ? decodeFrame(m) : m.type === 'state' ? m.game : null
-      if (current?.players?.some((p) => p.id === m.id)) {
-        started = true
-        waiting = !!current.warmup
-        ui.state(current, m.id)
-      }
-    })
-    c.on('close', () => fail('The host left or the connection closed.'))
-    c.on('error', () => fail('Could not reach the host. Check the room code.'))
+    c.on('close', () => leave())
+    c.on('error', () => leave())
   }
   peer.on('open', () => {
-    if (done || ready || server) return
-    if (host) {
-      add(game, 'host', profile.name, profile.gun, false, profile.perk, profile.kit)
-      enter()
-      lobby()
-    } else connectHost()
+    if (done || ready) return
+    add(game, 'host', profile.name, profile.gun, false, profile.perk, profile.kit)
+    enter()
+    lobby()
   })
   peer.on('connection', (c) => {
-    if (host && !done) connectClient(c)
+    if (!done) connectClient(c)
     else c.close()
   })
   peer.on('error', (e) => {
@@ -232,16 +239,10 @@ export function room(Peer, code, host, profile, ui) {
   })
   const heartbeat = setInterval(() => {
     if (!ready || done) return
-    if (host) {
-      for (let [c, v] of members) {
-        if (performance.now() - v.last > (game.warmup ? 55000 : 18000)) c.close()
-        else if (performance.now() - v.move > 600) v.player.input.fire = false
-        if (!started || game.warmup) send(c, { type: 'ping' })
-      }
-    } else {
-      if (performance.now() - last > (ui.syncStart && (!started || waiting) ? 55000 : 18000))
-        return fail('Host connection lost. Keep the host tab in front.')
-      send(server, { type: 'ping' })
+    for (const [c, v] of members) {
+      const idle = performance.now() - v.last
+      if (idle > (game.warmup ? 55000 : v.ticket ? 7000 : 18000)) c.close()
+      if (!started || game.warmup) send(c, { type: 'ping' })
     }
   }, 2000)
   return {
@@ -252,7 +253,7 @@ export function room(Peer, code, host, profile, ui) {
     state,
     staging,
     switchTeam(index) {
-      if (!host || started || !game.relay) return
+      if (started || !game.relay) return
       const p = game.players[index]
       if (!p) return
       const others = game.players.filter((q) => q.team !== p.team)
@@ -261,7 +262,7 @@ export function room(Peer, code, host, profile, ui) {
       lobby()
     },
     start() {
-      if (host && !started) {
+      if (!started) {
         if (ui.syncStart && members.size && [...members.values()].every((v) => v.wait)) {
           game.warmup = { total: members.size + 1, count: 0, seconds: 0 }
         }
@@ -270,6 +271,5 @@ export function room(Peer, code, host, profile, ui) {
         state()
       }
     },
-    input: (p) => send(server, { type: 'input', ...p }),
   }
 }

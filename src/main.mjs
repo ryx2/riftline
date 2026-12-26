@@ -24,6 +24,7 @@ import {
   MAX,
   activate,
 } from './sim.mjs'
+import { grace } from './guest-link.mjs'
 import { room, randomCode, clean, loadPeer } from './room.mjs'
 import { createView } from './view.mjs'
 const $ = (id) => document.getElementById(id),
@@ -49,6 +50,7 @@ let input = blank(),
   radarTime = 0,
   toastTimer,
   paused = false,
+  reconnecting = false,
   manual = false,
   held = false,
   tap = false
@@ -235,7 +237,26 @@ function reset() {
   keyAim = mouseAim = tapAim = false
   syncAim()
 }
+// Keep the private seat in this tab only. A shared invitation carries
+// the public room code and never contains the rejoin ticket.
+const seatKey = 'rift-rejoin'
+function rememberSeat(code, ticket) {
+  try {
+    if (ticket) sessionStorage.setItem(seatKey, JSON.stringify({ code, ticket, until: Date.now() + grace }))
+    else sessionStorage.removeItem(seatKey)
+  } catch {}
+}
+function recentSeat() {
+  try {
+    const seat = JSON.parse(sessionStorage.getItem(seatKey))
+    if (seat?.until > Date.now() && /^[A-Z0-9]{6}$/.test(seat.code) && /^[a-f0-9]{32}$/.test(seat.ticket))
+      return seat
+    rememberSeat()
+  } catch {}
+}
 function exit(msg) {
+  if (net) rememberSeat()
+  reconnecting = false
   ++session
   game = me = null
   timeline = trigger = null
@@ -311,7 +332,8 @@ $('solo').onclick = () => {
   bots(g, p.count)
   begin(g, 'you')
 }
-function updateLobby({ names, nBots, map, mode, teams }) {
+function updateLobby({ names, nBots, map, mode, teams, away }) {
+  reconnecting = paused = false
   $('roomBanner').style.backgroundImage = mapImage(map)
   $('roomRules').innerHTML = modeIcon(mode) + maps[map].name + ' / ' + modes[mode].name
   show('lobby')
@@ -330,9 +352,9 @@ function updateLobby({ names, nBots, map, mode, teams }) {
   names.forEach((name, i) => {
     const member = document.createElement(teams && net.host ? 'button' : 'span')
     member.textContent = clean(name)
-    if (!i) {
+    if (!i || away?.[i]) {
       const badge = document.createElement('b')
-      badge.textContent = 'Host'
+      badge.textContent = i ? 'Reconnecting' : 'Host'
       member.appendChild(badge)
     }
     if (teams) {
@@ -360,9 +382,12 @@ $('start').onclick = () => {
   begin(net.game, 'host')
   if (net.game.players.length === 1) toast('Waiting for opponents. Share your room from the match menu.')
 }
-function receive(g, id) {
-  if (!game) {
+function receive(g, id, resumed) {
+  if (!game || resumed) {
+    // Discard stale prediction, buffered shots and the pre-drop viewpoint.
+    reconnecting = false
     begin(g, id)
+    if (resumed) toast('Reconnected • ' + maps[g.map].name)
     return
   }
   let p = g.players.find((p) => p.id === id)
@@ -380,12 +405,25 @@ function receive(g, id) {
   game = g
   me = p
 }
-async function connect(host) {
+function retryRoom(attempt) {
+  if (!reconnecting) {
+    reconnecting = true
+    paused = true
+    reset()
+    document.exitPointerLock?.()
+    $('status').textContent = 'Reconnecting'
+    $('retryInfo').hidden = false
+    show('wait')
+  }
+  $('retryCount').textContent = 'Attempt ' + attempt
+}
+async function connect(host, resume) {
   let code = host ? randomCode() : $('roomInput').value.trim().toUpperCase()
   if (!/^[A-Z0-9]{6}$/.test(code)) return toast('Enter a six-character room code.')
   if (!ensure()) return
   let attempt = ++session
-  $('status').textContent = host ? 'Creating room…' : 'Joining room…'
+  $('retryInfo').hidden = true
+  $('status').textContent = host ? 'Creating room…' : resume ? 'Rejoining room…' : 'Joining room…'
   show('wait')
   let timeout = setTimeout(() => {
     if (session === attempt) exit('Matchmaking did not load. Check your connection.')
@@ -395,6 +433,9 @@ async function connect(host) {
     if (session !== attempt) return
     net = room(Peer, code, host, profile(), {
       syncStart: true,
+      resume,
+      remember: (ticket) => rememberSeat(code, ticket),
+      reconnecting: retryRoom,
       fail: exit,
       lobby: updateLobby,
       state: receive,
@@ -448,17 +489,23 @@ if (offline) {
     }
   }
 }
+const saved = recentSeat()
 let hash = location.hash.slice(1).toUpperCase()
+if (!hash && saved) hash = saved.code
 if (/^[A-Z0-9]{6}$/.test(hash)) {
   $('roomInput').value = hash
   const invite = document.createElement('button')
   invite.className = 'primary'
   invite.id = 'acceptInvite'
-  invite.textContent = 'Join room ' + hash
+  const seat = saved?.code === hash ? saved : null
+  invite.textContent = (seat ? 'Rejoin ' : 'Join room ') + hash
   $('join').textContent = 'Join another room'
   $('join').parentNode.insertBefore(invite, $('host'))
   $('host').hidden = true
+  const expiry = seat ? setTimeout(() => restore(), seat.until - Date.now()) : null
   const restore = () => {
+    clearTimeout(expiry)
+    if (seat) rememberSeat()
     invite.remove()
     if (!offline) history.replaceState(history.state, '', location.pathname + location.search)
     $('host').hidden = false
@@ -473,7 +520,8 @@ if (/^[A-Z0-9]{6}$/.test(hash)) {
   }
   invite.onclick = () => {
     restore()
-    connect(false)
+    $('roomInput').value = hash
+    connect(false, seat?.until > Date.now() ? seat.ticket : undefined)
   }
 }
 function look(x, y) {
@@ -862,7 +910,7 @@ function ui(now) {
               ? '<b style="color:' + zoneColor(p.team, me.team) + '">' + squads[p.team][0] + ' </b>'
               : '') +
             clean(p.name) +
-            (p.bot ? ' • BOT' : '') +
+            (p.away ? ' • Reconnecting' : p.bot ? ' • BOT' : '') +
             '</td><td>' +
             (relay ? Math.floor(p.held + 1e-8) + 's</td><td>' : '') +
             Number(p.k) +
@@ -888,7 +936,7 @@ function ui(now) {
 }
 function frame(now) {
   requestAnimationFrame(frame)
-  if (!game || (paused && !net)) {
+  if (!game || reconnecting || (paused && !net)) {
     prev = now
     return
   }

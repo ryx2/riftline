@@ -403,6 +403,7 @@ export function tick(g, dt) {
   g.time = Math.max(0, g.time - dt)
   for (let p of g.players) {
     if (p.hp <= 0) {
+      if (p.away) continue
       p.dead -= dt
       if (p.dead <= 0) spawn(g, p)
       continue
