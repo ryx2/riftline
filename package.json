@@ -7,12 +7,19 @@
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
     "pretest": "npm run build",
-    "standalone": "node build.mjs --standalone"
+    "standalone": "node build.mjs --standalone",
+    "test:browser": "npm run build && node test/browser.mjs"
   },
   "devDependencies": {
     "esbuild": "0.27.0",
-    "three": "0.177.0",
-    "linkedom": "0.18.12"
+    "linkedom": "0.18.15",
+    "playwright-core": "1.66.1",
+    "three": "0.177.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "overrides": {
+    "htmlparser2": {
+      "domutils": "4.1.2"
+    }
+  }
 }

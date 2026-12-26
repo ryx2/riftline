@@ -68,7 +68,7 @@ $('sens').oninput = () => save('sens', $('sens').value)
 if (touch) $('hint').textContent = 'Drag to move and aim • Landscape recommended'
 $('guide').textContent = touch
   ? 'Move with the left stick. Drag the right side to look. Drag Fire to shoot and aim together. Tap Aim to zoom. Push the stick to its edge to sprint. Tap the score for standings.'
-  : 'WASD to move, Shift to sprint. Move the mouse to look, or drag if mouse lock is unavailable. Hold left click to shoot and right click to aim. R reloads. Hold Tab for scores. Esc opens the menu.'
+  : 'WASD to move, Shift to sprint. Move the mouse to look, or drag if mouse lock is unavailable. Hold left click to shoot and right click to aim. R reloads. Hold Tab for scores. Click the arena to capture the mouse. Esc releases it and opens the menu.'
 function profile() {
   let name = clean($('name').value)
   $('name').value = name
@@ -147,6 +147,7 @@ function ensure() {
   }
 }
 function reset() {
+  if ($('toast').textContent === mouseHint) $('toast').hidden = true
   points.clear()
   keys.clear()
   held = tap = manual = false
@@ -187,9 +188,10 @@ $('resume').onclick = () => {
   paused = false
   if (game) {
     soundSetup()
-    lock()
+    if (!touch) toast(mouseHint)
   }
 }
+const mouseHint = 'Click the arena to capture the mouse. Esc releases it.'
 function lock() {
   if (touch || paused || !game || document.pointerLockElement || !canvas.requestPointerLock) return
   try {
@@ -214,8 +216,7 @@ function begin(g, id) {
   show()
   paused = false
   reset()
-  lock()
-  if (net && !net.host && !touch) toast('Click the arena to capture the mouse.')
+  if (!touch) toast(mouseHint)
 }
 $('solo').onclick = () => {
   if (!ensure()) return
@@ -359,6 +360,7 @@ document.addEventListener('pointerlockchange', () => {
 window.addEventListener('blur', () => {
   reset()
   if (game && !net) options()
+  else if (document.pointerLockElement === canvas) document.exitPointerLock?.()
 })
 canvas.oncontextmenu = (e) => e.preventDefault()
 window.addEventListener('mousemove', (e) => {
@@ -367,8 +369,11 @@ window.addEventListener('mousemove', (e) => {
 canvas.onmousedown = (e) => {
   if (!game || paused || touch) return
   manual = true
-  lock()
-  if (e.button === 0) held = tap = true
+  if (e.button === 0) {
+    if ($('toast').textContent === mouseHint) $('toast').hidden = true
+    lock()
+    held = tap = true
+  }
   if (e.button === 2) input.ads = true
 }
 window.addEventListener('mouseup', (e) => {

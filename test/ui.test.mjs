@@ -67,14 +67,17 @@ for (let touch of [false, true])
       innerWidth: touch ? 830 : 1350,
       innerHeight: touch ? 380 : 780,
       devicePixelRatio: 1,
-      setTimeout,
+      setTimeout: (...args) => setTimeout(...args).unref(),
       clearTimeout,
       console,
       performance,
     })
     const frame = () => next((frameTime += 18))
+    let captures = 0
+    $('world').requestPointerLock = () => captures++
     $('solo').click()
     frame()
+    assert.equal(captures, 0)
     assert.equal($('hud').hidden, false)
     assert.equal($('touch').hidden, !touch)
     assert.ok(drawCalls === 2)
@@ -83,6 +86,8 @@ for (let touch of [false, true])
       events.pointerdown({ target: $('shoot'), pointerId: 1, preventDefault() {} })
     } else {
       events.keydown({ code: 'KeyW' })
+      $('world').onmousedown({ button: 2 })
+      assert.equal(captures, 0)
       $('world').onmousedown({ button: 0 })
     }
     for (let n = 0; n < 12; n++) frame()
@@ -91,6 +96,7 @@ for (let touch of [false, true])
     assert.equal($('menu').hidden, false)
     $('resume').click()
     frame()
+    assert.equal(captures, touch ? 0 : 1)
     $('pause').click()
     $('leave').click()
     assert.equal($('home').hidden, false)
