@@ -542,11 +542,19 @@ export function createView(canvas, mobile) {
     l.material.opacity = 1
     l.visible = true
   }
-  let round
+  let round,
+    replaying = false
   function draw(g, me, i, dt, poses) {
     if (!prepare(g.map, me.gun)) return false
     if (!scene.environment && arena.userData.reflection.image)
       scene.environment = hands.environment = arena.userData.reflection
+    if (replaying !== !!g.replay) {
+      replaying = !!g.replay
+      life = pending = undefined
+      for (const { g } of models) g.userData.id = undefined
+      for (const line of lines) line.visible = false
+      strikes.clear()
+    }
     if (round !== g.round) {
       strikes.clear()
       round = g.round
@@ -557,7 +565,8 @@ export function createView(canvas, mobile) {
     if (arena.userData.flags) for (const flag of arena.userData.flags) flag.value += dt
     if (arena.userData.dish)
       arena.userData.dish.rotation.y = 2.48 + Math.sin(performance.now() * 0.00028) * 0.61
-    if (dt > 0) {
+    // Slow-motion animation time would inflate the frame rate estimate.
+    if (!replaying && dt > 0) {
       frames++
       seconds += dt
       if (seconds > 2.5) {
@@ -620,7 +629,7 @@ export function createView(canvas, mobile) {
       const { g: m, actor, simple, glow, tag } = models[j++]
       const jump = m.userData.id !== p.id || m.userData.life !== p.life
       const pose = poses?.get(p.id) ?? p
-      const blend = jump || poses ? 1 : accel
+      const blend = jump || poses || replaying ? 1 : accel
       const dx = (pose.x - m.position.x) * blend
       const dz = (pose.z - m.position.z) * blend
       m.position.x += dx
@@ -664,7 +673,7 @@ export function createView(canvas, mobile) {
       glow.visible = p.hp > 0 && !jump && m.userData.flash > 0
       m.userData.flash = glow.visible ? m.userData.flash - dt : 0
       m.userData.shots = p.shots
-      tag.visible = p.hp > 0 && sight(me, p)
+      tag.visible = !replaying && p.hp > 0 && sight(me, p)
       tag.material.color.setHex(friendly ? 0x52e3ff : p.shield ? (g.relay ? 0xffc044 : 0x50edff) : 0xff4516)
       // Remove the parent's yaw before billboarding so the marker stays legible.
       tag.quaternion.copy(m.quaternion).invert().multiply(camera.quaternion)

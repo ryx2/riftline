@@ -245,6 +245,17 @@ th{color:#b8c6d7}
 #touch #shoot:active{background:#f8692da6}
 #stick:before{content:"";position:absolute;width:11px;height:11px;left:calc(50% - 6px);top:8%;border-top:2px solid #fffe;border-right:2px solid #fffe;transform:rotate(-45deg)}
 
+#hud.replaying > :not(#highlight){display:none!important}
+#highlight{position:absolute;inset:0;background:linear-gradient(to bottom,#040d18a8,transparent 22%,transparent 72%,#030913db);border-block:2.6vh solid #060a0e}
+#replayTitle,#replayInfo{position:absolute;left:max(4vw,env(safe-area-inset-left))}
+#replayTitle{top:5%;font:900 italic clamp(17px,3.3vh,28px)/1 Arial;letter-spacing:.025em}
+#replayTitle:before{content:"";display:inline-block;width:.48em;height:.48em;border-radius:50%;background:#ff562a;margin:0 .55em .1em 0;box-shadow:0 0 12px #ff410b90}
+#replayInfo{bottom:6%;border-left:3px solid var(--orange);padding-left:12px;max-width:58vw}
+#replayName{font:900 italic clamp(17px,4vh,36px)/1 Arial;letter-spacing:-.025em}
+#replayDetail{color:#ffe6c9;font-size:clamp(9px,1.6vh,13px);margin-top:5px}
+#replayName,#replayDetail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud #skipReplay{position:absolute;right:max(4vw,env(safe-area-inset-right));bottom:6%;padding:0 13px;min-height:44px;font:800 11px Arial;letter-spacing:.1em;border:1px solid #fff5;background:#07131e90;color:white}
+#replayLine{position:absolute;inset:auto 0 0;height:2px;background:var(--orange);transform-origin:left}
 #bindings select{height:40px;margin-top:6px}
 #reminder{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.25vw,22px);background:linear-gradient(90deg,transparent,#081117c9 9%,#081117c9 91%,transparent);padding:12px 4vw;font-size:clamp(9px,.8vw,12px);white-space:nowrap}
 #reminder kbd{color:#ffdc95;margin-right:4px;font:inherit}
@@ -284,6 +295,7 @@ th{color:#b8c6d7}
 <div id="briefInfo"><div id="briefMode"></div><strong id="briefTitle"></strong><p id="briefGoal"></p></div>
 <div id="briefPlan"><canvas id="briefChart" width="624" height="504" aria-label="Overhead view of the arena and your start position"></canvas><div id="briefKey"></div></div>
 <div id="briefControls"></div><div id="briefStatus">Loading arena</div></div>
+<div id="highlight" hidden><div id="replayTitle"></div><div id="replayInfo"><div id="replayName"></div><div id="replayDetail"></div></div><button id="skipReplay" aria-label="Skip replay"></button><div id="replayLine"></div></div>
 <div id="staging" role="status" hidden><div id="stageTitle"></div><strong id="stageValue"></strong><div id="stageMap"></div><div id="stageTrack"><div id="stageProgress"></div></div></div>
 <div id="intel"></div><div id="waypoint" hidden><span id="bearing">➤</span><span id="orders"></span></div><div id="damage"></div><canvas id="compass" width="800" height="66"></canvas><canvas id="radar" width="280" height="220"></canvas><div id="scorebar"></div><div id="feed"></div>
 <button id="pause" aria-label="Match menu">Ⅱ</button>
