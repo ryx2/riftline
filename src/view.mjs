@@ -1,3 +1,4 @@
+import { mayday } from './mayday.mjs'
 import { firstPersonBody } from './first-person.mjs'
 import { markProfile } from './patina.mjs'
 import { ground } from './elevation.mjs'
@@ -27,7 +28,7 @@ import { alpine } from './alpine.mjs'
 import { weapon } from './weapon.mjs'
 import { landscape, unload, panorama } from './materials.mjs'
 import { redoubt } from './redoubt.mjs'
-import { maps, REDOUBT } from './maps.mjs'
+import { maps, MAYDAY, REDOUBT } from './maps.mjs'
 import * as T from 'three'
 import { bend, eye, skid, lowering } from './stance.mjs'
 import { blocks, guns, dist, sight, clamp, angle } from './sim.mjs'
@@ -100,6 +101,7 @@ export function world(scene, index, mobile) {
   if (region === 0) return alpine(scene, index, blocks, surfaces, pack, mobile, undefined, texture)
   if (region === 3) return woodlands(scene, index, blocks, surfaces, pack, mobile)
   if (region === 2) return metro(scene, index, blocks, surfaces, pack, texture, mobile)
+  if (index === MAYDAY) return mayday(scene, blocks, surfaces, pack, mobile)
   if (index === REDOUBT) return redoubt(scene, blocks, surfaces, pack, texture, mobile)
   if (region === 1) return badlands(scene, index, blocks, surfaces, pack, mobile)
   const batches = Object.fromEntries(

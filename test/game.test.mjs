@@ -203,8 +203,8 @@ test('browser build has embedded cover, script and no unresolved template slots'
 import { maps, layout, REDOUBT } from '../src/maps.mjs'
 import { modes, perks, classes } from '../src/catalog.mjs'
 test('each arena has distinct cover, connected spawns and safe bot navigation', () => {
-  assert.equal(maps.length, 27)
-  assert.equal(new Set(maps.map((_, i) => JSON.stringify(layout(i)))).size, 27)
+  assert.equal(maps.length, 28)
+  assert.equal(new Set(maps.map((_, i) => JSON.stringify(layout(i)))).size, maps.length)
   maps.forEach((map, i) => {
     const g = S.newGame(i)
     assert.ok(S.connectedSpawns(), map.name)

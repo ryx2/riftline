@@ -1,3 +1,4 @@
+import { airstrip } from './airstrip.mjs'
 import { buses, coach } from './bus-plan.mjs'
 import { desertPlan } from './desert-plan.mjs'
 import { forestPlan } from './forest-plan.mjs'
@@ -37,6 +38,7 @@ export const regions = [
   },
 ]
 export const REDOUBT = 26
+export const MAYDAY = 27
 export const maps = [
   ['Summit Station', 0],
   ['Icebreaker', 0],
@@ -65,6 +67,7 @@ export const maps = [
   ['Pier Nine', 4],
   ['Breakwater', 4],
   ['Redoubt', 1],
+  ['Mayday', 1],
 ].map(([name, region]) => ({ name, region }))
 // Bump a map's revision when passages or cover move. Unchanged maps
 // still accept guests from before the layout handshake.
@@ -93,6 +96,7 @@ export const layoutVersions = {
   24: 1,
   25: 1,
   [REDOUBT]: 1,
+  [MAYDAY]: 1,
 }
 
 export function canopy(index, side) {
@@ -109,6 +113,10 @@ export function layout(index) {
   box(23, 0, 2, 38, 3, 'wall')
   box(0, -18, 44, 2, 3, 'wall')
   box(0, 18, 44, 2, 3, 'wall')
+  if (index === MAYDAY) {
+    airstrip(box, blocks)
+    return blocks
+  }
   if (index === REDOUBT) {
     // Overhead stonework only obstructs high shots.
     function lintel(x, z, w, d, h) {
@@ -282,6 +290,11 @@ const districts = {
   21: ['North shed', 'Pump house', 'South shed'],
 }
 export function district(index, z, x = 0) {
+  if (index === MAYDAY) {
+    if (Math.abs(z) < 3) return x < -8 ? 'Flight deck' : x > 11 ? 'Tail break' : 'Cargo hold'
+    if (Math.abs(x) < 7) return z < 0 ? 'North turbine' : 'South turbine'
+    return x * z < 0 ? 'Hangars' : 'Apron'
+  }
   if (index === 1 && Math.abs(z) < 3) return Math.abs(x) < 8 ? 'Chiller plant' : 'Service yard'
   if (index === 2 && Math.abs(z) < 8.7) return Math.abs(x) < 4 ? 'Tunnel' : x < 0 ? 'West pass' : 'East pass'
   if (index === 3 && Math.abs(z - 6) < 2.13 && Math.abs(x) < 14) return 'Slalom'
