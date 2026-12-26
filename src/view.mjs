@@ -1,3 +1,4 @@
+import { windborne } from './windborne.mjs'
 import { mayday } from './mayday.mjs'
 import { firstPersonBody } from './first-person.mjs'
 import { markProfile } from './patina.mjs'
@@ -406,6 +407,7 @@ export function createView(canvas, mobile, onStep) {
     crossfire.clear()
     strikes.bind(null)
     world(arena, index, mobile)
+    windborne(arena, sun, maps[index].region, mobile)
     skylight(arena, index)
     const loaded = arena
     // Rendering placeholder geometry before the probe arrives used to
@@ -606,6 +608,7 @@ export function createView(canvas, mobile, onStep) {
     }
     updateZone(g.relay, me)
     arena.userData.lift?.(-g.time)
+    arena.userData.airborne?.(-g.time)
     if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time
     arena.userData.snow?.(g, !!models.body, dt)
     if (arena.userData.flags) for (const flag of arena.userData.flags) flag.value += dt
@@ -881,6 +884,7 @@ export function createView(canvas, mobile, onStep) {
     const { scope, scopeRatio } = weapons[me.gun]
     const dim = scope && me.hp ? T.MathUtils.smoothstep(zoom, 0.79, 1) : 0
     const radius = cam2.projectionMatrix.elements[5] * scopeRatio
+    arena.userData.air?.update(renderer, camera, sun)
     const post = compose && quality > 0.72
     shade(radius, post ? 0 : dim)
     if (post) {

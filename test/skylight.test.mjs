@@ -1,3 +1,5 @@
+import { lightField } from '../src/air.mjs'
+import { windborne } from '../src/windborne.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -123,13 +125,19 @@ test('each sky has a 128-pixel CubeUV probe with all roughness bands', () => {
   }
 })
 
-test('woodland sunlight preserves material hooks and isolates sample counts in the program cache', () => {
+test('air lighting preserves timber hooks and separates both climates and resolutions in the program cache', () => {
   const keys = new Set()
   const bark = new T.Texture()
   const source = lumberMaterial(bark)
-  for (const samples of [undefined, 5, 16]) {
+  for (const air of [
+    undefined,
+    lightField(true, false),
+    lightField(false, false),
+    lightField(true, true),
+    lightField(false, true),
+  ]) {
     const root = new T.Group()
-    root.userData.airSamples = samples
+    root.userData.air = air
     const mesh = new T.Mesh(new T.CylinderGeometry(), source)
     root.add(mesh)
     const refresh = shadeArena(root, new T.Data3DTexture())
@@ -139,9 +147,70 @@ test('woodland sunlight preserves material hooks and isolates sample counts in t
     keys.add(mesh.material.customProgramCacheKey())
     assert.equal(shader.uniforms.timber.value, bark)
     assert.equal(shader.fragmentShader.split('uniform sampler2D timber').length, 2)
-    assert.equal(shader.vertexShader.includes('varying vec3 vSunOrigin'), !!samples)
-    assert.equal(shader.fragmentShader.includes('tapFog<'), !!samples)
-    if (samples) assert.ok(shader.fragmentShader.includes('tapFog<' + samples + ';'))
+    assert.equal(!!shader.uniforms.sunlitAir, !!air)
+    assert.equal(shader.fragmentShader.includes('texture2D(sunlitAir,'), !!air)
+    air?.dispose()
   }
-  assert.equal(keys.size, 3)
+  assert.equal(keys.size, 5)
+})
+
+test('wind particles share one stable buffer and release the field without disposing the sun atlas', () => {
+  const sun = new T.DirectionalLight()
+  const atlas = (sun.shadow.map = new T.WebGLRenderTarget(16, 16))
+  let released = 0
+  atlas.texture.addEventListener('dispose', () => released++)
+  for (const [region, mobile] of [
+    [1, true],
+    [1, false],
+    [3, true],
+    [3, false],
+    [2, false],
+    [0, true],
+    [4, true],
+  ]) {
+    const root = new T.Group()
+    windborne(root, sun, region, mobile)
+    if (region !== 1 && region !== 3) {
+      assert.equal(root.children.length, 0)
+      assert.equal(root.userData.air, undefined)
+      continue
+    }
+    assert.equal(root.children.length, 1)
+    const points = root.children[0]
+    const camera = new T.PerspectiveCamera(75, 2.2, 0.035, 160)
+    const position = points.geometry.attributes.position
+    assert.equal(position.count, mobile ? 780 : 1620)
+    const version = position.version
+    let target,
+      disposed = 0
+    const renderer = {
+      getDrawingBufferSize: (v) => v.set(1688, 780),
+      getRenderTarget: () => null,
+      setRenderTarget: (t) => {
+        target = t
+      },
+      render: (scene) => {
+        assert.ok(target.width * target.height * 4 <= (mobile ? 82300 : 222000))
+        target.addEventListener('dispose', () => disposed++)
+        assert.equal(scene.children[0].material.uniforms.lightDepth.value, atlas.texture)
+      },
+    }
+    points.geometry.addEventListener('dispose', () => disposed++)
+    points.material.addEventListener('dispose', () => disposed++)
+    for (const time of [-250, -248, -249]) {
+      root.userData.airborne(time)
+      points.onBeforeRender(renderer, root, camera)
+      assert.equal(points.material.uniforms.clock.value, time)
+      assert.equal(points.material.uniforms.sunDepth.value, atlas.texture)
+    }
+    root.userData.air.update(renderer, camera, sun)
+    root.userData.air.update(renderer, camera, sun)
+    assert.equal(target, null)
+    assert.equal(position.version, version)
+    root.userData.disposeAir()
+    assert.equal(points.material.uniforms.sunDepth.value, null)
+    assert.equal(disposed, 3)
+    assert.equal(released, 0)
+  }
+  atlas.dispose()
 })
