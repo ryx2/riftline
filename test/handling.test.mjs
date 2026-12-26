@@ -1,3 +1,4 @@
+import { sight, eyeDistance } from '../src/optics.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -108,10 +109,47 @@ test('aiming enlarges the sight continuously and keeps the scope opening in fram
       assert.equal(start, 60)
       assert.ok(end > 0 && end <= mid && mid <= start)
       if (['DMR', 'Sniper'].includes(gun.type)) {
-        const diameter =
-          0.0553 / ((0.205 + 0.126 + 0.067) * Math.tan((end * Math.PI) / 360) * Math.min(1, aspect))
+        const { optic, dotPosition, scopeRatio } = sight(new T.Group(), gun.type, false)
+        const pane = optic.getObjectByName('Lens').geometry
+        pane.computeBoundingSphere()
+        const ratio = pane.boundingSphere.radius / (eyeDistance - dotPosition.z)
+        assert.ok(Math.abs(scopeRatio - ratio) < 1e-6)
+        const diameter = ratio / (Math.tan((end * Math.PI) / 360) * Math.min(1, aspect))
         assert.ok(diameter > 0.6 && diameter < 0.9)
       }
     }
   }
+})
+
+test('five shared sight housings keep the center clear on every weapon', () => {
+  const shared = new Set()
+  for (const { type, name } of guns) {
+    const { optic, dotPosition, scopeRatio } = sight(new T.Group(), type, false)
+    const preview = sight(new T.Group(), type, true).optic
+    const frame = optic.getObjectByName('Housing')
+    assert.equal(frame.geometry, preview.getObjectByName('Housing').geometry)
+    assert.equal(optic.children.length, scopeRatio ? 3 : 2)
+    assert.equal(preview.children.length, 2)
+    optic.updateMatrixWorld()
+    const lens = optic.getObjectByName('Lens')
+    assert.ok(lens.getWorldPosition(new T.Vector3()).distanceTo(dotPosition) < 1e-6)
+    const origin = new T.Vector3(0, dotPosition.y, eyeDistance)
+    for (const [x, y] of [
+      [0, 0],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const dir = new T.Vector3(0.018 * x, 0.018 * y, dotPosition.z - eyeDistance).normalize()
+      const ray = new T.Raycaster(origin, dir)
+      assert.ok(ray.intersectObject(lens, false).length, name)
+      assert.equal(ray.intersectObject(frame, false).length, 0, name)
+    }
+    if (shared.has(frame.geometry)) continue
+    shared.add(frame.geometry)
+    assert.ok(frame.geometry.index.count / 3 < 12000, name)
+    for (const a of Object.values(frame.geometry.attributes)) assert.ok(a.array.every(Number.isFinite))
+  }
+  assert.equal(shared.size, 5)
 })

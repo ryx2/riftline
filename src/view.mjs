@@ -1,3 +1,4 @@
+import { eyeDistance } from './optics.mjs'
 import { impacts } from './impacts.mjs'
 import { recoil, applyRecoil } from './recoil.mjs'
 import { plume, muzzleFlash } from './plume.mjs'
@@ -9,7 +10,7 @@ import { contacts } from './contact.mjs'
 import { apron, harbor } from './harbor.mjs'
 import { metro } from './metro.mjs'
 import { casings, poseWeapon, progress, shoulder, viewmodelFov } from './handling.mjs'
-import { lighting, sunlight } from './light.mjs'
+import { lighting, sunlight, scopeShade } from './light.mjs'
 import { loadOperators, poseOperator } from './operator.mjs'
 import { alpine } from './alpine.mjs'
 import { weapon } from './weapon.mjs'
@@ -277,6 +278,7 @@ export function createView(canvas, mobile) {
   const strikes = impacts(scene, mobile)
   const updateZone = beacon(scene)
   const compose = lighting(renderer, mobile, camera)
+  const shade = scopeShade(hands)
   let sunWeight = 1
   const sun = light(scene, true)
   if (mobile) sun.shadow.mapSize.set(1024, 1024)
@@ -596,9 +598,15 @@ export function createView(canvas, mobile) {
       }
     arena.userData.reflect?.(renderer, camera, dt)
     bounce.intensity = arena.userData.reflect ? 1.7 + 0.72 * Math.cos(me.x * 0.57 + me.z * 0.41) : 0
-    if (compose && quality > 0.72) {
+    weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, muzzleFlash())
+    const { scope, scopeRatio } = weapons[me.gun]
+    const dim = scope && me.hp ? T.MathUtils.smoothstep(zoom, 0.79, 1) : 0
+    const radius = cam2.projectionMatrix.elements[5] * scopeRatio
+    const post = compose && quality > 0.72
+    shade(radius, post ? 0 : dim)
+    if (post) {
       camera.updateMatrixWorld()
-      compose(scene, sun)
+      compose(scene, sun, radius, dim)
     } else {
       renderer.clear()
       renderer.render(scene, camera)
@@ -612,7 +620,6 @@ export function createView(canvas, mobile) {
     key.intensity = sun.intensity * (0.17 + 0.67 * sunWeight)
     hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
 
-    weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, muzzleFlash())
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash, pistol, optic } = weapons[me.gun],
       bob = speed * (1 - zoom)
@@ -628,7 +635,7 @@ export function createView(canvas, mobile) {
         Math.sin(phase * 2) * bob * 0.01 -
         0.085 * sprint * (1 - zoom) +
         0.003 * Math.sin(performance.now() * 0.002) * (1 - zoom),
-      -0.408 + 0.203 * zoom - 0.04 * arc,
+      -0.408 + (0.408 - eyeDistance) * zoom - 0.04 * arc,
     )
     if (pistol) {
       // Present a sidearm at arm's length, then line up its lower reflex sight.

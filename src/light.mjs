@@ -31,6 +31,7 @@ export function lighting(renderer, mobile, camera) {
     limits: { value: new T.Vector2(camera.near, camera.far) },
     direction: { value: new T.Vector3() },
     sunTint: { value: new T.Color() },
+    optic: { value: new T.Vector2() },
   }
   const material = new T.ShaderMaterial({
     uniforms,
@@ -46,7 +47,7 @@ export function lighting(renderer, mobile, camera) {
       varying vec2 coord;
       uniform sampler2D distanceMap;
       uniform sampler2D image;
-      uniform vec2 focal;
+      uniform vec2 focal,optic;
       uniform vec2 limits;
       uniform vec3 direction;
       uniform vec3 sunTint;
@@ -82,6 +83,22 @@ export function lighting(renderer, mobile, camera) {
         rgb+=sunTint*(haze*.17+pow(glow,80.)*.36*smoothstep(18.,100.,-p.z));
         // Preserve a little cool skylight in the darkest areas.
         rgb+=vec3(.003,.005,.007)*(1.-smoothstep(.0,.25,dot(rgb,vec3(.333))));
+        // Defocus only the periphery, using the existing scene texture.
+        if(optic.y>0.){
+          float distanceFromAxis=length((coord-.5)*2.*vec2(focal.y/focal.x,1.));
+          float amount=smoothstep(optic.x*.98,optic.x*1.32,distanceFromAxis)*optic.y;
+          if(amount>.001){
+            vec3 blend=rgb;
+            vec2 delta=vec2(focal.x/focal.y,1.)*amount*.011;
+            vec2 dir=vec2(.8,.6);
+            for(int j=0;j<8;j++){
+              float f=float(j)/8.;
+              blend+=texture2D(image,coord+dir*delta*sqrt(f+.1)).rgb;
+              dir=mat2(-.7374,.6755,-.6755,-.7374)*dir;
+            }
+            rgb=mix(rgb,blend*.024,amount);
+          }
+        }
         gl_FragColor=vec4(rgb,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -92,7 +109,8 @@ export function lighting(renderer, mobile, camera) {
   quad.frustumCulled = false
   const pass = new T.Scene()
   pass.add(quad)
-  return (scene, sun) => {
+  return (scene, sun, radius, strength) => {
+    uniforms.optic.value.set(radius, strength)
     renderer.getDrawingBufferSize(size)
     target.setSize(size.x, size.y)
     uniforms.focal.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5])
@@ -104,5 +122,41 @@ export function lighting(renderer, mobile, camera) {
     renderer.setRenderTarget(null)
     renderer.clear()
     renderer.render(pass, ortho)
+  }
+}
+
+// Direct renderers have no color texture to sample. Shade the area outside
+// the eyepiece with a low-cost ring behind the opaque viewmodel.
+export function scopeShade(hands) {
+  const uniforms = { radius: { value: 1 }, strength: { value: 0 } }
+  const material = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+     uniform float radius;
+     varying vec2 coord;
+     void main(){
+       coord=position.xy;
+       float aspect=projectionMatrix[1][1]/projectionMatrix[0][0];
+       gl_Position=vec4(coord*radius*vec2(1./aspect,1.),.999,1.);
+     }
+   `,
+    fragmentShader: `
+     uniform float strength;
+     varying vec2 coord;
+     void main(){
+       gl_FragColor=vec4(.015,.022,.031,.68*strength*smoothstep(.98,1.32,length(coord)));
+     }
+   `,
+  })
+  const shade = new T.Mesh(new T.RingGeometry(0.97, 12, 48), material)
+  shade.frustumCulled = false
+  shade.visible = false
+  hands.add(shade)
+  return (radius, strength) => {
+    shade.visible = strength > 0
+    uniforms.radius.value = radius
+    uniforms.strength.value = strength
   }
 }
