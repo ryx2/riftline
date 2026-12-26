@@ -1020,6 +1020,7 @@ function frame(now) {
   sound?.update(game, me, input)
   ui(now)
   view.draw(game, me, input, dt, timeline?.sample(performance.now()))
+  if (net && !net.host) net.staging($('loading').hidden)
   spawnHints(now)
 }
 requestAnimationFrame(frame)

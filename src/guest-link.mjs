@@ -130,6 +130,7 @@ export function guestLink(Peer, address, profile, ui) {
           layouts: layoutVersions,
           format: FORMAT,
           syncStart: !!ui.syncStart,
+          syncLoad: !!ui.syncStart,
           recover: !!ui.reconnecting,
           resume: ticket,
         })
@@ -158,7 +159,9 @@ export function guestLink(Peer, address, profile, ui) {
   }
   heartbeat = setInterval(() => {
     if (!active || stopped) return
-    const slow = ui.syncStart && ((!started && !ticket) || waiting)
+    // Compiling an arena after a reload can stall both rendering and WebRTC
+    // callbacks. Preserve the normal in-game timeout once the first frame lands.
+    const slow = ui.syncStart && ((!started && !ticket) || waiting || (started && !loaded))
     if (performance.now() - last > (slow ? 55000 : ticket ? 7000 : 18000))
       return dropped('Host connection lost. Keep the host tab in front.')
     send(server, { type: 'ping' })
@@ -168,7 +171,10 @@ export function guestLink(Peer, address, profile, ui) {
   return {
     stop,
     staging(rendered) {
-      if (active && rendered && !loaded) loaded = send(server, { type: 'loaded' })
+      if (active && rendered && !loaded) {
+        loaded = send(server, { type: 'loaded' })
+        if (loaded) last = performance.now()
+      }
     },
     input(p) {
       if (active && !stopped) send(server, { type: 'input', ...p })
