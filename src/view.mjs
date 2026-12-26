@@ -1,3 +1,4 @@
+import { screenSize } from './phone.mjs'
 import { clearance } from './clearance.mjs'
 import { trails, stopAtCover } from './trails.mjs'
 import { firstPersonStride } from './stride.mjs'
@@ -532,13 +533,16 @@ export function createView(canvas, mobile, onStep) {
     frames = 0,
     seconds = 0
   let qualityLimit = 1
+  let viewport
   function resize() {
-    const { base, limit } = resolution(innerWidth, innerHeight, devicePixelRatio, mobile)
+    viewport = screenSize(mobile)
+    const { width, height } = viewport
+    const { base, limit } = resolution(width, height, devicePixelRatio, mobile)
     qualityLimit = limit
     quality = Math.min(quality, limit)
     renderer.setPixelRatio(quality * base)
-    renderer.setSize(innerWidth, innerHeight, false)
-    cam2.aspect = camera.aspect = innerWidth / innerHeight
+    renderer.setSize(width, height, false)
+    cam2.aspect = camera.aspect = width / height
     cam2.updateProjectionMatrix()
     camera.updateProjectionMatrix()
   }
@@ -667,7 +671,7 @@ export function createView(canvas, mobile, onStep) {
     sway += (clamp(turn, -0.1, 0.1) - sway) * accel
     previousPitch = me.pitch
     previousYaw = me.yaw
-    const baseFov = innerWidth < innerHeight ? 88 : 73
+    const baseFov = viewport.width < viewport.height ? 88 : 73
     const eyeFov = viewmodelFov(guns[me.gun], focus, camera.aspect)
     if (cam2.fov !== eyeFov) {
       cam2.fov = eyeFov
@@ -773,7 +777,7 @@ export function createView(canvas, mobile, onStep) {
       tag.material.map = friendly ? tag.userData.arrow : tag.userData.diamond
       // Constrain screen size across both scope zoom and distance. Keep
       // depth testing so the marker never floats in front of cover.
-      const pixel = (2 * separation) / (innerHeight * camera.projectionMatrix.elements[5])
+      const pixel = (2 * separation) / (viewport.height * camera.projectionMatrix.elements[5])
       tag.scale.setScalar(clamp(0.145, pixel * 10, pixel * 18))
       m.userData.id = p.id
       m.userData.life = p.life
@@ -879,6 +883,7 @@ export function createView(canvas, mobile, onStep) {
     shot,
     fire,
     clearImpacts: strikes.clear,
+    viewport: () => viewport,
     halfAngle: () => Math.atan(camera.aspect * Math.tan((camera.fov * Math.PI) / 360)),
   }
 }

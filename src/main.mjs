@@ -1,3 +1,4 @@
+import { phoneDisplay, axes } from './phone.mjs'
 import { dragScale } from './touch-aim.mjs'
 import { standings } from './standings.mjs'
 import { fieldHUD, feedEntry, elimination, updateMarkup } from './hud.mjs'
@@ -20,6 +21,7 @@ import { room, randomCode, clean, loadPeer } from './room.mjs'
 import { createView } from './view.mjs'
 const $ = (id) => document.getElementById(id),
   touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && innerWidth < 1150)
+const display = phoneDisplay(touch)
 let highlights,
   timeline,
   trigger,
@@ -80,7 +82,7 @@ $('sens').oninput = () => {
   sensitivity()
   save('sens', $('sens').value)
 }
-if (touch) $('hint').textContent = 'Drag to move and aim • Landscape recommended'
+if (touch) $('hint').textContent = 'Drag to move and aim • Matches open in landscape'
 let mouseAim = false,
   keyAim = false,
   tapAim = false,
@@ -273,6 +275,7 @@ function exit(msg) {
   if (net) rememberSeat()
   reconnecting = false
   ++session
+  display.leave()
   game = me = null
   highlights = timeline = trigger = null
   paused = false
@@ -349,6 +352,7 @@ function begin(g, id) {
 }
 $('solo').onclick = () => {
   if (!ensure()) return
+  display.enter()
   const p = profile(),
     g = newGame(p.map, p.mode)
   add(g, 'you', p.name, p.gun, false, p.perk, p.kit)
@@ -450,6 +454,7 @@ async function connect(host, resume) {
   let code = host ? randomCode() : $('roomInput').value.trim().toUpperCase()
   if (!/^[A-Z0-9]{6}$/.test(code)) return toast('Enter a six-character room code.')
   if (!ensure()) return
+  display.enter()
   let attempt = ++session
   $('retryInfo').hidden = true
   $('status').textContent = host ? 'Creating room…' : resume ? 'Rejoining room…' : 'Joining room…'
@@ -642,6 +647,7 @@ function stick(e) {
     r = box.width * 0.35,
     x = e.clientX - box.left - box.width / 2,
     y = e.clientY - box.top - box.height / 2
+  ;[x, y] = axes(view.viewport().sideways, x, y)
   let scale = Math.max(1, Math.hypot(x, y) / r)
   x /= scale
   y /= scale
@@ -670,8 +676,10 @@ window.addEventListener('pointermove', (e) => {
     old = points.get(id)
   if (!old) return
   if (stickId === id) stick(e)
-  if (lookId === id || fireId === id)
-    look(e.clientX - old.clientX, e.clientY - old.clientY, e.pointerType === 'touch')
+  if (lookId === id || fireId === id) {
+    const [x, y] = axes(view.viewport().sideways, e.clientX - old.clientX, e.clientY - old.clientY)
+    look(x, y, e.pointerType === 'touch')
+  }
   points.set(id, e)
 })
 function endPointer(e) {
@@ -801,7 +809,7 @@ function ui(now) {
   cross.hidden = dead || over || input.ads
   if (!cross.hidden) {
     cross.classList.toggle('confirmed', !hit.hidden)
-    const diameter = (reticle(me, gun, innerWidth, innerHeight) + 6) * 2 + 'px'
+    const diameter = (reticle(me, gun, view.viewport().width, view.viewport().height) + 6) * 2 + 'px'
     if (cross.style.width !== diameter) cross.style.width = cross.style.height = diameter
   }
   const clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')
