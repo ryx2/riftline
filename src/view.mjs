@@ -1,3 +1,4 @@
+import { trails, stopAtCover } from './trails.mjs'
 import { firstPersonStride } from './stride.mjs'
 import { handLight } from './hand-light.mjs'
 import { fixtureAt } from './fixtures.mjs'
@@ -363,6 +364,7 @@ export function createView(canvas, mobile, onStep) {
     // The same player IDs and life counters can appear in the next arena.
     // Do not interpolate their first poses from the previous spawn points.
     for (const { g } of models) g.userData.id = undefined
+    crossfire.clear()
     strikes.bind(null)
     world(arena, index, mobile)
     skylight(arena, index)
@@ -482,14 +484,20 @@ export function createView(canvas, mobile, onStep) {
   })
   const models = opponents(scene, mobile, puffMap)
   const feet = contacts(scene, mobile)
-  const lines = Array.from({ length: 18 }, () => {
-    const geom = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()])
-    const m = new T.Line(geom, new T.LineBasicMaterial({ color: 0xff9528, transparent: true }))
-    m.frustumCulled = false
-    m.visible = false
-    scene.add(m)
-    return m
-  })
+  const crossfire = trails(scene)
+  // A single warm light handles the strongest nearby muzzle flash. Keep
+  // the count fixed so a burst never recompiles the arena shaders.
+  const spill = new T.PointLight(0xff9348, 0, 3.45)
+  scene.add(spill)
+  const tip = new T.Vector3()
+  let lightRank = 0
+  function pulse(power) {
+    const rank = power / (1 + tip.distanceToSquared(camera.position))
+    if (rank <= lightRank) return
+    lightRank = rank
+    spill.position.copy(tip)
+    spill.intensity = power
+  }
   let quality = 1,
     frames = 0,
     seconds = 0
@@ -530,21 +538,7 @@ export function createView(canvas, mobile, onStep) {
     }
     if (mine && !e.extra && !e.previewed) fire(e.gun, e.n)
     if (!e.hit) strikes.hit(p, e, mine)
-    // Never draw a tracer across the shooter's own optic. One tracer per
-    // remote volley, even if it contains multiple pellets.
-    if (mine || e.extra) return
-    let l = lines[e.n % lines.length]
-    let a = l.geometry.attributes.position
-    a.setXYZ(
-      0,
-      p.x + 0.74 * Math.sin(p.yaw) + 0.14 * Math.cos(p.yaw),
-      eye(p) - 0.24,
-      p.z - 0.74 * Math.cos(p.yaw) + 0.14 * Math.sin(p.yaw),
-    )
-    a.setXYZ(1, e.x, e.y, e.z)
-    a.needsUpdate = true
-    l.material.opacity = 1
-    l.visible = true
+    if (!mine) crossfire.queue(p, e)
   }
   let round,
     replaying = false
@@ -556,11 +550,12 @@ export function createView(canvas, mobile, onStep) {
       replaying = !!g.replay
       life = pending = undefined
       for (const { g } of models) g.userData.id = undefined
-      for (const line of lines) line.visible = false
+      crossfire.clear()
       strikes.clear()
     }
     if (round !== g.round) {
       strikes.clear()
+      if (round != null) crossfire.clear()
       round = g.round
     }
     updateZone(g.relay, me)
@@ -636,6 +631,8 @@ export function createView(canvas, mobile, onStep) {
     camera.updateProjectionMatrix()
     camera.position.set(me.x, me.hp ? eye(me) + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : 0.54, me.z)
     camera.rotation.set(me.pitch, -me.yaw, motion.roll * 0.15 - drift * 0.052 * (1 - zoom), 'YXZ')
+    camera.updateMatrixWorld()
+    lightRank = spill.intensity = 0
     let j = 0
     for (let p of g.players) {
       if (p === me) continue
@@ -693,11 +690,18 @@ export function createView(canvas, mobile, onStep) {
         simple.legs[1].rotation.x = -simple.legs[0].rotation.x
       }
       if (!jump && m.userData.shots !== p.shots) {
-        m.userData.flash = 0.061
+        m.userData.flash = 0.047
         glow.material.rotation = Math.random() * Math.PI
         glow.scale.setScalar(0.46 + Math.random() * 0.32)
       }
       glow.visible = p.hp > 0 && !jump && m.userData.flash > 0
+      if (glow.visible) {
+        glow.material.opacity = m.userData.flash / 0.047
+        glow.getWorldPosition(tip)
+        stopAtCover(pose, tip)
+        crossfire.launch(p, tip)
+        pulse(5.6 * glow.material.opacity ** 2)
+      }
       m.userData.flash = glow.visible ? m.userData.flash - dt : 0
       m.userData.shots = p.shots
       tag.position.y = 2.075 - lowering(pose)
@@ -711,41 +715,7 @@ export function createView(canvas, mobile, onStep) {
     }
     feet.finish(renderer)
     while (j < models.length) models[j++].g.visible = false
-    for (let l of lines)
-      if (l.visible) {
-        l.material.opacity -= dt * 10
-        if (l.material.opacity <= 0) l.visible = false
-      }
-    arena.userData.reflect?.(renderer, camera, dt)
-    bounce.intensity = arena.userData.reflect ? 1.7 + 0.72 * Math.cos(me.x * 0.57 + me.z * 0.41) : 0
-    const { scope, scopeRatio } = weapons[me.gun]
-    const dim = scope && me.hp ? T.MathUtils.smoothstep(zoom, 0.79, 1) : 0
-    const radius = cam2.projectionMatrix.elements[5] * scopeRatio
-    const post = compose && quality > 0.72
-    shade(radius, post ? 0 : dim)
-    if (post) {
-      camera.updateMatrixWorld()
-      compose(scene, sun, radius, dim)
-    } else {
-      renderer.clear()
-      renderer.render(scene, camera)
-    }
-    strikes.advance(dt)
-    // Keep light direction consistent between the two render passes.
-    handSun.sync(sun, camera)
-    const cover = skyAt(arena.userData.skyLight, me.x, me.z)
-    hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
-    handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
-    fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor)
-    handSky.color.copy(baseSky).add(lampColor.multiplyScalar(2.7 / handSky.intensity))
-    // Three negates the environment angles before sampling the cube.
-    hands.environmentRotation.set(
-      -camera.rotation.x,
-      scene.environmentRotation.y + me.yaw,
-      -camera.rotation.z,
-      'YXZ',
-    )
-
+    crossfire.step(camera, dt, canvas.height)
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash, pistol, optic } = weapons[me.gun],
       bob = speed * (1 - zoom)
@@ -788,6 +758,9 @@ export function createView(canvas, mobile, onStep) {
     flash.visible = motion.light > 0.04
     if (flash.visible) {
       muzzle.position.copy(flash.position).applyQuaternion(w.quaternion).add(w.position)
+      tip.copy(muzzle.position).multiplyScalar(0.78).applyMatrix4(camera.matrixWorld)
+      stopAtCover(me, tip)
+      pulse(11 * motion.flash * motion.light ** 2)
       if (fired) {
         flash.material.rotation = Math.random() * Math.PI
         gas.emit(muzzle.position, serial, motion.flash)
@@ -800,6 +773,35 @@ export function createView(canvas, mobile, onStep) {
     }
     gas.step(dt, turn, tilt, zoom, reset && !fired)
     brass.step(dt, me.hp > 0)
+    arena.userData.reflect?.(renderer, camera, dt)
+    bounce.intensity = arena.userData.reflect ? 1.7 + 0.72 * Math.cos(me.x * 0.57 + me.z * 0.41) : 0
+    const { scope, scopeRatio } = weapons[me.gun]
+    const dim = scope && me.hp ? T.MathUtils.smoothstep(zoom, 0.79, 1) : 0
+    const radius = cam2.projectionMatrix.elements[5] * scopeRatio
+    const post = compose && quality > 0.72
+    shade(radius, post ? 0 : dim)
+    if (post) {
+      compose(scene, sun, radius, dim)
+    } else {
+      renderer.clear()
+      renderer.render(scene, camera)
+    }
+    strikes.advance(dt)
+    // Keep light direction consistent between the two render passes.
+    handSun.sync(sun, camera)
+    const cover = skyAt(arena.userData.skyLight, me.x, me.z)
+    hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
+    handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
+    fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor)
+    handSky.color.copy(baseSky).add(lampColor.multiplyScalar(2.7 / handSky.intensity))
+    // Three negates the environment angles before sampling the cube.
+    hands.environmentRotation.set(
+      -camera.rotation.x,
+      scene.environmentRotation.y + me.yaw,
+      -camera.rotation.z,
+      'YXZ',
+    )
+
     if (me.hp) {
       renderer.clearDepth()
       renderer.render(hands, cam2)
