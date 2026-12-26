@@ -45,7 +45,7 @@ Cross the covered ridge on **Ridgeline**, cut beneath the [Firewatch tower](src/
 
 [Under the arches](docs/gulch.jpg) · [Dry Gulch from the street](docs/gulch-street.jpg) — staged desktop views with the HUD hidden. Run through either pair of arches or enter from the sides. The pillars block shots, and high shots can strike the curved stone overhead. If someone has the old layout with closed buildings, refresh both browsers before creating a room.
 
-Cross the fire lane between [Kiln’s furnaces](src/assets/map07.webp), switch lanes under the arches on **Scorpion**, or use the columns on **Sun Dial** to break sightlines. In **Dust Bowl**, take the high road overlooking the fountain or stay low behind the benches.
+Cross the fire lane between [Kiln’s furnaces](src/assets/map07.webp), switch lanes under the arches on **Scorpion**, or use the columns on [Sun Dial](src/assets/map09.webp) to break sightlines. In **Dust Bowl**, take the high road overlooking the fountain or stay low behind the benches. Shoot the [fountain pool](docs/fountain.webp) to kick up spray and watch the waves spread. The image shows a staged hit in the touch renderer with the HUD hidden.
 
 ![Switchback under the moving lift, staged in-engine with the HUD hidden](src/assets/map03.webp)
 

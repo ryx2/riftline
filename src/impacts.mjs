@@ -95,6 +95,7 @@ export function surfaceIndex(arena) {
           metal: material.metalness >= 0.2,
           fruit,
           cement: geo.userData.cement,
+          water: geo.userData.pool,
         }
       }
     }
@@ -207,7 +208,7 @@ export function impacts(scene, mobile) {
     tint = new T.Color()
   const removed = []
   const struck = new Map()
-  let chunks
+  let chunks, splash
   let index,
     region,
     mark = 0,
@@ -217,6 +218,7 @@ export function impacts(scene, mobile) {
     remote = 0
   function clear() {
     struck.clear()
+    splash?.()
     chunks?.clear()
     for (const { fruit, matrix } of removed) {
       fruit.node.setMatrixAt(fruit.i, matrix)
@@ -231,6 +233,7 @@ export function impacts(scene, mobile) {
   }
   function bind(arena, zone) {
     clear()
+    splash = arena?.userData.splash
     region = zone
     index = arena ? surfaceIndex(arena) : null
   }
@@ -296,6 +299,22 @@ export function impacts(scene, mobile) {
       night = region === 2
     let seed = (e.n * 16807) % 2147483647
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    if (surface.water) {
+      // Reuse the ballistic pool. A water hit leaves no metal spark or decal.
+      splash?.(point)
+      origin.copy(point)
+      side.set(0, 0, 0)
+      up.set(0, 0, 0)
+      for (let j = 0; j < (mobile ? 15 : 28); j++) {
+        const a = rnd() * 6.283,
+          speed = 0.29 + rnd() * 1.4
+        velocity.set(Math.cos(a) * speed, 1.12 + 2.58 * rnd(), Math.sin(a) * speed)
+        tint.setHex(0xc5f3ff).multiplyScalar(0.62 + 1.29 * rnd())
+        put(2, velocity.y / 4.905, 0.012 + 0.038 * rnd())
+      }
+      upload()
+      return
+    }
     if (fruit) {
       const { node, i } = fruit
       const rest = new T.Matrix4()

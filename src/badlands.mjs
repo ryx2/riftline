@@ -1,3 +1,4 @@
+import { court } from './courts.mjs'
 import { kilns } from './kiln.mjs'
 import { pottery } from './pottery.mjs'
 import { canopy } from './maps.mjs'
@@ -147,7 +148,8 @@ export function badlands(root, index, blocks, surfaces, pack, mobile, place = pr
     }
   }
   if (index === 7) kilns(root, blocks, pack, surfaces, wall, metal)
-  const feature = pottery(index, { wall, wood, metal, pipe, accent })
+  if (index === 9 || index === 10) court(root, index, blocks, pack, wall, metal)
+  const feature = pottery({ wall, wood, metal, pipe, accent })
   function cover(o, i) {
     if (feature(o)) return
     const { x, z, w, d, h } = o

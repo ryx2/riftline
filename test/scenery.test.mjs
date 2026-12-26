@@ -310,7 +310,7 @@ test('Kiln shares animated grates and smoke across both towers while keeping the
   const place = () => {}
   place.finish = () => {}
   badlands(root, 7, layout(7), landscape(root, 1, true), pack, true, place)
-  const clock = root.userData.firingTime
+  const clock = root.userData.sceneryTime
   const effects = root.children.filter((mesh) => mesh.material?.uniforms?.clock === clock)
   assert.equal(effects.length, 2)
   assert.equal(effects.find((mesh) => mesh.material.transparent).count, 2)

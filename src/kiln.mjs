@@ -165,7 +165,7 @@ function smoke(clock) {
 
 export function kilns(root, blocks, pack, surfaces, wall, metal) {
   const clock = { value: 0 }
-  root.userData.firingTime = clock
+  root.userData.sceneryTime = clock
   const clay = firebrick(surfaces.wall)
   const ember = coal(clock)
   const gust = smoke(clock)
