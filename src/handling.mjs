@@ -9,7 +9,7 @@ export function progress(game, p) {
 
 // Sample the host's reload clock directly so short reloads, late frames and
 // interrupted animations all return to the exact same grip without drift.
-export function poseWeapon(model, t, kick, ammo) {
+export function poseWeapon(model, t, kick, ammo, motion) {
   const { g, magazine, action, support, grip, index } = model
   const gun = guns[index],
     pistol = gun.type === 'Pistol',
@@ -64,8 +64,8 @@ export function poseWeapon(model, t, kick, ammo) {
     support.position.y += grab * insert * 0.078
     support.position.z += grab * (0.088 - insert * 0.081)
   }
-  model.articulate(reach, kick)
-  action.position.z = (pistol ? 0.069 : 0.088) * Math.max(rack, kick)
+  model.articulate(reach, kick, motion?.brace ?? 0)
+  action.position.z = (pistol ? 0.069 : 0.088) * Math.max(rack, motion?.action ?? kick)
 }
 
 // Enlarge the optic as the eye approaches it. Constrain by the short
@@ -120,6 +120,29 @@ export function casings(root) {
     12,
   )
   const brass = new T.MeshStandardMaterial({ color: 0xd7a457, metalness: 0.71, roughness: 0.32 })
+  // A spent shotgun hull has a polymer body, brass rim and an open end.
+  const hull = new T.LatheGeometry(
+    [
+      [0, -0.043],
+      [0.017, -0.043],
+      [0.017, -0.039],
+      [0.015, -0.039],
+      [0.015, -0.025],
+      [0.014, -0.024],
+      [0.014, 0.043],
+      [0.012, 0.043],
+      [0.012, -0.02],
+      [0, -0.02],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    16,
+  )
+  const tones = []
+  for (let i = 0; i < hull.attributes.position.count; i++) {
+    const color = i % 10 < 5 ? 0xd7a457 : i % 10 < 8 ? 0xad210d : 0x260d09
+    tones.push(...new T.Color(color).toArray())
+  }
+  hull.setAttribute('color', new T.Float32BufferAttribute(tones, 3))
+  const plastic = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.31, roughness: 0.42 })
   const cases = Array.from({ length: 6 }, () => {
     const mesh = new T.Mesh(shell, brass)
     mesh.visible = false
@@ -130,18 +153,23 @@ export function casings(root) {
   return {
     eject(weapon, type) {
       const c = cases[cursor++ % cases.length]
-      c.mesh.visible = true
+      const tube = type === 'Shotgun'
+      c.mesh.geometry = tube ? hull : shell
+      c.mesh.material = tube ? plastic : brass
+      c.mesh.visible = false
+      c.active = true
       c.origin.set(0.074, 0.038, -0.16).applyQuaternion(weapon.quaternion).add(weapon.position)
       c.mesh.scale.y = type === 'Pistol' || type === 'SMG' ? 0.58 : 1
       c.lift = 1.14 + Math.random() * 0.55
       c.spin = 21 + Math.random() * 22
-      c.t = 0
+      c.t = tube ? -0.041 : -0.013
     },
     step(dt, alive) {
       for (const c of cases)
-        if (c.mesh.visible) {
+        if (c.active) {
           const { t, mesh, origin } = c
-          mesh.visible = alive && t < 0.31
+          c.active = alive && t < 0.31
+          mesh.visible = c.active && t >= 0
           mesh.position.set(origin.x + t * 2.36, origin.y + c.lift * t - 4.9 * t * t, origin.z + 0.44 * t)
           mesh.rotation.set(Math.PI / 2 + t * c.spin, t * 15, t * 24)
           c.t += dt
