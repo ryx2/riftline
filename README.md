@@ -75,7 +75,9 @@ The support hand opens to reach the magazine and closes around it during reloads
 
 [Kestrel in the courtyard](docs/kestrel.jpg) · [Comet with a compact sight](docs/comet.jpg)
 
-The rotating preview and first-person view share 28 compressed models. Each weapon loads the first time you select it. A simpler model is available while the asset downloads or if decoding fails.
+The rotating preview and first-person view share 28 compressed models. Each weapon loads the first time you select it. The finish shader distinguishes matte polymer, worn metal and walnut. Baked shadows darken recessed areas around the moving parts. A simpler model is available while the asset downloads or if decoding fails.
+
+[Kestrel with a polymer stock](docs/kestrel-finish.jpg) · [Riptide with walnut furniture](docs/riptide-finish.jpg) — staged reloads in Redoubt.
 
 Each weapon class has its own aim speed. The camera follows the raised optic and eases back as the weapon lowers. The support hand swaps magazines or loads shells on the match clock, including Quickdraw and Blitz. Nearby shots are panned relative to your view. Distant shots lose volume and high frequencies.
 
@@ -118,6 +120,7 @@ For a self-contained offline practice file, run `npm run standalone` and open `R
 - [impacts.mjs](src/impacts.mjs) matches shot endpoints to nearby surface geometry and draws marks and debris in a single batch.
 - [guest-fire.mjs](src/guest-fire.mjs) tracks pending local shots until the host processes the corresponding input.
 - [operator.mjs](src/operator.mjs), [equipment.mjs](src/equipment.mjs), [headgear.mjs](src/headgear.mjs), [stride.mjs](src/stride.mjs) and [contact.mjs](src/contact.mjs) handle character animation, fitted gear, foot placement and mobile shadows.
+- [weapon-occlusion.mjs](tools/weapon-occlusion.mjs) bakes visibility from 80 directions into the first-person models and classifies the source colors for [receiver.mjs](src/receiver.mjs). To rebuild a model, install `meshoptimizer@1.3.0` with `npm install --no-save --package-lock=false meshoptimizer@1.3.0` and run `node tools/weapon-occlusion.mjs 0` for Kestrel. Omit the number to process the full set.
 - [remote-weapons.mjs](tools/remote-weapons.mjs) rebuilds the reduced armory from the checked-in weapon models. Optional dependencies are listed at the top of that script.
 - [sim.mjs](src/sim.mjs) and [room.mjs](src/room.mjs) implement the simulation and peer messaging.
 
