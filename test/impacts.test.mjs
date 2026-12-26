@@ -180,3 +180,37 @@ test('fabric throws fibers once per target per volley, only a broken plate spark
   fx.clear()
   assert.equal(fx.fabric(p, e, victim), true)
 })
+
+test('a hit inside Dust Bowl sends up drops, ripples the pool and leaves no persistent mark', async () => {
+  const { court } = await import('../src/courts.mjs')
+  const { pack } = await import('../src/view.mjs')
+  const { layout } = await import('../src/maps.mjs')
+  const arena = new T.Group()
+  arena.userData.surfaces = []
+  const shell = pack(arena)
+  court(arena, 10, layout(10), pack, shell, shell)
+  shell.end()
+  const sheet = arena.children.find((child) => child.geometry.userData.pool)
+  const s = { ...T.ShaderLib.standard, uniforms: {} }
+  sheet.material.onBeforeCompile(s)
+  const scene = new T.Scene()
+  const v = impacts(scene, true)
+  v.bind(arena, 1)
+  const origin = { x: 0.57, z: 2.34 }
+  const shot = { x: 0.57, y: 1.18, z: 3.93, n: 25 }
+  assert.ok(surfaceIndex(arena)(origin, shot)?.water)
+  arena.userData.sceneryTime.value = -80
+  v.hit(origin, shot, true)
+  const pulse = s.uniforms.waterHit.value
+  assert.ok(Math.abs(pulse.x - 0.57) < 0.001)
+  assert.equal(pulse.z, -80)
+  const batch = scene.getObjectByName('Surface impacts')
+  const state = batch.geometry.attributes.state
+  const active = Array.from({ length: state.count }, (_, i) => i).filter((i) => state.getY(i) > 0)
+  assert.equal(active.length, 15)
+  assert.ok(active.every((i) => state.getZ(i) === 2))
+  v.advance(1)
+  assert.equal(batch.visible, false)
+  v.clear()
+  assert.ok(pulse.z < -1000)
+})

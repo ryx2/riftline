@@ -601,7 +601,7 @@ export function createView(canvas, mobile, onStep) {
     }
     updateZone(g.relay, me)
     arena.userData.lift?.(-g.time)
-    if (arena.userData.firingTime) arena.userData.firingTime.value = -g.time
+    if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time
     arena.userData.snow?.(g)
     if (arena.userData.flags) for (const flag of arena.userData.flags) flag.value += dt
     if (arena.userData.dish)
