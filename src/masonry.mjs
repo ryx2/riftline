@@ -93,3 +93,41 @@ export function granite(source) {
   cache.set(source, m)
   return m
 }
+
+// Winter cover accumulates on upward-facing rock ledges. The source
+// material stays immutable when another map uses the same glTF.
+const snowCache = new WeakMap()
+export function frosted(source) {
+  if (snowCache.has(source)) return snowCache.get(source)
+  const m = source.clone()
+  m.customProgramCacheKey = () => 'frosted-stone'
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.flakes = { value: finishTile() }
+    shader.vertexShader =
+      'varying vec3 vStone;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      vStone=(instanceMatrix*vec4(position,1.)).xyz;
+   `,
+      )
+    shader.fragmentShader =
+      'varying vec3 vStone; uniform sampler2D flakes;\n' +
+      shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `
+     #include <normal_fragment_maps>
+     vec3 nStone=inverseTransformDirection(normal,viewMatrix);
+     vec4 dust=texture2D(flakes,(vStone.xz+vStone.y*.32)*.64);
+     float ridge=nStone.y+dust.b*.48+dust.r*.16;
+     float frost=smoothstep(.58,.87,ridge);
+     float ash=dot(diffuseColor.rgb,vec3(.25,.65,.1));
+     diffuseColor.rgb=mix(vec3(.62,.68,.75)*ash,vec3(.69,.8,.94)*(.61+.64*dust.r),frost);
+     diffuseColor.rgb*=.58+.42*smoothstep(0.,.35,vStone.y);
+   `,
+      )
+  }
+  snowCache.set(source, m)
+  return m
+}

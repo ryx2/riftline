@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-const panoramas = ['lago_disola', 'quarry_01', 'sunset_jhbcentral', 'kloofendal_38d', 'gqeberha_port']
+const panoramas = ['range', 'quarry_01', 'sunset_jhbcentral', 'kloofendal_38d', 'gqeberha_port']
 const floors = ['snow_02', 'sandy_gravel', 'asphalt_02', 'forest_floor', 'concrete_floor_damaged_01']
 const embedded = typeof INLINE_ART === 'undefined' ? {} : INLINE_ART
 export const assetURL = (file) => embedded[file] || 'assets/' + file
@@ -13,6 +13,27 @@ function load(name, color = true, onLoad) {
   t.anisotropy = 4
   return t
 }
+// Crossfade the ends of the alpine sky when wrapping it around the arena.
+// Keep the horizon continuous in both the background and the reflection probe.
+function wrapRange(image) {
+  const { width: w, height: h } = image
+  const edge = Math.round(w * 0.045)
+  const sky = document.createElement('canvas')
+  sky.width = w - edge
+  sky.height = h
+  const ctx = sky.getContext('2d')
+  ctx.drawImage(image, 0, 0)
+  const fade = ctx.createLinearGradient(0, 0, edge, 0)
+  fade.addColorStop(0, 'transparent')
+  fade.addColorStop(1, 'black')
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.fillStyle = fade
+  ctx.fillRect(0, 0, sky.width, h)
+  ctx.globalCompositeOperation = 'destination-over'
+  ctx.drawImage(image, -sky.width, 0)
+  return sky
+}
+
 export function landscape(arena, region, mobile, fortress = false) {
   // Prefilter a small copy for reflections instead of the full panorama.
   const reflection = new T.Texture()
@@ -21,6 +42,7 @@ export function landscape(arena, region, mobile, fortress = false) {
   arena.userData.reflection = reflection
   const sky = fortress ? 'kloofendal_38d' : panoramas[region]
   arena.background = load(sky + (mobile ? '_sky_mobile' : '_sky'), true, (t) => {
+    if (region === 0) t.image = wrapRange(t.image)
     const c = document.createElement('canvas')
     c.width = 512
     c.height = 256
@@ -105,9 +127,7 @@ export function landscape(arena, region, mobile, fortress = false) {
         : surface(floors[region], region === 0 ? 4.2 : 6, 1.2),
     wall: surface('concrete', 4, 0.94, 0, true),
     ...(!fortress && {
-      ...(region !== 3 &&
-        region !== 2 &&
-        region !== 1 && { cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true) }),
+      ...(region === 4 && { cargo: surface('rusty_metal_03', 3.5, 0.6, 0.3, true) }),
       wood: surface('wood_planks_grey', 2, 0.75, 0, true),
     }),
     steel: surface('metal_plate_02', 2.2, 0.7, 0.38, true),
@@ -116,8 +136,7 @@ export function landscape(arena, region, mobile, fortress = false) {
 export function unload(arena) {
   arena.userData.disposeStreet?.()
   arena.userData.disposeMarket?.()
-  arena.userData.bagGeo?.dispose()
-  arena.userData.bagMat?.dispose()
+  arena.userData.disposeSnow?.()
   arena.background.dispose()
   arena.userData.groundContact?.dispose()
   arena.userData.reflection.dispose()
