@@ -75,3 +75,38 @@ test('shots pass through allies and guests cannot award points or change teams',
   assert.equal(c.hp, 100)
   assert.ok(b.hp < 100)
 })
+
+test('a squad can take the Pier Nine concourse together without crowding a human shooter', () => {
+  const g = newGame(24, RELAY)
+  const me = add(g, 'host', 'Host')
+  Object.assign(me, { x: 0, z: 2.5, yaw: 0 })
+  bots(g, 3)
+  const squad = g.players.slice(1)
+  for (const [i, p] of squad.entries()) Object.assign(p, { team: me.team, x: 0, z: 13 + i, perk: 0, gun: 0 })
+  for (let frame = 0; frame < 360; frame++) {
+    const before = squad.map(({ x, z }) => ({ x, z }))
+    tick(g, 1 / 60)
+    for (const [i, p] of squad.entries()) {
+      assert.ok(free(p.x, p.z))
+      assert.ok(dist(p, before[i]) <= 3.9 / 60 + 1e-6)
+    }
+  }
+  assert.deepEqual([me.x, me.z, me.yaw], [0, 2.5, 0])
+  for (const p of squad) {
+    assert.ok(p.held > 1)
+    assert.ok(Math.abs(p.x) > 0.75)
+    assert.ok(g.players.every((q) => q === p || dist(q, p) > 0.95))
+  }
+})
+
+test('a teammate steps aside when a human aims past them, even after reaching the point', () => {
+  const g = newGame(24, RELAY)
+  const me = add(g, 'host', 'Host')
+  const bot = add(g, 'wing', 'Wing', 0, true)
+  Object.assign(me, { x: 0, z: 2, yaw: 0 })
+  Object.assign(bot, { team: me.team, x: 0, z: 0 })
+  advance(g, 1)
+  assert.ok(Math.abs(bot.x) > 0.75)
+  assert.ok(bot.held > 0.9)
+  assert.deepEqual([me.x, me.z, me.yaw], [0, 2, 0])
+})

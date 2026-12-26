@@ -29,7 +29,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 The [loading screen](docs/briefing.jpg) shows your start position and facing, the mode objective and your saved controls. Dashed outlines mark overhead cover. In Relay, the orange circle marks the current capture zone. Practice bots and the clock wait until your first frame. Joining a running multiplayer match leaves play uninterrupted.
 
-**Play together** by selecting **Match → Relay** and hosting a room. Tap a name in the lobby to change sides. For two friends against two bots, set the bot count to two and put both friends on the same team. Bots fill the smaller side. Each team fits four players. Switching into a full team swaps seats with its last player.
+**Play together** by selecting **Match → Relay** and hosting a room. Tap a name in the lobby to change sides. For two friends against two bots, set the bot count to two and put both friends on the same team. Bots fill the smaller side. They favor different paths into a zone and step away from your line of fire when space allows. Each team fits four players. Switching into a full team swaps seats with its last player.
 
 Follow the arrow to the ring. It moves every 30 seconds. Your side scores one point per second while at least one teammate and no opponents are inside. Entering removes spawn protection. Friendly fire is off. Cyan chevrons identify teammates. An ally crossing your sight at arm’s length fades near the reticle. Opponents keep their diamond markers. Equal team scores at the buzzer are a draw.
 
