@@ -1,3 +1,4 @@
+import { observatory } from './observatory.mjs'
 import { props } from './props.mjs'
 import { weapon } from './weapon.mjs'
 import { landscape, unload } from './materials.mjs'
@@ -55,6 +56,7 @@ function light(scene, shadow) {
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
     Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 0.1, far: 100 })
+    sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = 0.015
     sun.shadow.bias = -0.00025
   }
@@ -165,33 +167,35 @@ function world(scene, index, mobile) {
         random() * 6,
       )
   }
+  if (index === 0) observatory(scene, pack, texture, batches, place, blocks)
   for (let side of [-1, 1]) {
     if (region === 3 || region === 0 || region === 1)
       for (let i = 0; i < 9; i++) {
         const size = 1.5 + random() * 3
         place('shrub_02', side * 23.5, -0.4, -16 + i * 4.1, size, size * 1.06, size, random() * 6)
       }
-    for (const x of [-17, 0, 17]) {
-      place('modular_electricity_poles', x, 0, side * 20, 1.9, 9, 2.6)
-      if (x === 17) continue
-      for (let n = 0; n < 3; n++)
-        for (let i = 0; i < 12; i++) {
-          const t = (i + 0.5) / 12
-          far(
-            x + 17 * t,
-            8.45 - 3.65 * t * (1 - t),
-            side * 20 + (n - 1) * 0.69,
-            1.45,
-            0.025,
-            0.025,
-            ink,
-            cube,
-            0,
-            0,
-            (2 * t - 1) * 0.214,
-          )
-        }
-    }
+    if (index !== 0)
+      for (const x of [-17, 0, 17]) {
+        place('modular_electricity_poles', x, 0, side * 20, 1.9, 9, 2.6)
+        if (x === 17) continue
+        for (let n = 0; n < 3; n++)
+          for (let i = 0; i < 12; i++) {
+            const t = (i + 0.5) / 12
+            far(
+              x + 17 * t,
+              8.45 - 3.65 * t * (1 - t),
+              side * 20 + (n - 1) * 0.69,
+              1.45,
+              0.025,
+              0.025,
+              ink,
+              cube,
+              0,
+              0,
+              (2 * t - 1) * 0.214,
+            )
+          }
+      }
   }
   gravel.end()
   // Bake soft contact shading into a single transparent layer above the ground.
@@ -272,7 +276,6 @@ function world(scene, index, mobile) {
   for (const s of [-1, 1]) {
     if (index === 21) bridge(-12 * s, -9 * s, 9, 7, 3.82)
     if (index === 6) bridge(-12 * s, -9.6 * s, 3.5, 4.8, 2.57)
-    if (index === 0) bridge(-16 * s, -4 * s, 3.4, 5, 3.56)
   }
   if (index === 12) {
     for (const z of [-9, -2, 2, 9]) {
@@ -316,6 +319,32 @@ function world(scene, index, mobile) {
     }
   }
   for (let { x, z, w, d, h, type } of blocks) {
+    if (index === 0 && ['station', 'relay'].includes(type)) continue
+    if (index === 0 && type === 'red') {
+      for (const side of [-1, 1]) {
+        place(
+          'namaqualand_boulder_04',
+          x,
+          -0.43,
+          z + side * d * 0.227,
+          w * 1.08,
+          h + 0.39,
+          d * 0.62,
+          side * 3.04,
+          true,
+        )
+        place('shrub_02', x + side * w * 0.41, -0.1, z + side * d * 0.43, 0.86, 1.42, 0.95, side * 2)
+      }
+      continue
+    }
+    if (index === 0 && type === 'blue') {
+      batches.wall(x, 0.37, z, w, 0.74, d, 0xbfbcb5)
+      b(x, 0.78, z, w + 0.07, 0.11, d + 0.07, 0x31393d)
+      for (let j = -2; j <= 2; j++) {
+        place('shrub_02', x + j * w * 0.175, 0.71, z, w * 0.29, h - 0.64, d * 0.89, j)
+      }
+      continue
+    }
     if (type === 'stall') {
       const color = x > 0 ? 0x91402a : 0x2b6068
       batches.wood(x, h * 0.48, z, w, h * 0.96, d, 0xe9bb7a)
@@ -624,7 +653,7 @@ function world(scene, index, mobile) {
       }
     }
   }
-  if (region === 0) {
+  if (region === 0 && index !== 0) {
     for (let x of [-24, 24]) {
       far(x, 6, -12, 0.56, 12, 0.56, steel)
       far(x, 12, -12, 0.48, 0.5, 4, steel)
@@ -741,12 +770,13 @@ export function createView(canvas, mobile) {
       })
     } else reveal()
     const region = maps[index].region
+    sun.position.set(28, 28, index === 0 ? -17 : 14)
     sun.intensity = [3.6, 3.2, 1.15, 2.45, 3.5][region]
     sun.color.setHex([0xffebd2, 0xffd49c, 0xffbb8e, 0xffedbd, 0xffedd5][region])
     scene.background = arena.background
     scene.environment = hands.environment = arena.userData.reflection
     hands.environmentIntensity = 1.4
-    scene.environmentIntensity = 0.5
+    scene.environmentIntensity = 0.43
     scene.backgroundRotation.y = 0.6
     scene.fog = arena.fog
   }
@@ -828,6 +858,8 @@ export function createView(canvas, mobile) {
   }
   function draw(g, me, i, dt) {
     setMap(g.map)
+    if (arena.userData.dish)
+      arena.userData.dish.rotation.y = 2.48 + Math.sin(performance.now() * 0.00028) * 0.61
     if (dt > 0) {
       frames++
       seconds += dt

@@ -146,7 +146,7 @@ export function layout(index) {
 }
 
 const districts = {
-  0: ['Cable lift', 'Radio tower', 'South depot'],
+  0: ['Array lab', 'Uplink', 'Operations'],
   6: ['Fuel yard', 'Main road', 'Service cut'],
   12: ['Silk row', 'Lantern square', 'Tea houses'],
   21: ['North shed', 'Pump house', 'South shed'],

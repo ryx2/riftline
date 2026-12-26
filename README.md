@@ -20,7 +20,7 @@ Riftline is an original first-person arena shooter for 1–8 players. Run a priv
 
 Every third elimination in a life grants an eight-second radar scan. When time runs out, the highest score wins. Fewer deaths break ties. The next round begins after eight seconds.
 
-Try **Summit Station** for the central radio tower, **Dry Gulch** for the long road, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
+Try **Summit Station** for the observatory and tracking dish, **Dry Gulch** for the long road, **Night Market** for short fights between stalls, or **Drydock** for covered crossings.
 
 ## Loadouts
 
