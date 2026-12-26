@@ -241,6 +241,15 @@ th{color:#b8c6d7}
 #touch button{display:grid;place-items:center}
 #touch #shoot:active{background:#f8692da6}
 #stick:before{content:"";position:absolute;width:11px;height:11px;left:calc(50% - 6px);top:8%;border-top:2px solid #fffe;border-right:2px solid #fffe;transform:rotate(-45deg)}
+
+#bindings select{height:40px;margin-top:6px}
+#reminder{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.25vw,22px);background:linear-gradient(90deg,transparent,#081117c9 9%,#081117c9 91%,transparent);padding:12px 4vw;font-size:clamp(9px,.8vw,12px);white-space:nowrap}
+#reminder kbd{color:#ffdc95;margin-right:4px;font:inherit}
+#aim:after,#touch.labels button:after,#touch.labels #stick:after{content:attr(aria-label);font:800 10px Arial;letter-spacing:.08em;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;text-transform:uppercase}
+#touch.labels #mag:after{top:auto;bottom:calc(100% + 3px)}
+#touch.labels #shoot:after{top:auto;bottom:6px}
+#touch.labels:before{content:'Drag to look';position:absolute;bottom:7%;left:50%;transform:translateX(-50%);font-size:10px}
+@media(max-width:960px){#reminder{bottom:16%;flex-wrap:wrap;width:80%}}
 </style>
 </head>
 <body>
@@ -272,8 +281,9 @@ th{color:#b8c6d7}
 <button id="pause" aria-label="Match menu">Ⅱ</button>
 <div id="health"><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
 <div id="cross"></div><div id="hit" hidden></div><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
+<div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd>Esc</kbd> Menu</span></div>
 <div id="touch" hidden>
-<div id="stick"><div id="nub"></div></div>
+<div id="stick" aria-label="Move"><div id="nub"></div></div>
 <button id="aim" aria-label="Aim"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.5"/><path d="M16 1v10m0 10v10M1 16h10m10 0h10"/><circle cx="16" cy="16" r=".9"/></svg></button>
 <button id="mag" aria-label="Reload"><svg viewBox="0 0 32 32"><path d="M24.5 7A12 12 0 1 0 28 17M25 2v7h-7"/><path d="M14 22V13l2-4 2 4v9zm0-3h4"/></svg></button>
 <button id="shoot" aria-label="Fire"><svg viewBox="0 0 36 36"><g transform="rotate(34 18 18)"><path fill="currentColor" stroke="none" d="M8 26V12l2-5 2 5v14zm8 0V10l2-6 2 6v16zm8 0V12l2-5 2 5v14z"/><path d="M8 29h4m4 0h4m4 0h4"/></g></svg></button>
@@ -317,6 +327,10 @@ th{color:#b8c6d7}
 </div></article>
 <article id="options" hidden><h2 id="settingsTitle">Controls</h2><div class="stack">
 <p id="guide"></p>
+<div class="row" id="bindings">
+<label>Aim key<select id="aimKey"><option selected value="KeyQ">Q</option><option value="KeyE">E</option><option value="KeyF">F</option><option value="KeyC">C</option><option value="Space">Space</option></select></label>
+<label>Key action<select id="aimMode"><option selected value="toggle">Toggle aim</option><option value="hold">Hold to aim</option></select></label>
+</div>
 <label>Look sensitivity<input id="sens" type="range" min="30" max="220" step="5" value="100"></label>
 <button id="mute">Sound on</button><button id="invite">Copy invite</button>
 <button id="resume" class="primary">Done</button><button class="back text" id="leave">Leave match</button>

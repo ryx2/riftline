@@ -32,8 +32,10 @@ Open **Map & loadout**. Use **Arena & mode** to change the map or match rules. O
 
 ## Controls
 
-- PC — WASD moves, Shift sprints, mouse looks, left click shoots, right click aims, R reloads, Tab shows scores and Esc opens settings. Starting or resuming leaves your cursor free. Left-click the arena to capture it and press Esc to release it. If pointer lock is unavailable, drag while aiming to turn.
-- Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag the cartridge button to shoot and turn. Tap the sight to zoom, the circular arrow to reload, or the score for standings.
+Controls appear for five seconds after spawning. Change the keyboard aim key and choose toggle or hold in Controls. The browser remembers your choice on this device.
+
+- PC — WASD moves, Shift sprints, mouse looks, left click shoots, Q toggles aiming down sights, holding right click also aims, R reloads, Tab shows scores and Esc opens settings. Starting or resuming leaves your cursor free. Left-click the arena to capture it and press Esc to release it. If pointer lock is unavailable, drag while aiming to turn.
+- Touch — use the left stick to move and push forward to the edge to sprint. Drag the right side to look. Hold and drag the cartridge button to shoot and turn. Tap Aim to toggle aiming down sights, the circular arrow to reload, or the score for standings.
 - The Kestrel is an all-purpose rifle. The Viper fires quickly at short range. The Talon is a precise marksman rifle. Headshots deal double damage. By default, health regenerates after four seconds out of combat. Cyan markers indicate temporary spawn protection, which ends on firing.
 
 ## Networking and limitations

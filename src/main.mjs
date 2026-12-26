@@ -66,9 +66,51 @@ const preview = setup(read, save, show)
 $('sens').value = read('sens', '100')
 $('sens').oninput = () => save('sens', $('sens').value)
 if (touch) $('hint').textContent = 'Drag to move and aim • Landscape recommended'
-$('guide').textContent = touch
-  ? 'Move with the left stick. Drag the right side to look. Drag the cartridge button to fire and turn. Tap the sight to zoom and the circular arrow to reload. Push the stick to its edge to sprint. Tap the score for standings.'
-  : 'WASD to move, Shift to sprint. Move the mouse to look, or drag if mouse lock is unavailable. Hold left click to shoot and right click to aim. R reloads. Hold Tab for scores. Click the arena to capture the mouse. Esc releases it and opens the menu.'
+let mouseAim = false,
+  keyAim = false,
+  tapAim = false,
+  hintsUntil = 0
+$('bindings').hidden = touch
+for (const id of ['aimKey', 'aimMode']) {
+  const control = $(id)
+  const saved = read(id, '')
+  if ([...control.options].some((o) => o.value === saved)) control.value = saved
+  control.onchange = () => {
+    save(id, control.value)
+    describeAim()
+  }
+}
+function describeAim() {
+  const key = $('aimKey').value.replace('Key', '')
+  const action = $('aimMode').value === 'hold' ? 'Hold' : 'Tap'
+  $('aimHint').textContent = action + ' ' + key + ' / RMB'
+  $('guide').textContent = touch
+    ? 'Move with the left stick. Drag the right side to look. Drag Fire to shoot and turn. Tap Aim to aim down sights. Tap the circular arrow to reload. Push the stick to its edge to sprint. Tap the score for standings.'
+    : action +
+      ' ' +
+      key +
+      ' or hold right-click to aim down sights. WASD moves, Shift sprints, R reloads and Tab shows scores. Left-click to capture the mouse and shoot. Esc releases it and opens the menu.'
+}
+describeAim()
+function syncAim() {
+  input.ads = keyAim || mouseAim || tapAim
+  $('aim').classList.toggle('on', input.ads)
+  $('aim').setAttribute('aria-pressed', String(input.ads))
+}
+function spawnHints(now) {
+  if (hintsUntil === 0 && $('loading').hidden && !paused) hintsUntil = now + 5000
+  const visible =
+    now < hintsUntil &&
+    me.hp > 0 &&
+    !game.over &&
+    !paused &&
+    !input.ads &&
+    !input.fire &&
+    !keys.has('Tab') &&
+    $('toast').hidden
+  $('reminder').hidden = touch || !visible
+  $('touch').classList.toggle('labels', touch && visible)
+}
 function profile() {
   let name = clean($('name').value)
   $('name').value = name
@@ -154,7 +196,8 @@ function reset() {
   input = blank()
   stickId = lookId = fireId = null
   $('nub').style.transform = ''
-  $('aim').classList.remove('on')
+  keyAim = mouseAim = tapAim = false
+  syncAim()
 }
 function exit(msg) {
   ++session
@@ -203,6 +246,7 @@ function begin(g, id) {
   game = g
   me = g.players.find((p) => p.id === id)
   lastLife = me.life
+  hintsUntil = 0
   seq = g.serial
   feed = []
   hitUntil = killUntil = hurtUntil = acc = netTime = 0
@@ -216,7 +260,6 @@ function begin(g, id) {
   show()
   paused = false
   reset()
-  if (!touch) toast(mouseHint)
 }
 $('solo').onclick = () => {
   if (!ensure()) return
@@ -350,10 +393,20 @@ window.addEventListener('keydown', (e) => {
   }
   if (!game || paused) return
   if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault()
+  if (e.code === $('aimKey').value && !e.repeat && me.hp) {
+    keyAim = $('aimMode').value === 'hold' || !keyAim
+    syncAim()
+  }
   keys.add(e.code)
   if (e.code === 'KeyR') input.reload = true
 })
-window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  if (e.code === $('aimKey').value && $('aimMode').value === 'hold') {
+    keyAim = false
+    syncAim()
+  }
+})
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && game && !paused) options()
 })
@@ -374,12 +427,18 @@ canvas.onmousedown = (e) => {
     lock()
     held = tap = true
   }
-  if (e.button === 2) input.ads = true
+  if (e.button === 2) {
+    mouseAim = true
+    syncAim()
+  }
 }
 window.addEventListener('mouseup', (e) => {
   if (touch) return
   if (e.button === 0) held = false
-  if (e.button === 2) input.ads = false
+  if (e.button === 2) {
+    mouseAim = false
+    syncAim()
+  }
   if (!e.buttons) manual = false
 })
 let stickId = null,
@@ -440,8 +499,8 @@ function endPointer(e) {
 window.addEventListener('pointerup', endPointer)
 window.addEventListener('pointercancel', endPointer)
 $('aim').onclick = () => {
-  input.ads = !input.ads
-  $('aim').classList.toggle('on', input.ads)
+  tapAim = !tapAim
+  syncAim()
 }
 $('mag').onclick = () => (input.reload = true)
 $('scorebar').style.pointerEvents = 'auto'
@@ -664,6 +723,7 @@ function frame(now) {
   prev = now
   if (lastLife !== me.life) {
     lastLife = me.life
+    hintsUntil = 0
     reset()
   }
   if (!touch) {
@@ -710,5 +770,6 @@ function frame(now) {
     }
   ui(now)
   view.draw(game, me, input, dt)
+  spawnHints(now)
 }
 requestAnimationFrame(frame)
