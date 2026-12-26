@@ -1,3 +1,4 @@
+import { metro } from './metro.mjs'
 import { casings, poseWeapon, progress, shoulder } from './handling.mjs'
 import { lighting, sunlight } from './light.mjs'
 import { loadOperators, poseOperator } from './operator.mjs'
@@ -79,13 +80,14 @@ function world(scene, index, mobile) {
   const region = maps[index].region
   const { trim: red, cargo, roof: ice } = regions[region]
   const surfaces = landscape(scene, region, mobile, index === REDOUBT)
+  if (region === 2) return metro(scene, index, blocks, surfaces, pack, texture, mobile)
   if (index === REDOUBT) return redoubt(scene, blocks, surfaces, pack, texture, mobile)
   const batches = Object.fromEntries(
     Object.entries(surfaces).map(([key, material]) => [key, pack(scene, true, material)]),
   )
   const b = batches.steel,
     far = pack(scene, false)
-  batches.floor(0, -0.26, 0, 70, 0.5, 65, region === 2 ? 0xb1c8e0 : 0xffffff)
+  batches.floor(0, -0.26, 0, 70, 0.5, 65, 0xffffff)
   // Dockyard gantries at the perimeter.
   if (region === 4) {
     for (let i = -2; i <= 2; i++)
@@ -282,17 +284,6 @@ function world(scene, index, mobile) {
     if (index === 21) bridge(-12 * s, -9 * s, 9, 7, 3.82)
     if (index === 6) bridge(-12 * s, -9.6 * s, 3.5, 4.8, 2.57)
   }
-  if (index === 12) {
-    for (const z of [-9, -2, 2, 9]) {
-      for (let x = -21; x <= 21; x += 1.5) {
-        const y = 4.7 + 0.004 * x * x
-        b(x, y, z, 1.56, 0.023, 0.022, ink, cube, 0, 0, x * 0.008)
-        b(x, y - 0.17, z, 0.014, 0.34, 0.014, ink)
-        b(x, y - 0.44, z, 0.31, 0.46, 0.31, z > 0 ? 0xffad46 : 0xff552c, orb, 0, 0, 0, false)
-        b(x, y - 0.66, z, 0.16, 0.069, 0.16, ink)
-      }
-    }
-  }
   let objectNo = 0,
     cargoNo = 0
   const bagGeo = new T.SphereGeometry(0.53, 10, 7)
@@ -350,28 +341,11 @@ function world(scene, index, mobile) {
       }
       continue
     }
-    if (type === 'stall') {
-      const color = x > 0 ? 0x91402a : 0x2b6068
-      batches.wood(x, h * 0.48, z, w, h * 0.96, d, 0xe9bb7a)
-      for (const side of [-1, 1]) {
-        for (const end of [-1, 1])
-          b(x + end * (w * 0.5 - 0.06), 1.43, z + side * (d * 0.5 - 0.06), 0.072, 2.86, 0.072, 0x534734)
-        for (let i = 0; i < 12; i++) {
-          const px = x + ((i - 5.5) * w) / 12,
-            tint = i % 2 ? 0xd7bb85 : color
-          b(px, 2.85, z + side * d * 0.26, w / 12, 0.054, d * 0.69, tint, cube, side * 0.32)
-          b(px, 2.85 - d * 0.11 - 0.07, z + side * d * 0.586, w / 12, 0.18, 0.05, tint)
-        }
-      }
-      for (let i = 0; i < 6; i++)
-        b(x + ((i - 2.5) * w) / 6, h + 0.043, z, w / 6 - 0.04, 0.16, d * 0.85, 0x795c32)
-      continue
-    }
     if (type === 'crate') {
       const style = (objectNo++ + index) % 5
       if (w > d * 1.4) {
         place('concrete_road_barrier', x, 0, z, w, h, d * 0.62, 0, true)
-      } else if (style === 1 || (style === 0 && region !== 2)) {
+      } else if (style === 1 || style === 0) {
         place(
           'namaqualand_boulder_04',
           x,
@@ -514,7 +488,7 @@ function world(scene, index, mobile) {
     b(x, 0.06, z, w + 0.04, 0.14, d + 0.04, 0x393833)
     b(x, h + 0.045, z, w + 0.08, 0.09, d + 0.08, region === 0 ? ice : ash)
     if (type === 'wall') {
-      if (region === 2 || region === 4) {
+      if (region === 4) {
         // Backlot skyline behind the boundary, with recessed-looking window rows.
         for (let j = -16; j <= 16; j += 8) {
           const height = 5 + ((j + index + 29) % 7)
@@ -874,8 +848,18 @@ export function createView(canvas, mobile) {
     scene.backgroundRotation.y = index === REDOUBT ? -1.89 : 0.6
     scene.environmentRotation.y = scene.backgroundRotation.y
     scene.backgroundIntensity = index === REDOUBT ? 1.38 : 1
+    if (region === 2) {
+      sun.color.setHex(0x91c9ff)
+      sun.intensity = 1.28
+      scene.backgroundIntensity = 0.085
+      scene.environmentIntensity = 0.21
+      hands.environmentIntensity = 0.68
+    }
     scene.fog = arena.fog
   }
+  const bounce = new T.PointLight(0xff7f42, 0, 3)
+  bounce.position.set(-0.51, 0.48, -0.94)
+  hands.add(bounce)
   const muzzle = new T.PointLight(0xffac49, 0, 3)
   muzzle.position.set(0, 0.18, -1.36)
   hands.add(muzzle)
@@ -1049,6 +1033,8 @@ export function createView(canvas, mobile) {
         l.material.opacity -= dt * 10
         if (l.material.opacity <= 0) l.visible = false
       }
+    arena.userData.reflect?.(renderer, camera, dt)
+    bounce.intensity = arena.userData.reflect ? 1.7 + 0.72 * Math.cos(me.x * 0.57 + me.z * 0.41) : 0
     if (compose && quality > 0.72) {
       camera.updateMatrixWorld()
       compose(scene, sun)
