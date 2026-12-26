@@ -374,7 +374,7 @@ test('Relay host can pair friends before start and bots populate the other side'
 test('slow peers skip obsolete states and catch up on shots independently of older clients', async (t) => {
   const code = randomCode()
   const common = { fail: assert.fail, lobby() {}, state: assert.fail }
-  // Drydock still accepts older clients without a layout handshake.
+  // A peer on the current layout can still request full snapshots.
   const host = room(Peer, code, true, { name: 'Host', gun: 0, map: 21 }, common)
   t.after(() => host.stop())
   await wait()
@@ -384,7 +384,7 @@ test('slow peers skip obsolete states and catch up on shots independently of old
     const pipe = peer.connect('riftline-v2-' + code)
     const packets = []
     pipe.on('data', (m) => packets.push(m))
-    pipe.on('open', () => pipe.send({ name: 'Player', type: 'join', format }))
+    pipe.on('open', () => pipe.send({ name: 'Player', type: 'join', format, layouts: layoutVersions }))
     await wait()
     return { channel: pipe.other, packets }
   }
@@ -661,6 +661,7 @@ for (const [map, staleLayouts] of [
   [6, undefined],
   [10, { 10: 2 }],
   [13, { 13: 1 }],
+  [21, undefined],
 ]) {
   test(maps[map].name + ' peers agree on the layout before taking a seat', async (t) => {
     const code = randomCode(),

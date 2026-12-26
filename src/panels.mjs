@@ -17,7 +17,12 @@ export function siding(root, file, cols = 3, rows = 3, metalness = 0.13, decorat
       })
       .catch(() => {
         // Preserve the underlying solid geometry if a texture fails.
-        mesh.visible = false
+        if (panel.structural) {
+          // A ship shell needs to remain opaque when the paint is offline.
+          mesh.material.map = null
+          map.dispose()
+          mesh.material.needsUpdate = true
+        } else mesh.visible = false
         console.warn('Panel texture unavailable', file)
       })
     root.userData.ready = Promise.all([root.userData.ready, ready])
@@ -64,6 +69,22 @@ export function siding(root, file, cols = 3, rows = 3, metalness = 0.13, decorat
       if (j) indices.push(base - 2, base, base + 1, base - 2, base + 1, base - 1)
     }
   }
+  // A tapered plate can share the warehouse atlas and draw call. Use
+  // the same diagonal as the two triangles checked by the simulation.
+  panel.plate = (tile, points, tint) => {
+    panel.structural = true
+    const start = pos.length / 3
+    const color = new T.Color(tint)
+    for (let i = 0; i < 4; i++) {
+      pos.push(...points[i])
+      colors.push(color.r, color.g, color.b)
+      uv.push(
+        ((tile % cols) + (i === 1 || i === 2 ? 0.986 : 0.014)) / cols,
+        1 - (Math.floor(tile / cols) + (i < 2 ? 0.986 : 0.014)) / rows,
+      )
+    }
+    indices.push(start, start + 1, start + 2, start, start + 2, start + 3)
+  }
   panel.map = map
   panel.finish = () => {
     const geo = new T.BufferGeometry()
@@ -76,6 +97,7 @@ export function siding(root, file, cols = 3, rows = 3, metalness = 0.13, decorat
     geo.setIndex(indices)
     geo.computeVertexNormals()
     mesh = new T.Mesh(geo, material)
+    mesh.castShadow = !!panel.structural
     mesh.receiveShadow = true
     root.add(mesh)
   }
