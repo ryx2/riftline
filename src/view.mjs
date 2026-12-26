@@ -335,7 +335,6 @@ export function createView(canvas, mobile) {
     // The same player IDs and life counters can appear in the next arena.
     // Do not interpolate their first poses from the previous spawn points.
     for (const { g } of models) g.userData.id = undefined
-    strikes.clear()
     strikes.bind(null)
     world(arena, index, mobile)
     skylight(arena, index)
@@ -517,8 +516,13 @@ export function createView(canvas, mobile) {
     l.material.opacity = 1
     l.visible = true
   }
+  let round
   function draw(g, me, i, dt, poses) {
     setMap(g.map)
+    if (round !== g.round) {
+      strikes.clear()
+      round = g.round
+    }
     updateZone(g.relay, me)
     arena.userData.lift?.(-g.time)
     arena.userData.snow?.(g)

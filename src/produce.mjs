@@ -10,6 +10,7 @@ const half = Math.PI / 2
 // A slight indentation at the stem and a waxy highlight soften the silhouette.
 export function orchard(arena, pack, mobile) {
   const shape = new T.SphereGeometry(0.5, mobile ? 8 : 10, mobile ? 4 : 6)
+  shape.userData.produce = true
   const position = shape.attributes.position
   for (let i = 0; i < position.count; i++) if (position.getY(i) > 0.49) position.setY(i, 0.411)
   const peel = new T.MeshStandardMaterial({ roughness: 0.36 })
@@ -36,6 +37,8 @@ export function orchard(arena, pack, mobile) {
       float stem=smoothstep(.064,.09,length(vFruit.xz));
       diffuseColor.rgb*=mix(.4,1.28,smoothstep(-.28,.26,vFruit.y))*(.45+.6*skin.b+.44*skin.r);
       diffuseColor.rgb=mix(vec3(.07,.035,.008),diffuseColor.rgb,stem);
+      vec2 leaf=(vFruit.xz-vec2(.145,.0))*vec2(6.,14.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.17,.029),step(.31,vFruit.y)*(1.-smoothstep(.67,1.,length(leaf))));
       diffuseColor.rgb+=vec3(.12,.07,.01)*skin.g;
     `,
       )
@@ -52,7 +55,7 @@ export function orchard(arena, pack, mobile) {
 
 // Leave the original lane and cover height intact. The four piles have
 // independent orientations, recessed centers and a common forklift pallet.
-export function produce(load, wood, metal, detail, goods, fruit, mobile, timber, put) {
+export function produce(load, wood, metal, goods, mobile, timber, put) {
   const { x, z, w, d, h } = load
   let seed = Math.floor((x + 30) * 793 + (z + 30) * 291)
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -205,20 +208,6 @@ export function produce(load, wood, metal, detail, goods, fruit, mobile, timber,
             (random() - 0.5) * 0.14,
           )
           put(cx, y, cz, radius, radius * (0.84 + 0.22 * random()), radius, tint, random() * Math.PI)
-          if (random() > 0.61)
-            detail(
-              cx + 0.014,
-              y + radius * 0.421,
-              cz,
-              0.074,
-              0.012,
-              0.027,
-              0x51772b,
-              fruit,
-              0.19,
-              random() * 3,
-              0.34,
-            )
         }
     }
 }
