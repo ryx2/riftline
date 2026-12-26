@@ -58,9 +58,9 @@ export const maps = [
   ['Ridgeline', 3, '..|..T... .c|.S..-. ....|..T. .-..|..-. .T..|.... .-..S.|c. ...T..|..'],
   ['Lookout', 3, '..T.S.T.. .R..|..R. ..c...c.. .-.---.-. ..c...c.. .R..|..R. ..T.S.T..'],
   ['Drydock', 4],
-  ['Freight', 4, '..-..-... .|..-..|. .|.-..-|. ...|.|... .|-..-.|. .|..-..|. ...-..-..'],
+  ['Freight', 4],
   ['High Tide', 4],
-  ['Pier Nine', 4, '.S.c.c.S. ......... .|.|.|.|. .|.|R|.|. .|.|.|.|. ......... .S.c.c.S.'],
+  ['Pier Nine', 4],
   ['Breakwater', 4],
   ['Redoubt', 1],
 ].map(([name, region, plan]) => ({ name, region, plan }))
@@ -84,7 +84,9 @@ export const layoutVersions = {
   13: 1,
   14: 1,
   15: 1,
+  22: 1,
   23: 1,
+  24: 1,
   25: 1,
   [REDOUBT]: 1,
 }
@@ -218,7 +220,7 @@ export function layout(index) {
       B(-2, -4, 2, 1.8, 1.24)
     }
     box(0, 0, 3.7, 3.7, 3.2, 'relay')
-  } else if (index === 23 || index === 25) {
+  } else if (maps[index].region === 4) {
     portPlan(index, box, blocks)
   } else {
     maps[index].plan.split(' ').forEach((row, i) =>
@@ -275,6 +277,20 @@ const districts = {
   21: ['North shed', 'Pump house', 'South shed'],
 }
 export function district(index, z, x = 0) {
+  if (index === 22) {
+    if (Math.abs(z) < 3.5) return x < -2 ? 'Locomotive' : x > 2 ? 'Flatcar' : 'Rail crossing'
+    return z < 0 ? 'North siding' : 'Loading bay'
+  }
+  if (index === 24) {
+    if (Math.abs(x) > 9) return x < 0 ? 'West pier' : 'East pier'
+    return Math.abs(z) < 5.2
+      ? Math.abs(x) < 3
+        ? 'Concourse'
+        : 'Ticket gates'
+      : z < 0
+        ? 'Departures'
+        : 'Arrivals'
+  }
   if (index === 23) {
     if (Math.abs(x + 10) <= 2.25 && Math.abs(z) <= 10.8) return 'Sea wall'
     return x < -10 ? 'West quay' : x > 7 ? 'Reefer yard' : 'Customs'

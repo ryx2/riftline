@@ -134,19 +134,38 @@ export function portSigns(image, index) {
   ctx.translate(0, (1024 * 2) / 3)
   let seed = 8877
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const labels = {
+    22: [
+      ['CARGO RAIL', '308', 'HEAVY  ELECTRIC'],
+      ['NORTH YARD', 'R8', 'FREIGHT  DIVISION'],
+    ],
+    23: [
+      ['TIDAL   PORT', '07', 'OVERHEAD  TRANSFER'],
+      ['LIFT   LIMIT', '32T', 'KEEP  CLEAR'],
+    ],
+    24: [
+      ['PIER', '09', 'FERRY  TERMINAL'],
+      ['BOARDING', 'A1', 'EXPRESS  SERVICE'],
+    ],
+    25: [
+      ['PORT   RESERVE', 'T01', 'NO   OPEN   FLAMES'],
+      ['PORT   RESERVE', 'T02', 'NO   OPEN   FLAMES'],
+    ],
+  }
   for (let i = 0; i < 2; i++) {
+    const [title, number, caption] = labels[index][i]
     const tank = index === 25
     ctx.fillStyle = tank ? (i ? '#923827' : '#194651') : i ? '#292e31' : '#d7b14d'
     ctx.fillRect(0, 0, 512, 342)
     ctx.fillStyle = i || tank ? '#f2eedc' : '#211f1d'
     ctx.textAlign = 'center'
     ctx.font = 'bold 36px Arial'
-    ctx.fillText(tank ? 'PORT   RESERVE' : i ? 'LIFT   LIMIT' : 'TIDAL   PORT', 256, 64)
+    ctx.fillText(title, 256, 64)
     ctx.font = '900 204px Arial'
-    ctx.fillText(tank ? 'T0' + (i + 1) : i ? '32T' : '07', 256, 239, 438)
+    ctx.fillText(number, 256, 239, 438)
     ctx.fillRect(28, 256, 456, 5)
     ctx.font = 'bold 25px monospace'
-    ctx.fillText(tank ? 'NO   OPEN   FLAMES' : i ? 'KEEP  CLEAR' : 'OVERHEAD  TRANSFER', 256, 301)
+    ctx.fillText(caption, 256, 301)
     for (let n = 0; n < 3000; n++) {
       ctx.fillStyle = n % 3 ? '#2a130e52' : '#dac8af69'
       ctx.fillRect(rand() * 512, rand() * 342, rand() * 5, rand() * 2)
