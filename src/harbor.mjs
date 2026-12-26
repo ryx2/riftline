@@ -1,3 +1,4 @@
+import { dockLoads } from './freight.mjs'
 import * as T from 'three'
 import { siding } from './panels.mjs'
 
@@ -21,7 +22,7 @@ const half = Math.PI / 2
 
 // Port buildings and loads share the simulator's footprints. Two texture
 // sheets cover everything from shipping seals to the quay retaining wall.
-export function harbor(scene, index, blocks, batches, far, mobile) {
+export function harbor(scene, index, blocks, batches, far, mobile, place) {
   const steel = batches.steel
   const cargo = siding(scene, 'containers.webp', 3, 3, 0.21)
   const panel = siding(scene, 'dockyard.webp')
@@ -82,39 +83,7 @@ export function harbor(scene, index, blocks, batches, far, mobile) {
     }
     if (near) for (const dy of [0.055, h - 0.055]) draw(x, y + dy, z, w + 0.083, 0.11, d + 0.083, shade)
   }
-  function pallet({ x, z, w, d, h }, n) {
-    const count = Math.ceil(w / 2.6)
-    const span = w / count
-    for (let i = 0; i < count; i++) {
-      const px = x - w / 2 + (i + 0.5) * span,
-        tile = 6 + ((i + n) % 3)
-      batches.wood(px, h / 2 + 0.05, z, span - 0.082, h - 0.13, d - 0.064, 0x998574)
-      for (const s of sides) {
-        panel(tile, px, (h + 0.1) / 2, z + s * (d / 2 - 0.017), span - 0.07, h - 0.11, s < 0 ? Math.PI : 0)
-        panel(tile, px + s * (span / 2 - 0.026), (h + 0.1) / 2, z, d - 0.052, h - 0.11, s * half)
-        batches.wood(px, 0.074, z + s * d * 0.38, span - 0.03, 0.148, 0.15, 0x78685a)
-        if (tile === 6)
-          batches.wood(
-            px,
-            h / 2 + 0.05,
-            z + s * (d * 0.5 + 0.014),
-            Math.hypot(span - 0.14, h - 0.16),
-            0.084,
-            0.07,
-            0xab9b86,
-            undefined,
-            0,
-            0,
-            s * Math.atan((h - 0.16) / span),
-          )
-        for (const t of sides)
-          batches.wood(px + s * (span / 2 - 0.063), h / 2, z + t * (d / 2 - 0.05), 0.095, h, 0.111, 0x817161)
-      }
-      for (let j = -1; j <= 1; j++) batches.wood(px + j * span * 0.39, 0.065, z, 0.11, 0.13, d, 0x746153)
-      if (tile !== 6)
-        for (const t of sides) steel(px + t * span * 0.29, (h + 0.1) / 2, z, 0.04, h - 0.081, d - 0.016, soot)
-    }
-  }
+  const pallet = dockLoads(scene, batches, panel, mobile, place)
   function warehouse({ x, z, w, h, d, type }) {
     const shed = w > 6,
       tower = type === 'station' && !shed
@@ -298,7 +267,7 @@ export function harbor(scene, index, blocks, batches, far, mobile) {
     far(x, 12.94, z, 11.61, 0.35, 7.8, iron)
     for (const s of sides) {
       far(x + s * 2.6, 14.29, z, 0.094, 3.6, 0.094, zinc)
-      far(x + s * 2.6, 15.57, z, 0.78, 0.67, 0.78, ivory, pipe)
+      steel(x + s * 2.6, 15.57, z, 0.78, 0.67, 0.78, ivory, pipe)
       far(x + s * 2.6, 16.25, z, 1.39, 0.15, 0.17, iron)
     }
     far(x, 16.11, z, 0.18, 6.5, 0.18, ivory)
@@ -334,6 +303,7 @@ export function harbor(scene, index, blocks, batches, far, mobile) {
       )
     }
   }
+  pallet.finish()
   cargo.finish()
   panel.finish()
 }

@@ -1,17 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group } from 'three'
+import { readFileSync } from 'node:fs'
+import { Group, Box3, Vector3, Matrix4 } from 'three'
+import { dockLoads } from '../src/freight.mjs'
 import { harbor } from '../src/harbor.mjs'
 import { pack } from '../src/view.mjs'
 import { layout, maps } from '../src/maps.mjs'
 
+const bytes = readFileSync('src/assets/barrel_03.glb')
+const model = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+const parts = model.meshes.flatMap((mesh) => mesh.primitives)
 function yard(index, mobile) {
   const root = new Group()
   const batches = { wall: pack(root), steel: pack(root), wood: pack(root) }
   const far = pack(root, false)
-  harbor(root, index, layout(index), batches, far, mobile)
+  let drums = 0
+  const place = (name, ...values) => {
+    assert.equal(name, 'barrel_03')
+    assert.ok(values.slice(0, 7).every(Number.isFinite))
+    drums++
+  }
+  place.finish = () => {}
+  harbor(root, index, layout(index), batches, far, mobile, place)
   for (const batch of [...Object.values(batches), far]) batch.end()
-  let triangles = 0
+  let triangles = drums * parts.reduce((n, p) => n + model.accessors[p.indices].count / 3, 0)
   for (const mesh of root.children) {
     const g = mesh.geometry
     triangles += (g.index.count / 3) * (mesh.count ?? 1)
@@ -26,7 +38,8 @@ function yard(index, mobile) {
       mesh.material.dispose()
     }
   }
-  return { calls: root.children.length, triangles }
+  root.userData.disposeBags?.()
+  return { calls: root.children.length + (drums ? parts.length : 0), triangles }
 }
 
 test('all harbor layouts batch static scenery and simplify cargo on phones', () => {
@@ -37,5 +50,41 @@ test('all harbor layouts batch static scenery and simplify cargo on phones', () 
     assert.ok(mobile.triangles < desktop.triangles)
     assert.ok(mobile.triangles < 65000, map.name + ' geometry ' + mobile.triangles)
     assert.ok(mobile.calls <= 10, map.name + ' batches ' + mobile.calls)
+  }
+})
+
+test('stacked bags follow the same pallet and cover height on both render paths', () => {
+  for (const mobile of [true, false]) {
+    const root = new Group()
+    const loads = layout(21).filter((o) => o.type === 'crate')
+    const place = () => {}
+    place.finish = () => {}
+    const load = dockLoads(root, { wood() {}, steel() {} }, () => {}, mobile, place)
+    loads.forEach(load)
+    load.finish()
+    const pile = root.getObjectByName('Cement bags')
+    assert.ok(pile.count > 60)
+    const m = new Matrix4()
+    const bounds = new Map()
+    const v = new Vector3()
+    for (let i = 0; i < pile.count; i++) {
+      pile.getMatrixAt(i, m)
+      v.setFromMatrixPosition(m)
+      const o = loads.find((o) => Math.abs(o.x - v.x) < o.w / 2 && Math.abs(o.z - v.z) < o.d / 2)
+      assert.ok(o)
+      if (!bounds.has(o)) bounds.set(o, new Box3())
+      const pos = pile.geometry.attributes.position
+      for (let j = 0; j < pos.count; j++)
+        bounds.get(o).expandByPoint(v.fromBufferAttribute(pos, j).applyMatrix4(m))
+    }
+    assert.equal(bounds.size, 4)
+    for (const [o, box] of bounds) {
+      assert.ok(Math.abs(box.max.y - o.h) < 0.04)
+      assert.ok(Math.abs(box.min.y - 0.145) < 0.04)
+      assert.ok(box.min.x >= o.l - 0.1 && box.max.x <= o.r + 0.1)
+      assert.ok(box.min.z >= o.t - 0.1 && box.max.z <= o.b + 0.1)
+    }
+    pile.dispose()
+    root.userData.disposeBags()
   }
 })

@@ -7,7 +7,17 @@ export function panels(arena, mirror, map, cols, rows) {
     uv = [],
     colors = [],
     indices = []
-  function add(tile, x, y, z, w, h, angle, gain = 1) {
+  function add(
+    tile,
+    x,
+    y,
+    z,
+    w,
+    h,
+    angle,
+    gain = 1,
+    [left, top, width, height] = [0.012, 0.012, 0.976, 0.976],
+  ) {
     const base = pos.length / 3
     for (const [u, v] of [
       [0, 0],
@@ -17,8 +27,8 @@ export function panels(arena, mirror, map, cols, rows) {
     ]) {
       pos.push(x + (u - 0.5) * w * Math.cos(angle), y + h * (v - 0.5), z - (u - 0.5) * w * Math.sin(angle))
       uv.push(
-        ((tile % cols) + 0.012 + u * 0.976) / cols,
-        1 - (Math.floor(tile / cols) + 0.988 - v * 0.976) / rows,
+        ((tile % cols) + left + u * width) / cols,
+        1 - (Math.floor(tile / cols) + top + (1 - v) * height) / rows,
       )
       colors.push(gain, gain, gain)
     }
