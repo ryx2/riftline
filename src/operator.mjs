@@ -268,7 +268,6 @@ export function poseOperator(root, source, index, mobile) {
   const contact = {
     pelvis: hips,
     head,
-    neck: new T.Object3D(),
     legs: ['L', 'R'].map((side) => ({
       boot: byName('boot' + side),
       knee: byName('shin' + side),
@@ -278,8 +277,6 @@ export function poseOperator(root, source, index, mobile) {
       hand: byName('hand' + side),
     })),
   }
-  head.add(contact.neck)
-  contact.neck.position.y = 0.19
   const gait = footwork()
   let phase = index * 0.82,
     stride = 0,

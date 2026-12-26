@@ -568,7 +568,7 @@ export function createView(canvas, mobile) {
         // Skip small equipment on distant mobile silhouettes. Magnified
         // views and close-range fights always get the full mesh.
         actor.gear.visible = !mobile || focus > 0.25 || dist(me, m.position) < (actor.gear.visible ? 15 : 13)
-        feet.add(actor, sun, !mobile || sunlight(m.position.x, m.position.z, sun))
+        feet.add(actor, sun, !mobile || sunlight(m.position.x, m.position.z, sun), camera)
         glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
       } else if (simple) {
         const moving = Math.hypot(dx, dz) > 0.008
@@ -592,7 +592,7 @@ export function createView(canvas, mobile) {
       m.userData.id = p.id
       m.userData.life = p.life
     }
-    feet.finish()
+    feet.finish(renderer)
     while (j < models.length) models[j++].g.visible = false
     for (const puff of impacts)
       if (puff.visible) {
