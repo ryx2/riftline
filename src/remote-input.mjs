@@ -1,10 +1,16 @@
 import { accept, blank } from './sim.mjs'
 
+// Discrete actions have a shorter lifetime than the ordered positions
+// needed to check a path around corners. Never replay a stale action.
+const actionAge = 600
+const pathAge = 1500
+
 // A busy host may receive a half-second of reliable, ordered inputs in one
 // callback batch. Pace the tail of that batch with the host's movement clock.
 // No packet supplies its own duration. Each step still goes through accept().
 export function remoteInput(p, joined) {
-  let last = joined
+  let last = joined,
+    lastAction = joined
   const pending = []
   function reset(now) {
     pending.length = 0
@@ -14,17 +20,35 @@ export function remoteInput(p, joined) {
     p.correction = (p.correction || 0) + 1
   }
   function drain(now) {
+    if (now - lastAction > actionAge) {
+      p.input.fire = p.input.tap = p.input.reload = false
+    }
     while (pending.length) {
       const { msg, arrival } = pending[0]
       if (!p.hp || msg.life !== p.life) {
         pending.shift()
         continue
       }
-      // Don't replay old movement or a stuck trigger after a connection stall.
-      if (now - arrival > 600) return reset(now)
+      const age = now - arrival
+      if (age > pathAge) return reset(now)
+      // Freeze on silence. Only a fresh update can confirm that we still
+      // need this older segment. Do not shortcut it across cover.
+      if (now - pending.at(-1).arrival > actionAge) return
+      const step =
+        age <= actionAge
+          ? msg
+          : {
+              life: msg.life,
+              command: msg.command,
+              x: msg.x,
+              z: msg.z,
+              yaw: msg.yaw,
+              pitch: msg.pitch,
+            }
       const before = p.correction
-      if (accept(p, msg, (now - last) / 1000, true) === false) break
+      if (accept(p, step, (now - last) / 1000, true) === false) break
       last = now
+      lastAction = arrival
       pending.shift()
       if (before !== p.correction) {
         pending.length = 0
