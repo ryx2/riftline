@@ -5,7 +5,7 @@ import { district, layoutVersions } from '../src/maps.mjs'
 import { accept, newGame, spawns, free, wall, EYE, move, tick, add, sight } from '../src/sim.mjs'
 
 test('all five objectives on each rebuilt district are reachable from spawn', () => {
-  for (const i of [11, 13, 14, 15]) {
+  for (const i of [11, 12, 13, 14, 15]) {
     const game = newGame(i, 4)
     assert.ok(layoutVersions[i])
     const todo = [spawns[0]]
@@ -127,4 +127,34 @@ test('a guest can follow the aisle and cannot cross through a bench between pack
   send(5, 6)
   send(7, 6)
   assert.deepEqual([guest.x, guest.z, guest.correction], [7, 6, 1])
+})
+
+test('Lantern court keeps the central objective, four offset doors and four crouch positions', () => {
+  const game = newGame(12, 4)
+  assert.equal(layoutVersions[12], 1)
+  assert.deepEqual(game.relay.zones[0], { x: 0, z: 0 })
+  assert.equal(district(12, 0, 0), 'Lantern court')
+  assert.ok(free(0, 0, 2.8))
+  for (const [x, z] of [
+    [0, 1],
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+  ]) {
+    const range = (u, h) => wall(u * z, h, -u * x, x, 0, z)
+    assert.ok(range(1.65, 1.02) > 4.5)
+    assert.ok(range(-2.1, EYE) < 3.1)
+    assert.ok(range(-0.5, 1.02) < 3.1)
+    assert.ok(range(-0.5, EYE) > 4.5)
+    for (const [offset, open] of [
+      [1.65, true],
+      [-0.5, false],
+      [-2.1, false],
+    ]) {
+      const p = { x: offset * z, z: -offset * x }
+      move(p, 4.6 * x, 4.6 * z)
+      assert.ok(free(p.x, p.z))
+      assert.ok(Math.abs(p.x * x + p.z * z - (open ? 4.6 : 2.67)) < 0.001)
+    }
+  }
 })

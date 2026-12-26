@@ -3,7 +3,7 @@ import * as T from 'three'
 // One instanced mesh for expanding ripples and the short spray around them.
 // Events stay at the point of contact as the player moves on.
 const capacity = 20
-export function footSpray(scene, mobile) {
+export function footSpray(scene, mobile, room) {
   const drops = mobile ? 19 : 26
   const g = new T.InstancedBufferGeometry()
   g.instanceCount = 0
@@ -90,6 +90,7 @@ export function footSpray(scene, mobile) {
   let cursor = 0
   const point = new T.Vector3()
   function emit(x, z, vx, vz, speed) {
+    if (room && x >= room.l && x <= room.r && z >= room.t && z <= room.b) return
     const force = Math.min(1, 0.11 + speed * 0.111)
     const scale = (0.56 * force) / Math.max(0.001, Math.hypot(vx, vz))
     const event = events[cursor]

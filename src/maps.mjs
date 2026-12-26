@@ -83,6 +83,7 @@ export const layoutVersions = {
   9: 2,
   10: 2,
   11: 1,
+  12: 1,
   13: 2,
   14: 2,
   15: 1,
@@ -192,17 +193,35 @@ export function layout(index) {
   } else if (index < 11) {
     desertPlan(index, box, blocks)
   } else if (index === 12) {
-    // Night Market. Two offset covered lanes feed a central square.
+    // Night Market. Four offset entrances turn clockwise around the
+    // pavilion. Each approach has both a full screen and a low firing rest.
+    box(0, 0, 8.4, 8.4, 5.85, 'festivalRoof')
+    blocks.at(-1).base = 3.66
+    for (let face = 0; face < 4; face++) {
+      const [nx, nz] = [
+        [0, 1],
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+      ][face]
+      const section = (u, width, depth, height, type) => {
+        box(nx * 3.2 + nz * u, nz * 3.2 - nx * u, nx ? depth : width, nx ? width : depth, height, type)
+        blocks.at(-1).face = face
+      }
+      section(-3.2, 0.52, 0.52, 3.66, 'festivalPost')
+      section(-2.16, 1.56, 0.32, 3.66, 'festivalScreen')
+      section(-0.49, 1.78, 0.32, 1.15, 'festivalRail')
+    }
     for (const s of [-1, 1]) {
       const B = (x, z, ...args) => box(x * s, z * s, ...args)
       B(-15, -8.8, 7.8, 5.4, 5.3, 'station')
-      B(-6, -5, 4.1, 2, 1.25, 'stall')
+      B(-6, -6.25, 4.1, 2, 1.25, 'stall')
       B(-5, -11.5, 5.6, 1.8, 1.24, 'stall')
       B(3, -9.7, 3.4, 5.5, 5.2, 'station')
       B(10, -4.6, 6.2, 2.8, 1.1, 'stall')
       B(15, -11.9, 5, 2.4, 2.6, 'blue')
       B(-16, -0.3, 2, 4.4, 2.6, 'red')
-      B(6, 0.5, 2, 2, 1.18)
+      B(7.1, 0.5, 2, 2, 1.18)
       B(17, -7, 2, 1.7, 1.24)
     }
   } else if (maps[index].region === 2) {
@@ -309,6 +328,7 @@ export function district(index, z, x = 0) {
   if (index === 9 && Math.abs(x) < 5 && Math.abs(Math.abs(z) - 7.3) < 1.83)
     return z < 0 ? 'North portico' : 'South portico'
   if (index === 10 && Math.abs(z + 7) < 2.4 && Math.abs(x) < 13.3) return 'Grandstand'
+  if (index === 12 && Math.max(Math.abs(x), Math.abs(z)) < 4.2) return 'Lantern court'
   if (index === 16 && Math.abs(x) < 7 && Math.abs(z) < 4) return 'Sawmill'
   if (index === 17 && Math.abs(x) < 3.1 && Math.abs(z) < 3.1) return 'Fire tower'
   if (index === 18 && Math.abs(z) <= 3) {

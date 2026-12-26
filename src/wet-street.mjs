@@ -8,7 +8,8 @@ import * as T from 'three'
 // shadow map, particles and player models are never drawn a second time.
 export function wetStreet(arena, floor, mobile, texture, index, blocks) {
   const mirror = new T.Scene()
-  arena.userData.spray = footSpray(arena, mobile)
+  const room = blocks.find((b) => b.type === 'disco' || b.type === 'hall' || b.type === 'festivalRoof')
+  arena.userData.spray = footSpray(arena, mobile, room)
   const actors = streetPlayers(mirror)
   arena.userData.reflectPlayer = actors.add
   mirror.scale.y = -1
@@ -46,7 +47,6 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
     }
   }
   const before = floor.onBeforeCompile
-  const room = blocks.find((b) => b.type === 'disco' || b.type === 'hall')
   const interior = room
     ? `
       // Replace lane paint with dry tiles under the roof. Use world-space
@@ -68,7 +68,18 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
          // During capture the Relay perimeter replaces the house ring.
          if(clubControl.w<0.)outgoingLight+=vec3(.41,.018,.14)*exp(-halo*7.)+vec3(.78,.034,.21)*(1.-smoothstep(.018,.049,halo));
         `
-            : `
+            : index === 12
+              ? `
+         // An eight-petal brass inlay on the sheltered flagstones.
+         outgoingLight*=vec3(.60,.51,.46);
+         float r=length(local);
+         float petal=abs(cos(4.*atan(local.y,local.x+.0001)));
+         float groove=min(abs(r-1.82),abs(r-1.69));
+         groove=min(groove,min(abs(r-.35),abs(r-.4-1.12*petal)));
+         float inlay=1.-smoothstep(.015,.027+fwidth(groove),groove);
+         outgoingLight=mix(outgoingLight,vec3(.78,.38,.085)*(.4+spillLight.r*.46),inlay*.8);
+        `
+              : `
          float hazard=(1.-smoothstep(.072,.104,abs(abs(local.y)-3.35)))*step(.5,fract((local.x+local.y)*2.8));
          outgoingLight=mix(outgoingLight,vec3(.47,.23,.043),hazard*.8);
         `
