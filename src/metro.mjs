@@ -31,7 +31,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const [accent, cloth, levels, start] = districts[index - 11]
   arena.fog = new T.FogExp2(0x23344b, 0.024)
-  const { mirror, glow, contact } = wetStreet(arena, surfaces.floor, mobile, texture, index)
+  const { mirror, glow, contact } = wetStreet(arena, surfaces.floor, mobile, texture, index, blocks)
   const floor = pack(arena, false, surfaces.floor)
   floor(0, -0.255, 0, 56, 0.5, 46, 0x889ab6)
   const walls = pack(arena, true, surfaces.wall),

@@ -1056,8 +1056,21 @@ function replay(dt) {
   view.draw(scene, eye, camera, clip.dt)
   return true
 }
+function updateRain() {
+  sound?.rain(
+    !!game &&
+      !document.hidden &&
+      !reconnecting &&
+      !paused &&
+      !muted &&
+      maps[game.map].region === 2 &&
+      $('loading').hidden,
+  )
+}
+document.addEventListener('visibilitychange', updateRain)
 function frame(now) {
   requestAnimationFrame(frame)
+  updateRain()
   if (!game || reconnecting || (paused && !net)) {
     prev = now
     return

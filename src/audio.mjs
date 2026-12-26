@@ -1,3 +1,4 @@
+import { ambience } from './ambience.mjs'
 import { assetURL } from './materials.mjs'
 import { guns, dist, sight } from './sim.mjs'
 import { progress } from './handling.mjs'
@@ -230,6 +231,7 @@ export function createSound(ctx) {
   }
   return {
     ready,
+    rain: ambience(ctx,bus),
     play,
     shot,
     impact,

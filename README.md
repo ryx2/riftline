@@ -51,6 +51,8 @@ Try **Match → Switchback** to play beneath the cable cars. Follow fresh boot p
 
 Choose **Match → Night Market** to fight through the lantern stalls. The five Metro arenas share illuminated storefronts and wet pavement. Look above the stalls for [the city skyline](docs/skyline.jpg), shown here in a staged desktop view. Each arena draws 42 towers with office windows, rooftop beacons and lit rooflines in one batch per view. Reflections use a second, simplified scene at 320 × 180 on mobile and 640 × 360 on desktop. It reflects static scenery and lights. Moving players stay in the main render pass.
 
+[Watch the rain in Night Market](docs/metro-rain.mp4). These two staged camera moves use the phone renderer with the HUD hidden. The clip plays the stereo ambience above its in-game level so you can hear the drops. The game keeps footsteps audible and only loads the rain audio for Metro matches with sound on.
+
 [Watch four seconds of cover hits](docs/cover-hits.mp4) in a scripted mobile render. Shoot into a basket from above to split the fruit or fire at cement bags to kick up powder. These are local effects based on confirmed shot endpoints. Fruit resets at the start of the next round or when you rejoin. Pieces can differ between devices and never change damage or cover.
 
 [Drydock on desktop](docs/port-desktop.jpg) · [Fruit baskets](docs/produce.jpg) · [Cement bags](docs/port-cover.jpg) · [Steel drums](docs/drums.jpg) — staged views. The last three use the mobile renderer. The five city maps and four port maps use individual pieces on pallets. Movement and line-of-sight tests use the original cover footprint. Small gaps between pieces still block rounds.
