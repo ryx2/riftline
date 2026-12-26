@@ -2,32 +2,71 @@ import { assetURL } from './materials.mjs'
 import { guns, dist } from './sim.mjs'
 import { progress } from './handling.mjs'
 
-// Offset and duration in the mono sample bank. The 50 ms gaps between
-// samples protect against resampling bleed across cue boundaries.
+// All offsets in seconds at the original rate. Include a gap after each
+// sample so resampling never brings the next attack into this cue.
 const bank = {
-  crack: [0, 0.7],
-  snap: [0.75, 0.5],
-  boom: [1.3, 1.4],
-  cloth: [2.75, 0.48],
-  catch: [3.28, 0.2],
-  click: [3.53, 0.18],
-  draw: [3.76, 0.34],
-  clunk: [4.15, 0.39],
-  slide: [4.59, 0.22],
-  seat: [4.86, 0.47],
-  brass: [5.38, 0.62],
+  cloth: [0, 0.48],
+  catch: [0.53, 0.2],
+  click: [0.78, 0.18],
+  draw: [1.01, 0.34],
+  clunk: [1.4, 0.39],
+  slide: [1.84, 0.22],
+  seat: [2.11, 0.47],
+  brass: [2.63, 0.62],
+  carbine0: [3.3, 0.42],
+  carbine1: [3.74, 0.42],
+  smg0: [4.18, 0.42],
+  smg1: [4.62, 0.42],
+  precision0: [5.06, 0.74],
+  precision1: [5.82, 0.74],
+  pistol0: [6.58, 0.42],
+  pistol1: [7.02, 0.42],
+  shotgun0: [7.46, 0.74],
+  shotgun1: [8.22, 0.74],
+  heavy0: [8.98, 0.42],
+  heavy1: [9.42, 0.42],
+  sniper0: [9.86, 0.74],
+  sniper1: [10.62, 0.74],
+  sidearm0: [11.38, 0.42],
+  sidearm1: [11.82, 0.42],
+  far0: [12.26, 0.74],
+  far1: [13.02, 0.74],
+  long0: [13.78, 0.74],
+  long1: [14.54, 0.74],
+  impact: [15.3, 0.31],
+  low: [15.63, 0.44],
 }
-// Dry report, action pitch and low-frequency outdoor reflection.
-const profiles = {
-  Rifle: ['crack', 1, 0.52],
-  SMG: ['snap', 1.13, 0.24],
-  Pistol: ['snap', 0.93, 0.32],
-  DMR: ['crack', 0.87, 0.72],
-  Sniper: ['crack', 0.76, 1.05],
-  LMG: ['snap', 0.77, 0.68],
-  Shotgun: ['crack', 0.67, 0.98],
-}
-
+// Recording, alternate take, base pitch, low-end weight.
+const profiles = [
+  ['carbine0', 'carbine1', 1, 0.42],
+  ['smg0', 'smg1', 1.04, 0.23],
+  ['precision0', 'long1', 0.98, 0.46],
+  ['pistol0', 'sidearm0', 1.02, 0.27],
+  ['shotgun0', 'shotgun1', 0.9, 0.62],
+  ['heavy0', 'heavy1', 0.85, 0.51],
+  ['sniper0', 'long0', 0.81, 0.72],
+  ['carbine1', 'heavy1', 0.92, 0.43],
+  ['smg1', 'pistol1', 1.13, 0.21],
+  ['precision1', 'long1', 0.87, 0.56],
+  ['sidearm1', 'sidearm0', 0.85, 0.44],
+  ['shotgun1', 'shotgun0', 0.81, 0.65],
+  ['heavy1', 'carbine1', 0.91, 0.51],
+  ['sniper1', 'precision1', 0.94, 0.62],
+  ['carbine1', 'carbine0', 0.83, 0.46],
+  ['smg0', 'pistol1', 0.96, 0.25],
+  ['long1', 'precision0', 0.88, 0.52],
+  ['pistol1', 'pistol0', 1.09, 0.24],
+  ['shotgun0', 'heavy1', 1.05, 0.5],
+  ['heavy0', 'precision0', 0.79, 0.58],
+  ['long0', 'sniper1', 0.72, 0.8],
+  ['carbine0', 'precision1', 1.07, 0.37],
+  ['smg1', 'smg0', 1.09, 0.22],
+  ['precision0', 'heavy1', 0.97, 0.52],
+  ['shotgun1', 'shotgun0', 0.95, 0.6],
+  ['heavy0', 'carbine0', 1.02, 0.43],
+  ['sniper1', 'long1', 0.9, 0.56],
+  ['sidearm1', 'long0', 0.76, 0.56],
+]
 export function createSound(ctx) {
   const bus = ctx.createGain(),
     limit = ctx.createDynamicsCompressor()
@@ -73,18 +112,44 @@ export function createSound(ctx) {
     const pan = own
       ? 0
       : (0.89 * ((p.x - me.x) * Math.cos(me.yaw) + (p.z - me.z) * Math.sin(me.yaw))) / Math.max(0.1, d)
-    const gun = guns[id]
-    const [sample, pitch, bass] = profiles[gun.type]
-    const volume = own ? 0.58 : 0.38 / (1 + d * 0.115)
-    const rate = pitch * (1.015 - 0.02 * (id % 4) + 0.061 * (Math.random() - 0.5))
-    const cutoff = own ? 0 : 14000 / (1 + d * 0.22)
-    play(sample, volume, rate, pan, 0, cutoff)
-    play('boom', volume * bass, 0.91 + rate * 0.15, pan * 0.68, 0.004, own ? 3400 : cutoff * 0.55)
+    const [main, alternate, pitch, bass] = profiles[id]
+    const take = Math.random() < 0.72 ? main : alternate
+    const volume = own ? 0.56 : 0.38 / (1 + d * 0.14)
+    const rate = pitch * (0.965 + Math.random() * 0.07)
+    const cutoff = own ? 0 : 15000 / (1 + d * 0.24)
+    const distant = d > 13
+    const echo = Math.random() > 0.5 ? 'far0' : 'far1'
+    const travel = Math.min(d / 343, 0.095)
+    play(distant ? echo : take, volume, rate, pan, travel, cutoff)
+    if (!distant)
+      play(
+        echo,
+        volume * (own ? 0.34 : 0.61),
+        rate * 0.87,
+        pan * 0.62,
+        travel + 0.007,
+        own ? 6100 : cutoff * 0.64,
+      )
     if (own) {
-      play('click', 0.105, 1.06 / rate, 0.26, 0.032)
-      if (gun.rate >= 0.14 || Math.random() < 0.23)
-        play('brass', 0.052, 1.2 / rate, 0.62, 0.32 + Math.random() * 0.16)
+      play('low', volume * bass, 0.88 + rate * 0.14, 0, 0.004)
+      play('click', 0.076, 1.06 / rate, 0.26, 0.032)
+      if (guns[id].rate >= 0.14 || Math.random() < 0.23)
+        play('brass', 0.048, 1.2 / rate, 0.62, 0.32 + Math.random() * 0.16)
     }
+  }
+  // A shotgun can connect on the second or later pellet. Keep the first
+  // confirmed impact for each trigger pull even when its first pellet missed.
+  const heard = new Map()
+  function impact(e, p, me) {
+    if (!e.hit || (me.id !== e.hit && p !== me)) return
+    if (heard.get(e.by) === e.volley && e.volley != null) return
+    if (heard.size > 16) heard.clear()
+    heard.set(e.by, e.volley)
+    const out = p === me
+    const rate = (e.head ? 1.11 : e.kill ? 0.8 : 0.94) * (0.91 + Math.random() * 0.18)
+    const delay = out ? 0.046 : 0
+    play('impact', out ? 0.66 : 0.45, rate, 0, delay, out ? 0 : 2600)
+    play('impact', e.kill ? 0.39 : 0.25, rate * 0.68, 0, delay + 0.013, 680)
   }
   let previous = 0,
     aiming = false,
@@ -127,6 +192,7 @@ export function createSound(ctx) {
     ready,
     play,
     shot,
+    impact,
     update,
     mute(value) {
       bus.gain.value = value ? 0 : 1

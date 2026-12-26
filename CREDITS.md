@@ -49,4 +49,8 @@ These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses 
 
 ## Sound effects
 
-The field.wav sample bank combines two original Sound generations for Riftline. The reports and handling sounds were cut into eleven cues, faded, level matched and converted to 32 kHz mono. The game layers and spatializes them at runtime.
+The 32 kHz mono field.wav bank contains edited sounds, normalized, filtered, faded and mixed for the game.
+
+- Gunshots from [The Free Firearm Sound Library](https://github.com/petroulacl/fps-asset-kit/tree/main/sfx/firearm_sfx) by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (CC0). Near and mid-distance takes are layered according to distance.
+- Hit effects from [Pound of Flesh 1](https://freesound.org/people/magnuswaker/sounds/522091/) by magnuswaker (CC0). Wet paper and liquid foley.
+- Weapon handling and bass reinforcement from two original Sound generations for Riftline.

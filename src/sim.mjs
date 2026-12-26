@@ -311,6 +311,7 @@ function pellet(g, p, gun, spread, n) {
     }
   }
   let e = {
+    volley: g.serial + 1 - n,
     extra: n > 0,
     gun: p.gun,
     n: ++g.serial,
