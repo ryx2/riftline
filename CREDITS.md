@@ -1,3 +1,7 @@
+# Character art
+
+- [Special Forces Soldier](https://mint.gg/free-3d-models/special-forces-soldier) — Mint, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The static model was reoriented, simplified, fitted with a 15-joint skeleton and weighted for this game. Movement, camouflage, optics and equipment are added at runtime.
+
 # Environment art
 
 These [Poly Haven assets](https://polyhaven.com/license) are CC0. The game uses compressed WebP panoramas and surface maps and optimized glTF models. The listed artists retain credit for their original work.

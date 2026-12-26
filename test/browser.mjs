@@ -14,6 +14,14 @@ try {
       isMobile: touch,
     })
     const errors = []
+    let models = 0
+    page.on('response', (res) => {
+      if (res.url().endsWith('/operator.glb') && res.ok()) models++
+    })
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' || /backup character|Model unavailable/.test(msg.text()))
+        errors.push(msg.text())
+    })
     page.on('pageerror', (err) => errors.push(err.message))
     await page.addInitScript(() => {
       // Observe each request without letting Chrome lock the cursor.
@@ -69,6 +77,7 @@ try {
     else await page.keyboard.press('Escape')
     await press('#resume')
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
+    assert.equal(models, 1)
     assert.deepEqual(errors, [])
     console.log(touch ? 'Touch' : 'Desktop', 'loadout, firing, mouse capture requests and resume passed')
     await page.close()
