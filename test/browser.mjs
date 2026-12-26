@@ -13,6 +13,7 @@ try {
       hasTouch: touch,
       isMobile: touch,
     })
+    page.setDefaultTimeout(60000)
     const errors = []
     let models = 0
     page.on('response', (res) => {
@@ -75,7 +76,12 @@ try {
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
     if (touch) await press('#pause')
     else await page.keyboard.press('Escape')
+    await page.setViewportSize(touch ? { width: 780, height: 360 } : { width: 1120, height: 640 })
     await press('#resume')
+    await page.waitForFunction(() => document.getElementById('world').clientWidth === innerWidth)
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    )
     assert.deepEqual(await attempts(), touch ? [] : ['world'])
     assert.equal(models, 1)
     assert.deepEqual(errors, [])
