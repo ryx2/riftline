@@ -263,7 +263,6 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile, place = p
     for (const j of [-1, 1]) {
       fort('long', j * 10.45, -1.55, s * 18.12, 2.32, 6.1, 13.6, s * pi2)
       fort('long', s * 23.16, -2.05, j * 7.36, 2.54, 5.7, 14.97, s < 0 ? 0 : pi)
-      fort('round', s * 22.6, -0.6, j * 18.5, 8.96, 8.85, 8.96)
       palm(s * 22.18, j * 10, 7.3 + grove() * 2.7, 3.08, grove() * 6)
       if (!mobile) bush(s * 20.9, j * 9.3, 1.25)
       if (s === j) {
@@ -333,6 +332,11 @@ export function redoubt(root, blocks, surfaces, pack, texture, mobile, place = p
   for (const o of blocks) {
     const { x, z, w, d, h, type } = o
     if (type === 'wall' || type === 'jamb' || type === 'lintel') continue
+    if (type === 'grille' || type === 'trunk') continue
+    if (o.outer) {
+      fort('round', x, -0.6, z, 8.96, h + 0.6, 8.96, 0, true)
+      continue
+    }
     if (type === 'tower') fort('round', x, -0.34, z, w * 1.1, h + 0.34, w * 1.1, 0, true)
     if (type === 'rampart') fort('short', x, -1.09, z, w * 1.06, h + 1.09, d, x > 0 ? pi : 0, true)
     if (type === 'parapet') fort('short', x, -1.5, z, d * 1.05, h + 1.5, w, x > 0 ? pi2 : -pi2, true)

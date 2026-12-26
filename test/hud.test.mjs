@@ -23,6 +23,8 @@ function tower() {
 
 test('cover stops the fan at the tower surface, and a narrower lens tightens the fan', () => {
   const { me, w } = tower()
+  // Aim just to the side of the projecting grille.
+  me.x += 1.3
   const trace = (a) => {
     const points = []
     viewFan(
@@ -45,7 +47,7 @@ test('cover stops the fan at the tower surface, and a narrower lens tightens the
   }
   const wide = trace(1),
     narrow = trace(0.2)
-  assert.ok(Math.abs(wide[Math.floor(wide.length / 2)].z - w / 2) < 1e-5)
+  assert.ok(Math.abs(wide[Math.floor(wide.length / 2)].z - Math.sqrt((w / 2) ** 2 - 1.3 ** 2)) < 1e-5)
   assert.ok(narrow[0].x > wide[0].x)
 })
 
