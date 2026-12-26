@@ -140,6 +140,7 @@ async function client(touch) {
               return
             }
             window.batched = burst.inputs.length
+            window.batches = (window.batches || 0) + 1
             window.burst = null
             for (const item of burst.inputs) send.call(this, item)
           }
@@ -276,7 +277,7 @@ try {
     const corrections = await host.evaluate(() => window.corrections)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] })
     await guest.waitForFunction(() => window.thumb && window.pose)
-    const laps = vault && process.env.RIFT_LAPS === '1'
+    const laps = process.env.RIFT_LAPS === '1'
     await guest.evaluate(
       ({ laps, keel }) => {
         const stick = document.querySelector('#stick')
@@ -286,6 +287,7 @@ try {
           // Both perimeter lanes lead to the gap between the tool chests.
           const lane = z > 0 ? 16 : -16
           path.push([x, lane], [0, lane], [0, 0])
+          if (laps) for (let i = 0; i < 4; i++) path.push([0, -12], [0, 12], [0, 0])
         } else {
           // Dust Bowl's south spawn passes the fountain on the way north.
           if (z > 15) path.push([2.5, 16], [2.5, 0], [0, 0])
@@ -308,6 +310,7 @@ try {
           }
           path.push([0, -7])
         }
+        let batched = 0
         function steer() {
           const { x, z, yaw } = window.pose
           while (path.length && Math.hypot(path[0][0] - x, path[0][1] - z) < 0.16) path.shift()
@@ -318,6 +321,19 @@ try {
           const [u, v] = path[0],
             dx = u - x,
             dz = v - z
+          // At the end of a lane, hold another 4.5 m of guest commands.
+          // Only arm after the previous batch was delivered.
+          if (
+            keel &&
+            laps &&
+            window.batches > batched &&
+            Math.abs(z) > 10 &&
+            Math.abs(x) < 0.25 &&
+            Math.hypot(dx, dz) > 10
+          ) {
+            batched = window.batches
+            window.burst = { travel: 0, inputs: [] }
+          }
           const box = stick.getBoundingClientRect()
           const scale = (0.35 * box.width) / Math.max(0.85, Math.hypot(dx, dz))
           const right = dx * Math.cos(yaw) + dz * Math.sin(yaw)
@@ -356,7 +372,11 @@ try {
     if (process.env.RIFT_BURST) {
       const batched = await guest.evaluate(() => window.batched)
       assert.ok(batched > 0 && batched < 60)
-      console.log('Delivered ' + batched + ' buffered guest inputs')
+      if (keel && laps) {
+        const count = await guest.evaluate(() => window.batches)
+        assert.ok(count >= 9)
+        console.log('Delivered ' + count + ' batches across four keel laps')
+      } else console.log('Delivered ' + batched + ' buffered guest inputs')
     }
     console.log(
       keel
