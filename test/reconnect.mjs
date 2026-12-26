@@ -178,7 +178,8 @@ async function client(touch) {
           const p = msg.players[1]
           if (p[30] > 0) window.sawSlide = true
           if (arena === 18) {
-            if (p[31] === 1 && p[9] < -6) window.downstairs = true
+            window.position = [p[9], p[10]]
+            if (p[31] === 1 && Math.hypot(p[9] + 7, p[10] - 1.5) < 0.25) window.downstairs = true
             if (window.downstairs && p[31] !== 1 && Math.abs(p[9]) <= 3 && Math.abs(p[10]) < 2.5)
               window.crossed = true
           }
@@ -357,7 +358,25 @@ try {
         let batched = 0
         function steer() {
           const { x, z, yaw } = window.pose
-          while (path.length && Math.hypot(path[0][0] - x, path[0][1] - z) < 0.16) path.shift()
+          while (path.length && Math.hypot(path[0][0] - x, path[0][1] - z) < 0.16) {
+            const [u, v] = path.shift()
+            if (glass && u === -7 && v === 1.5) {
+              // A busy host can consume the outward and return legs between
+              // snapshots. Stay in Rescue until the host sends the lower pose.
+              const b = stick.getBoundingClientRect()
+              stick.dispatchEvent(
+                new PointerEvent('pointermove', {
+                  pointerId: window.thumb,
+                  pointerType: 'touch',
+                  bubbles: true,
+                  clientX: b.left + b.width / 2,
+                  clientY: b.top + b.height / 2,
+                }),
+              )
+              window.resumeRoute = steer
+              return
+            }
+          }
           if (!path.length) {
             window.arrived = true
             return
@@ -397,10 +416,25 @@ try {
       },
       { laps, keel, glass, trestle },
     )
+    if (glass) {
+      await guest.waitForFunction(() => !!window.resumeRoute)
+      await host
+        .waitForFunction(() => window.downstairs, null, { timeout: 15000 })
+        .catch(async (e) => {
+          console.log(
+            'Host at',
+            await host.evaluate(() => [window.position, window.stats.under, window.corrections]),
+            'guest at',
+            await guest.evaluate(() => [window.pose.x, window.pose.z]),
+          )
+          throw e
+        })
+      console.log('Both clients reached the lower Rescue lodge')
+      await guest.evaluate(() => window.resumeRoute())
+    }
     await guest.waitForFunction(() => window.arrived, null, { timeout: laps ? 300000 : 120000 })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     if (glass) {
-      await host.waitForFunction(() => window.downstairs)
       if (trestle) {
         await host.waitForFunction(() => window.crossed && !window.stats.under)
         await guest.waitForFunction(() =>
