@@ -250,6 +250,18 @@ try {
       await press('#aimAssistChoices [data-value="light"]')
       assert.equal(await page.inputValue('#aimAssist'), 'light')
     }
+    if (touch) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.waitForSelector('body.sideways #resume')
+      assert.deepEqual(
+        await page.locator('#world').evaluate((c) => [c.clientWidth, c.clientHeight]),
+        [844, 390],
+      )
+      await press('#resume')
+      await press('#aim')
+      await page.waitForSelector('#cross', { state: 'hidden' })
+      await press('#pause')
+    }
     await page.setViewportSize(touch ? { width: 780, height: 360 } : { width: 1120, height: 640 })
     await press('#resume')
     await page.waitForFunction(() => document.getElementById('world').clientWidth === innerWidth)

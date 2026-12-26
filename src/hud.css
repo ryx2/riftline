@@ -506,3 +506,118 @@
     letter-spacing: 0;
   }
 }
+
+/* On a phone that stays portrait, use the full long edge as game width.
+   The lobby and the name/code inputs stay upright before a match. */
+.sideways :is(#world, #hud),
+.sideways #menu:has(#options:not([hidden])) {
+  inset: 0 auto auto 100%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: top left;
+  transform: rotate(90deg);
+}
+.sideways #hud {
+  --mapTop: 3%;
+  --inset: max(3vh, env(safe-area-inset-top));
+  --edge: max(3vh, env(safe-area-inset-bottom));
+}
+.sideways #loading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  gap: 4vw 3vh;
+  padding: 5vw var(--edge) 5vw var(--inset);
+}
+.sideways #briefPlan {
+  width: min(34vh, 60vw);
+  justify-self: end;
+}
+.sideways #briefControls {
+  grid-row: 2;
+  grid-column: 1/-1;
+  justify-self: start;
+  justify-content: start;
+  padding-right: 25%;
+}
+.sideways #briefStatus {
+  grid-row: 2;
+  grid-column: 2;
+  justify-self: end;
+}
+.sideways #briefTitle {
+  font-size: min(7vh, 11vw);
+  margin: 2vw 0;
+}
+.sideways #briefGoal {
+  font-size: 13px;
+}
+.sideways #briefKey {
+  font-size: 9px;
+  gap: 1em;
+}
+.sideways #waypoint {
+  top: calc(2% + 3vh + 23px);
+}
+.sideways #intel {
+  top: calc(2% + 3vh);
+}
+.sideways #compass {
+  top: 2%;
+  width: 36vh;
+}
+.sideways #pause {
+  right: var(--edge);
+}
+.sideways #feed {
+  top: calc(3% + 43px);
+}
+.sideways #feed span {
+  max-width: 15vh;
+}
+.sideways #health,
+.sideways #ammo {
+  bottom: 2%;
+}
+.sideways #stick {
+  left: max(7%, var(--inset));
+}
+.sideways #board {
+  width: min(600px, 86%);
+  --row: clamp(23px, 8vw, 40px);
+}
+.sideways .matchTitle {
+  height: 50px;
+}
+.sideways #hud .matchTitle .sigil {
+  display: block;
+}
+.sideways #board :is(td, th):nth-child(3) {
+  display: table-cell;
+}
+.sideways #board td .portrait {
+  height: calc(var(--row) * 0.83);
+}
+.sideways #options {
+  width: min(700px, 100%);
+  padding: 10px 16px;
+}
+.sideways #options > .stack {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 7px 16px;
+}
+.sideways #options #guide {
+  grid-column: 1;
+  grid-row: 1/7;
+}
+.sideways #options button {
+  height: 36px;
+}
+.sideways #options h2 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+.sideways #options #guide span {
+  justify-content: center;
+}
