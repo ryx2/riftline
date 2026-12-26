@@ -228,7 +228,7 @@ function ensure() {
   soundSetup()
   if (view) return true
   try {
-    view = createView(canvas, touch)
+    view = createView(canvas, touch, (...args) => sound?.step(...args))
     return true
   } catch (e) {
     console.error(e)

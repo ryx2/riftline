@@ -1,3 +1,4 @@
+import { firstPersonStride } from '../src/stride.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -38,13 +39,14 @@ test('the operator rig follows movement, pitch, weapon changes, reload, hit and 
   const game = { mode: 0 }
   const p = { gun: 0, shots: 0, perk: 1, pitch: 0, hp: 100, reloading: 0 }
   const step = (x, z, reset = false) => {
-    actor.update(game, p, 1 / 60, x, z, reset)
+    if (actor.update(game, p, 1 / 60, x, z, reset)) plants++
     root.updateMatrixWorld()
     for (const bone of actor.skin.skeleton.bones) {
       assert.ok(bone.matrixWorld.elements.every(Number.isFinite), bone.name)
       assert.ok(Math.abs(bone.quaternion.length() - 1) < 0.001)
     }
   }
+  let plants = 0
   step(0, 0, true)
   const head = actor.rig.getObjectByName('head')
   const resting = new Vector3()
@@ -71,9 +73,12 @@ test('the operator rig follows movement, pitch, weapon changes, reload, hit and 
     models.add(actor.weapon.geometry)
   })
   assert.ok(maxLift > 0.16)
+  assert.ok(plants > 30 && plants < 45)
+  plants = 0
   assert.equal(models.size, new Set(guns.map((g) => g.type)).size)
   p.hp = 0
   for (let i = 0; i < 39; i++) step(0, 0)
+  assert.equal(plants, 0)
   assert.equal(actor.fallen, true)
   assert.ok(head.getWorldPosition(foot).y < 1)
   p.hp = 100
@@ -223,4 +228,31 @@ test('class changes reuse the rig and fit every face within its portrait cell', 
   assert.equal(geometries.size, 12)
   change(-1)
   assert.equal(face.geometry, first)
+})
+
+test('footfalls use travel at high and low refresh rates and ignore pushing walls, respawns and corrections', () => {
+  const p = { x: 0, z: 0, hp: 100 }
+  for (const [speed, expected] of [
+    [3.3, 8],
+    [5.9, 12],
+    [8.5, 16],
+  ]) {
+    const i = { a: 0, f: 1, ads: speed === 3.3, run: speed === 8.5 }
+    for (const hz of [24, 30, 45, 60, 90, 120, 144]) {
+      const stride = firstPersonStride()
+      const dt = 1 / hz
+      let count = 0
+      p.z = 0
+      stride(p, i, dt, true)
+      for (let frame = 1; frame <= 4 * hz; frame++) {
+        p.z = (-Math.floor((frame * 60) / hz) * speed) / 60
+        if (stride(p, i, dt, false).plant) count++
+      }
+      assert.equal(count, expected, speed + ' m/s at ' + hz + ' Hz')
+      for (let frame = 0; frame < hz; frame++) assert.equal(stride(p, i, dt, false).plant, 0)
+      p.x += 9
+      assert.equal(stride(p, i, dt, false).plant, 0)
+      assert.equal(stride(p, i, dt, true).phase, 0)
+    }
+  }
 })

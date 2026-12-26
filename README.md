@@ -73,6 +73,8 @@ Under **Match**, select an arena photo, tap the preview for a floor plan and cho
 
 On the Loadout tab, swipe the weapon to change guns, the perk to change perks, or the preset row to switch saved pairs. On a keyboard, use the left and right arrows for weapons, up and down for perks, and 1 through 9, 0, minus and equals for the 12 classes. Each preset saves locally as you change it. Gun Game overrides your starting weapon.
 
+[Listen to the stereo footstep demo](docs/footsteps.wav). A player crosses from left to right on gravel, then you hear your own boots on stone, grass, gravel and snow. This staged preview uses the in-game mixer with the final volume raised by 14 dB. Nearby steps follow the other player’s foot animation. Cover muffles them and at 16 metres they fade away. Aiming slows and quiets your own movement.
+
 ## Controls
 
 Controls appear for five seconds after spawning. Change the keyboard aim key and choose toggle or hold in Controls. The browser remembers your choice on this device.

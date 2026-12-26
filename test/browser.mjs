@@ -46,6 +46,12 @@ try {
     page.on('pageerror', (err) => errors.push(err.message))
     await page.addInitScript(() => {
       // Observe each request without letting Chrome lock the cursor.
+      window.footfalls = []
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (at, offset, length) {
+        if (offset >= 16.09) window.footfalls.push(offset)
+        return start.apply(this, arguments)
+      }
       window.captureAttempts = []
       Element.prototype.requestPointerLock = async function () {
         window.captureAttempts.push(this.id)
@@ -177,6 +183,24 @@ try {
       (full) => Number(document.querySelector('#ammo b').textContent) === full,
       rounds,
     )
+    assert.deepEqual(await page.evaluate(() => window.footfalls), [])
+    let releaseMove
+    if (touch) {
+      const cdp = await page.context().newCDPSession(page)
+      const { x, y, width, height } = await page.locator('#stick').boundingBox()
+      const move = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+      await move('touchStart', [{ x: x + width / 2, y: y + height * 0.2 }])
+      releaseMove = () => move('touchEnd', [])
+    } else {
+      await page.keyboard.down('w')
+      releaseMove = () => page.keyboard.up('w')
+    }
+    await page.waitForFunction(() => window.footfalls.length >= 2, null, { timeout: 15000 })
+    await releaseMove()
+    const steps = await page.evaluate(() => window.footfalls)
+    assert.notEqual(steps[0], steps[1])
+    const first = 16.09 + (touch ? 8 : 4) * 0.32
+    assert.ok(steps.every((offset) => offset >= first && offset < first + 1.28))
     if (touch) await press('#pause')
     else await page.keyboard.press('Escape')
     await page.setViewportSize(touch ? { width: 780, height: 360 } : { width: 1120, height: 640 })
@@ -212,14 +236,17 @@ try {
     assert.equal(await page.textContent('#briefTitle'), 'Canopy')
     assert.equal(await page.locator('#briefKey span').count(), 2)
     // Redoubt and Canopy share one sky. Chrome may reuse its decoded image.
-    assert.deepEqual([...new Set(probes)], touch ? ['sunset_jhbcentral', 'kloofendal_38d'] : ['kloofendal_38d'])
+    assert.deepEqual(
+      [...new Set(probes)],
+      touch ? ['sunset_jhbcentral', 'kloofendal_38d'] : ['kloofendal_38d'],
+    )
     assert.equal(forestTextures, 2)
     assert.deepEqual(fixtures, touch ? [12] : [26])
     assert.deepEqual(skies, [touch ? 12 : 26, 18])
     assert.deepEqual(errors, [])
     console.log(
       touch ? 'Touch' : 'Desktop',
-      'loadout, aim, firing, reload, audio bank, capture requests, resume and Woodland Relay passed',
+      'loadout, aim, firing, reload, footsteps, audio bank, capture requests, resume and Woodland Relay passed',
     )
     await page.close()
   }
