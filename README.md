@@ -141,6 +141,10 @@ Each weapon class has its own aim speed. The camera follows the raised optic and
 
 [Watch a staged firing sequence at half speed](docs/recoil.mp4) featuring the Kestrel rifle, Riptide shotgun and Glacier sniper. Each class has a different recoil and recovery time. While aiming, the gun pivots around its reticle. Recoil is visual and the existing shot spread still applies. Smoke and spent cases reuse a fixed pool of objects.
 
+## First-person movement
+
+Look down during a [slide](docs/first-person-slide.jpg) to see the leading boot extend. Your legs and gear follow the same stride as the camera. Look away from the sun to see [your shadow](docs/first-person-shadow.jpg). These are staged Redoubt views with the HUD hidden. Phones use a projected silhouette on the ground, and desktop uses the full arena shadow pass. The Metro streets also reflect the local player.
+
 ## Opponents
 
 Other players carry simplified versions of all 28 weapons. The game loads them together in one 525 KiB file. Helmet fittings, headsets, pouches and boots move with the skeleton. On phones, the renderer skips small equipment details at distance and restores them when you aim. [Nearby players cast moving shadows on the ground](docs/silhouette.jpg). Phones draw a simplified body and weapon for each sunlit player into a shared 512 × 256 texture. The silhouettes fade out between 16 and 24 meters. Close contact shading follows each foot at any distance. The linked frame is a staged in-engine capture with the mobile renderer.
