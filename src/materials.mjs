@@ -1,3 +1,4 @@
+import { patina } from './patina.mjs'
 import * as T from 'three'
 
 export const panoramas = ['range', 'quarry_01', 'sunset_jhbcentral', 'kloofendal_38d', 'gqeberha_port']
@@ -76,6 +77,7 @@ export function landscape(arena, region, mobile, fortress = false) {
     })
     // Planar projection keeps texel density consistent across different-sized cover.
     const portFloor = region === 4 && name === floors[4]
+    mat.userData.siteWear = wear
     mat.customProgramCacheKey = () => name + scale + wear + portFloor
     mat.onBeforeCompile = (shader) => {
       shader.vertexShader =
@@ -91,6 +93,7 @@ export function landscape(arena, region, mobile, fortress = false) {
         mat3 axes=mat3(normalize(instanceMatrix[0].xyz),normalize(instanceMatrix[1].xyz),normalize(instanceMatrix[2].xyz));
         vec3 scaled=vSite*axes;
         vec2 st=n.y>.5?scaled.xz:(n.x>.5?scaled.zy:scaled.xy);
+        // Surface projection
         vMapUv=vNormalMapUv=st/${scale.toFixed(2)};
       `,
         )
@@ -111,6 +114,7 @@ export function landscape(arena, region, mobile, fortress = false) {
         }
       `,
         )
+      if (wear) patina(shader, name, scale)
       if (portFloor) {
         // Use the photographed aggregate at two scales for irregular wet patches.
         shader.fragmentShader = shader.fragmentShader

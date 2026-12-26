@@ -1,3 +1,4 @@
+import { markProfile } from './patina.mjs'
 import { ground } from './elevation.mjs'
 import { screenSize } from './phone.mjs'
 import { clearance } from './clearance.mjs'
@@ -54,6 +55,7 @@ export function pack(root, shadow = true, material = matte) {
   }
   draw.end = () => {
     for (let { geo, lit, list } of sets.values()) {
+      if (lit && material.userData.siteWear) markProfile(geo)
       const mesh = new T.InstancedMesh(geo, lit ? material : bright, list.length)
       list.forEach(([m, c], i) => {
         mesh.setMatrixAt(i, m)
