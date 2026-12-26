@@ -1,3 +1,4 @@
+import { scopeSurround } from './surround.mjs'
 import { windborne } from './windborne.mjs'
 import { mayday } from './mayday.mjs'
 import { firstPersonBody } from './first-person.mjs'
@@ -373,6 +374,7 @@ export function createView(canvas, mobile, onStep) {
   const updateZone = beacon(scene)
   const compose = lighting(renderer, mobile, camera)
   const shade = scopeShade(hands)
+  const surround = scopeSurround(hands, mobile)
   const glass = opticLight()
   const sun = light(scene, true)
   if (mobile) sun.shadow.mapSize.set(1024, 1024)
@@ -890,13 +892,15 @@ export function createView(canvas, mobile, onStep) {
     const radius = cam2.projectionMatrix.elements[5] * scopeRatio
     arena.userData.air?.update(renderer, camera, sun)
     const post = compose && quality > 0.72
-    shade(radius, post ? 0 : dim)
+    const wide = quality >= 0.86 && renderer.setRenderTarget ? dim : 0
+    surround.align(weapons[me.gun], cam2, wide)
+    shade(radius, post || wide ? 0 : dim)
     if (post) {
-      compose(scene, sun, radius, dim)
+      compose(scene, sun, radius, wide ? 0 : dim)
     } else {
-      renderer.clear()
-      renderer.render(scene, camera)
+      surround.primary(renderer, scene, camera, viewport)
     }
+    surround.update(renderer, scene, camera, arena, dt)
     strikes.advance(dt)
     // Keep light direction consistent between the two render passes.
     handSun.sync(sun, camera)

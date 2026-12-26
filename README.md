@@ -131,11 +131,11 @@ Controls appear for five seconds after spawning. Change the keyboard aim key and
 
 ## Weapon handling
 
-Rifles and machine guns use a ring and dot. Pistols and SMGs have a compact red dot, while shotguns have a wider ring. DMR and sniper scopes use graduated crosshairs. The [rear glass](docs/hip-glass.jpg) reflects the sky as you turn. The view through the tube opens up as you line up behind it. Aim to bring the lens closer and dim the area beyond the scope. Compatible desktops also blur the edges. Both paths use one view of the arena.
+Rifles and machine guns use a ring and dot. Pistols and SMGs have a compact red dot, while shotguns have a wider ring. DMR and sniper scopes use graduated crosshairs. The [rear glass](docs/hip-glass.jpg) reflects the sky as you turn. The view through the tube opens up as you line up behind it. Aim to magnify the center while keeping a wider, defocused view around the scope. If frame rate drops enough to lower rendering quality below 86%, the game switches to one zoomed view with shaded edges.
 
 [Walking into shadow](docs/crossing.mp4) shows the light moving over the gloves and receiver during a scripted desktop pass through the Redoubt arch.
 
-[Reflex sight](docs/reflex.jpg) · [Sniper scope](docs/precision.jpg) — staged views from the same spot in Redoubt.
+[Reflex sight](docs/reflex.jpg) · [Sniper scope](docs/precision.jpg) · [DMR on Freight](docs/rail-scope.jpg) · [Watch the Glacier track a moving target in Redoubt](docs/scope.mp4). The clip uses the phone renderer, a staged encounter and in-game audio with the HUD hidden.
 
 [Watch a slowed Kestrel reload](docs/reload.mp4) staged with the mobile renderer in Redoubt. The firing hand fits each weapon’s grip. The other hand pulls the magazine clear, turns at the wrist and lines up the replacement. Reloading early leaves a round visible in the outgoing magazine on weapons with exposed cartridges.
 
@@ -185,7 +185,7 @@ Open [localhost](http://localhost:8080). Run `npm run build` after editing the s
 
 With Chrome installed, run `npm run test:browser` for a headless Playwright check of the WebGL game. It runs desktop and touch controls in isolated profiles, serves local files in memory, mutes audio and counts pointer lock requests without capturing your mouse.
 
-After building, run `node test/reconnect.mjs` for an optional two-player test using Chrome and the public PeerJS service. This requires internet access. It interrupts a real WebRTC connection, refreshes the guest tab and verifies that the same player can fire again. Set `RIFT_ARENA=6` to test Dry Gulch. Run `RIFT_ARENA=15 RIFT_SLIDE=1 node test/reconnect.mjs` to exercise the two-thumb slide in the open lanes of The Grid.
+After building, run `node test/reconnect.mjs` for an optional two-player test using Chrome and the public PeerJS service. This requires internet access. It interrupts a real WebRTC connection, refreshes the guest tab and verifies that the same player can fire again. Set `RIFT_ARENA=6` to test Dry Gulch. Run `RIFT_ARENA=15 RIFT_SLIDE=1 node test/reconnect.mjs` to exercise the two-thumb slide in the open lanes of The Grid. Add `RIFT_SCOPE=1` to have the guest aim and fire a Glacier.
 
 For a self-contained offline practice file, run `npm run standalone` and open `Riftline.html`. Multiplayer requires internet access. To deploy on Vercel, import this repository. The included configuration builds and serves `dist`.
 

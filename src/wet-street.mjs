@@ -19,6 +19,7 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
     minFilter: T.LinearMipmapLinearFilter,
   })
   const viewport = new T.Vector2()
+  const streetImage = (arena.userData.streetImage = { value: target.texture })
   const time = { value: 0 }
   const rainMap = shower(arena, blocks, index, mobile, time, viewport)
   const ground = texture(768, 768, (ctx) => {
@@ -82,7 +83,7 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
     Object.assign(shader.uniforms, {
       rainTime: time,
       rainMap: { value: rainMap },
-      streetImage: { value: target.texture },
+      streetImage,
       screenSize: { value: viewport },
       spill: { value: ground },
     })

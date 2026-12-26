@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
 const origin = process.argv[2] || 'https://riftline.test/'
 const arena = Number(process.env.RIFT_ARENA ?? 21)
+const scoped = process.env.RIFT_SCOPE === '1'
 const launch = () =>
   chromium.launch({
     channel: 'chrome',
@@ -49,7 +50,7 @@ async function client(touch) {
     })
   }
   await page.addInitScript(
-    ({ touch, arena }) => {
+    ({ touch, arena, scoped }) => {
       Element.prototype.requestPointerLock = async () => {}
       for (const [key, value] of Object.entries({
         name: touch ? 'Guest' : 'Host',
@@ -57,7 +58,7 @@ async function client(touch) {
         mode: 4,
         bots: 0,
         slot: touch ? 3 : 0,
-        gun3: 0,
+        gun3: scoped ? 6 : 0,
         perk3: 0,
       }))
         localStorage.setItem('rift-' + key, value)
@@ -98,7 +99,7 @@ async function client(touch) {
         return send.call(this, data)
       }
     },
-    { touch, arena },
+    { touch, arena, scoped },
   )
   await page.goto(origin)
   return page
@@ -155,10 +156,24 @@ try {
     )
     console.log('Host confirmed two-thumb guest slide and return to standing without a position correction')
   }
+  if (scoped) {
+    await guest.tap('#aim')
+    await guest.waitForSelector('#aim[aria-pressed="true"]')
+    await guest.waitForSelector('#cross', { state: 'hidden' })
+    // Allow the shoulder animation to finish even with a slow software GPU.
+    await guest.evaluate(async () => {
+      for (let n = 0; n < 12; n++) await new Promise((resolve) => requestAnimationFrame(resolve))
+    })
+    if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'scope.jpg') })
+  }
   await guest.tap('#shoot')
   await host.waitForFunction(() => window.stats?.shots > 0)
   const before = await host.evaluate(() => window.stats)
   assert.equal(before.map, arena)
+  if (scoped) {
+    assert.equal(before.gun, 6)
+    console.log('Host confirmed the guest’s Glacier shot after aiming')
+  }
   assert.equal(before.team, 0)
   assert.equal(before.kit, 3)
   console.log('Host confirmed guest shot')
