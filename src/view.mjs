@@ -1066,7 +1066,7 @@ export function createView(canvas, mobile) {
 
     weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, flashSprite(flare))
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
-    const { g: w, flash } = weapons[me.gun],
+    const { g: w, flash, pistol, optic } = weapons[me.gun],
       bob = speed * (1 - zoom)
     w.position.set(
       (1 - zoom) * Math.min(0.203, 0.255 * camera.aspect) +
@@ -1082,6 +1082,11 @@ export function createView(canvas, mobile) {
         0.003 * Math.sin(performance.now() * 0.002) * (1 - zoom),
       -0.408 + 0.203 * zoom - 0.04 * arc + kick * (0.052 - 0.036 * zoom),
     )
+    if (pistol) {
+      // Present a sidearm at arm's length, then line up its lower reflex sight.
+      w.position.z -= 0.206 * (1 - zoom)
+      w.position.y += 0.165 - (0.165 * optic.scale.y + optic.position.y)
+    }
     w.rotation.set(
       0.081 * (1 - zoom) + kick * (0.052 - 0.032 * zoom) + 0.019 * arc - 0.008 * settle,
       0.107 * (1 - zoom) + 0.38 * sprint * (1 - zoom) - 0.023 * arc,

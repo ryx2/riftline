@@ -58,3 +58,7 @@ The 32 kHz mono field.wav bank contains edited sounds, normalized, filtered, fad
 ## Menu art
 
 The twelve class portraits in operators.webp were generated for Riftline with OpenAI ImageGen. The arena thumbnails are captures from the in-game renderer.
+
+## Weapon art
+
+The 28 arm*.glb files are adaptations of the [Mega Weapon Pack](https://3dassets.dev/packs/mega-weapon-pack) by 3DAssets.dev under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The models were rescaled, fitted for the first-person camera and sight mounts, given vertex colors, grouped by moving part and compressed with meshoptimizer. The game adds optics, surface wear, reload and firing motion.

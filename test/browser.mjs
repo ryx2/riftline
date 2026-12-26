@@ -24,7 +24,7 @@ try {
     page.on('console', (msg) => {
       if (
         msg.type() === 'error' ||
-        /backup character|Model unavailable|Sound bank unavailable/.test(msg.text())
+        /backup character|backup weapon|Model unavailable|Sound bank unavailable/.test(msg.text())
       )
         errors.push(msg.text())
     })
@@ -108,6 +108,7 @@ try {
       await page.keyboard.press('ArrowRight')
     }
     assert.equal(await page.inputValue('#gun'), '1')
+    await page.waitForSelector('#turntable[data-model="1"]')
     await press('#done')
     await press('#solo')
     await page.waitForSelector('#ammo b')
