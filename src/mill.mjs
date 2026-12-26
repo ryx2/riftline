@@ -51,7 +51,7 @@ export function mill({ wood, steel, wall, log, accent, watch, yard }) {
       steel(x, base + 0.04, z, 5.4, 0.1, 5.4, bark, log)
     } else if (type === 'rollers') {
       rollerBed(steel, log, w, d)
-    } else if (['link', 'mill', 'ridge'].includes(type)) {
+    } else if (['mill', 'ridge'].includes(type)) {
       // A transverse truss every few metres with a matching corrugated roof.
       const turn = type === 'ridge',
         len = turn ? d : w,
@@ -60,11 +60,7 @@ export function mill({ wood, steel, wall, log, accent, watch, yard }) {
         if (turn) draw(x + v, y, z + u, b, t, l, color, undefined, -brace, 0, -tilt)
         else draw(x + u, y, z + v, l, t, b, color, undefined, tilt, 0, brace)
       }
-      const sill = type === 'link' ? base + 1.19 : base + 0.21
-      if (type === 'link') {
-        beam(wood, 0, base + 0.19, 0, len, 0.105, width, pine)
-        for (const s of sides) beam(wood, 0, base + 0.11, s * (width / 2 - 0.083), len, 0.22, 0.166, bark)
-      }
+      const sill = base + 0.21
       const angle = Math.atan2(h - sill, width / 2),
         run = Math.hypot(width / 2, h - sill)
       for (const s of sides) {
@@ -87,14 +83,8 @@ export function mill({ wood, steel, wall, log, accent, watch, yard }) {
           const pos = u * (type === 'mill' ? 6 : len / 2 - 0.4)
           beam(wood, pos, sill, 0, 0.23, 0.25, width, bark)
           beam(wood, pos, sill + 0.41, edge * 0.51, 0.2, 0.2, run, pine, s * angle)
-          if (type !== 'link') beam(wood, pos, sill - 0.48, edge - s * 0.58, 0.2, 1.66, 0.19, pine, -s * 0.8)
+          beam(wood, pos, sill - 0.48, edge - s * 0.58, 0.2, 1.66, 0.19, pine, -s * 0.8)
         }
-        if (type === 'link')
-          for (let j = -4; j <= 4; j++) {
-            beam(wood, j * 0.92, base + 0.65, edge, 0.13, 1.22, 0.14, pine)
-            for (const t of sides)
-              beam(wood, j * 0.92, base + 0.65, edge, 0.082, 1.36, 0.085, pine, 0, t * 0.76)
-          }
       }
       beam(steel, 0, h, 0, len, 0.18, 0.18, iron)
       if (type === 'mill') yard()

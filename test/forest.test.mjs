@@ -20,7 +20,7 @@ test('fire tower, canopy bridge and cistern have open passages and solid ceiling
     [20, -3, 1, 3.55],
   ]) {
     newGame(i)
-    const p = { x, z: z - 3 }
+    const p = { x, z: z - 3, under: i === 18 }
     move(p, 0, 6)
     assert.equal(p.z, z + 3)
     assert.equal(wall(x, EYE, z, 0, 1, 0), h - EYE)
@@ -39,10 +39,10 @@ test('ridge crossing has a clear run with a roof and solid posts', () => {
 
 test('both Canopy lodges connect three approaches and block movement through their windows', () => {
   newGame(18)
-  assert.equal(layoutVersions[18], 3)
-  assert.equal(district(18, 0, 0), 'Underbridge')
+  assert.equal(layoutVersions[18], 4)
+  assert.equal(district(18, 0, 0, true), 'Underbridge')
   for (const s of [-1, 1]) {
-    assert.equal(district(18, 0, 7 * s), s > 0 ? 'Dispatch' : 'Rescue')
+    assert.equal(district(18, 0, 7 * s, true), s > 0 ? 'Dispatch' : 'Rescue')
     for (const offset of [-0.51, 0, 0.51]) {
       const p = { x: 7 * s + offset, z: 4 * s }
       move(p, 0, -8 * s)
@@ -52,7 +52,7 @@ test('both Canopy lodges connect three approaches and block movement through the
       assert.equal(q.x, 7 * s)
       assert.ok(free(q.x, q.z))
     }
-    const p = { x: 7 * s, z: 0 }
+    const p = { x: 7 * s, z: 0, under: true }
     move(p, -12 * s, 0)
     assert.ok(Math.abs(p.x * s - (4.58 + R)) < 0.00001)
     assert.ok(free(p.x, p.z))
@@ -67,7 +67,7 @@ test('opposite Canopy windows have a standing sightline with cover below it', ()
   newGame(18)
   for (const s of [-1, 1]) {
     for (const z of [-1, 0, 1]) {
-      const p = { x: s * 7, z, duck: 0 }
+      const p = { x: s * 7, z, under: true, duck: 0 }
       assert.ok(wall(p.x, eye(p), z, -s, 0, 0) > 14)
       p.duck = 1
       assert.ok(Math.abs(wall(p.x, eye(p), z, -s, 0, 0) - 2.42) < 0.001)
@@ -85,7 +85,7 @@ test('bots take both rows of the side door instead of detouring to a trail entra
         target = add(g, 'b', 'Player', 0)
       Object.assign(bot, { x: 11 * s, z: z * s, think: 0, shield: 0 })
       // Spawn protection keeps the bot in pursuit instead of strafing to fire.
-      Object.assign(target, { x: 7 * s, z: z * s, shield: 5 })
+      Object.assign(target, { x: 7 * s, z: z * s, under: true, shield: 5 })
       for (let i = 0; i < 22; i++) tick(g, 0.05)
       assert.ok(Math.abs(bot.x - target.x) < 0.25)
       assert.equal(bot.z, target.z)
@@ -97,8 +97,8 @@ test('bots aim through the open lodge windows and retain chest aim in the open',
     const g = newGame(18),
       bot = add(g, 'a', 'Bot', 0, true),
       target = add(g, 'b', 'Player', 0)
-    Object.assign(bot, { x: 6, z, yaw: -Math.PI / 2, shield: 0 })
-    Object.assign(target, { x: -6, z, shield: 0 })
+    Object.assign(bot, { x: 6, z, under: z === 0, yaw: -Math.PI / 2, shield: 0 })
+    Object.assign(target, { x: -6, z, under: z === 0, shield: 0 })
     tick(g, 0.01)
     assert.equal(bot.focus, target.id)
     assert.ok(wall(6, EYE, z, -1, Math.tan(bot.pitch), 0) > 12)

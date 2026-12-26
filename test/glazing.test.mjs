@@ -7,8 +7,8 @@ import { windows, pierce } from '../src/windows.mjs'
 import { glazing } from '../src/glazing.mjs'
 import { highlight } from '../src/highlight.mjs'
 
-test('the 14 windows accept shots from either side only inside the aperture', () => {
-  const expected = { 0: 2, 13: 4, 18: 2, 22: 6 }
+test('the 18 windows accept shots from either side only inside the aperture', () => {
+  const expected = { 0: 2, 13: 4, 18: 6, 22: 6 }
   for (let i = 0; i < 28; i++) {
     activate(i)
     const panes = windows(blocks)
@@ -39,8 +39,8 @@ function duel() {
   const g = newGame(18)
   const p = add(g, 'a', 'Scout'),
     q = add(g, 'b', 'Ranger')
-  Object.assign(p, { x: -6, z: 0, yaw: Math.PI / 2, pitch: 0.008, shield: 0 })
-  Object.assign(q, { x: 6, z: 0, shield: 0 })
+  Object.assign(p, { x: -6, z: 0, under: true, yaw: Math.PI / 2, pitch: 0.008, shield: 0 })
+  Object.assign(q, { x: 6, z: 0, under: true, shield: 0 })
   p.input.ads = true
   return { g, p, q }
 }
@@ -55,9 +55,9 @@ test('one shot through Canopy hits a player and persists both holes across packe
   assert.ok(q.hp < 100)
   assert.equal(e.glass.length, 2)
   assert.deepEqual(remote(g).events[0].glass, e.glass)
-  assert.equal(snapshot(g).broken, 3)
+  assert.equal(snapshot(g).broken, 48)
   const late = remote(g, e.n)
-  assert.equal(late.broken, 3)
+  assert.equal(late.broken, 48)
   assert.equal(late.events.length, 0)
   p.cool = 0
   tick(g, 0.03)
@@ -81,7 +81,7 @@ test('cover and victims truncate the shot, and missed shots still send glass', (
   p.cool = 0
   q.x = 0
   tick(g, 0.03)
-  assert.equal(g.broken, 1)
+  assert.equal(g.broken, 16)
   assert.equal(g.events.at(-1).hit, q.id)
   p.cool = 0
   q.z = 1.2
@@ -89,7 +89,7 @@ test('cover and victims truncate the shot, and missed shots still send glass', (
   const miss = remote(g).events.at(-1)
   assert.equal(miss.hit, undefined)
   assert.equal(miss.glass.length, 1)
-  assert.equal(g.broken, 3)
+  assert.equal(g.broken, 48)
 })
 
 test('a shotgun replay restores the panes and breaks them on impact even if a later pellet kills', (t) => {
@@ -121,7 +121,7 @@ test('a shotgun replay restores the panes and breaks them on impact even if a la
     }
     if (frame.hit) {
       hit = true
-      assert.equal(frame.scene.broken, 3)
+      assert.equal(frame.scene.broken, 48)
       assert.equal(frame.e.glass.length, 2)
     }
   }
@@ -137,17 +137,17 @@ test('glass is one bounded draw, including overlapping impacts, then drops the f
     const { geometry, material } = mesh
     assert.equal(scene.children.length, 1)
     const strikes = [
-      [0, 0, 180, 1],
-      [1, 170, 120, 1],
+      [4, 0, 180, 1],
+      [5, 170, 120, 1],
     ]
     for (let i = 0; i < 8; i++) assert.equal(batch.hit(strikes, { x: 7, z: 0 }).x, 4.44)
-    batch.advance(3, 0.03, scene)
-    assert.equal(material.uniforms.broken.value, 3)
-    assert.ok(geometry.drawRange.count > 12)
+    batch.advance(48, 0.03, scene)
+    assert.equal(material.uniforms.broken.value, 48)
+    assert.ok(geometry.drawRange.count > 36)
     assert.equal(geometry.drawRange.count, geometry.attributes.position.count)
-    for (let i = 0; i < 40; i++) batch.advance(3, 0.03, scene)
+    for (let i = 0; i < 40; i++) batch.advance(48, 0.03, scene)
     assert.ok(geometry.attributes.position.array.every(Number.isFinite))
-    assert.equal(geometry.drawRange.count, 12)
+    assert.equal(geometry.drawRange.count, 36)
     batch.advance(0, 0.01, scene)
     assert.equal(material.uniforms.broken.value, 0)
   }

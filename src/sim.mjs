@@ -20,7 +20,7 @@ const inside = (x, z) => crossing && x >= crossing.l && x <= crossing.r && z >= 
 function blocksPath(o, lower) {
   if (o.type === 'deck') return false
   if (o.railing) return !lower
-  if (o.type === 'abutment') return lower
+  if (o.downstairs || o.type === 'abutment') return lower
   return !o.base
 }
 export function free(x, z, r = R, under) {
@@ -32,7 +32,7 @@ export function free(x, z, r = R, under) {
           ? (x - o.x) ** 2 + (z - o.z) ** 2 < (o.w / 2 + r) ** 2
           : x > o.l - r && x < o.r + r && z > o.t - r && z < o.b + r),
     )
-  return clear(below(z, under)) || !!(under == null && inside(x, z) && clear(true))
+  return clear(below(z, under, x)) || !!(under == null && inside(x, z) && clear(true))
 }
 // Sweep the player's full radius along each axis. Checking only the final
 // position allowed a long step to pass a thin obstacle or skim a curved wall.
@@ -58,7 +58,7 @@ function sweep(start, side, delta, horizontal, lower) {
   return end
 }
 export function move(p, dx, dz) {
-  const lower = below(p.z, p.under)
+  const lower = below(p.z, p.under, p.x)
   p.x = sweep(p.x, p.z, dx, true, lower)
   p.z = sweep(p.z, p.x, dz, false, lower)
   if (crossing) p.under = !!(lower && inside(p.x, p.z))
@@ -88,7 +88,7 @@ export function walk(p, i, dt) {
   runUp(p, i.run && i.f > 0.55 && !i.ads && !i.fire && !i.crouch, (p.x - x) * s - (p.z - z) * c)
 }
 // Slab intersection shared by hitscan shots, visibility and movement validation.
-export function wall(x, y, z, dx, dy, dz, moving = false, lower = below(z)) {
+export function wall(x, y, z, dx, dy, dz, moving = false, lower = below(z, undefined, x)) {
   let best = 110
   dx = dx || 1e-10
   dz = dz || 1e-10
@@ -241,7 +241,7 @@ export function activate(index) {
     ]) {
       const x = p.x + dx,
         z = p.z + dz
-      const q = grid.get(tileKey(x, z, below(p.z, p.under) && inside(x, z)))
+      const q = grid.get(tileKey(x, z, below(p.z, p.under, p.x) && inside(x, z)))
       if (q) p.near.push(q)
     }
   }
@@ -739,7 +739,7 @@ export function accept(p, m, elapsed, defer = false) {
   const earned = 9 * clamp(elapsed, 0, 0.4)
   const travel = Math.min(3.7, p.travel + earned)
   const cost = d / speed(p)
-  const lower = below(p.z, p.under)
+  const lower = below(p.z, p.under, p.x)
   const under = !!(lower && inside(m.x, m.z))
   // A regular update can include one 90 ms frame plus just under 1/30 s
   // accumulated since the previous send, at 8.5 m/s sprint speed.

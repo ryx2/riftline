@@ -2,7 +2,15 @@
 // the same active layout on both peers, including when scrubbing a replay.
 let floors = []
 export let crossing
-export const below = (z, under) => crossing && (under || z < crossing.t || z > crossing.b)
+// At a bridge end a ramp may share the facade with a street entrance.
+// Only the approach in line with the ramp leads onto the upper deck.
+export function below(z, under, x) {
+  if (!crossing) return
+  if (under || z < crossing.t || z > crossing.b) return true
+  const a = crossing.access
+  if (a && (x < crossing.l || x > crossing.r)) return Math.abs(z - Math.sign(x) * a.offset) > a.width / 2
+  return false
+}
 export function setFloors(blocks) {
   floors = blocks.filter((o) => o.type === 'deck')
   crossing = floors.find((o) => o.crossing)

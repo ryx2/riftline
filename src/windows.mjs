@@ -14,6 +14,9 @@ export function windows(blocks) {
         top = lintel
         z += b.lab * 0.2
         break
+      case 'highSill':
+        top = b.windowTop
+        break
       case 'sill':
         top = 2.2
         break

@@ -78,7 +78,7 @@ export function firstPersonBody(scene, source, mobile) {
       dz = p.z - previousZ
     previousX = p.x
     previousZ = p.z
-    root.position.set(x, ground(x, z, below(p.z, p.under)), z)
+    root.position.set(x, ground(x, z, below(p.z, p.under, p.x)), z)
     root.rotation.y = -p.yaw
     const uniforms = skin.material.userData
     uniforms.friendly.value = Number(p.team != null)
@@ -98,7 +98,7 @@ export function firstPersonBody(scene, source, mobile) {
     const beam = mobile
       ? (directAt(arena.userData.skyLight, p.x, p.z) ?? sunlight(p.x, p.z, sun, p.under))
       : 1
-    feet.add(actor, sun, beam, camera, below(p.z, p.under))
+    feet.add(actor, sun, beam, camera, below(p.z, p.under, p.x))
     arena.userData.track?.(actor, p, plant, slide > 0.2, jump)
     arena.userData.reflectPlayer?.(actor, camera)
   }

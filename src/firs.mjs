@@ -68,7 +68,7 @@ export function firs(root, bark, mobile, seed, winter = false) {
     )
   }
   const sprays = surface(root, green)
-  function tree(x, z, r, height, near = false) {
+  function tree(x, z, r, height, near = false, clearance = 0) {
     const tint = new T.Color(0xe5dbce)
     const sides = near ? 12 : 7,
       pieces = Math.ceil(height / (near ? 3 : 6))
@@ -94,7 +94,7 @@ export function firs(root, bark, mobile, seed, winter = false) {
         }
       }
     }
-    const base = near ? 4.35 + random() * 1.4 : 1.4 + random() * 4.3
+    const base = Math.max(clearance, near ? 4.35 + random() * 1.4 : 1.4 + random() * 4.3)
     const count = near ? (mobile ? 46 : 65) : mobile ? 32 : 43
     const breadth = near ? 4.35 : 3.76
     const color = new T.Color(random() > 0.5 ? 0xc4c8cf : 0xe6d4ba)
@@ -109,6 +109,9 @@ export function firs(root, bark, mobile, seed, winter = false) {
       const roll = random() * 0.85 - 0.425
       const side = span * (0.33 + random() * 0.16)
       const light = 0.65 + random() * 0.52
+      // Trim the entire bough if either outer tip or either inner corner
+      // hangs below the walkway clearance. Leave the forest seed intact.
+      if (clearance && up + Math.min(0, span * tilt) - side * (Math.abs(roll) + 0.66) < clearance) continue
       for (let end = 0; end <= 1; end++) {
         for (let k = -1; k <= 1; k++) {
           const offset = k * side
