@@ -59,7 +59,7 @@ const hood = opticGeometry()
 const lensGeo = new T.ShapeGeometry(new T.Shape(hoodProfile(0.046, 0.215).getPoints()))
 const socket = new T.CylinderGeometry(0.5, 0.5, 1, 6)
 
-export function weapon(root, index, pack, texture, display = false) {
+export function weapon(root, index, pack, texture, display = false, flash) {
   const g = new T.Group()
   root.add(g)
   const { type, len, color: c, name } = guns[index]
@@ -240,9 +240,7 @@ export function weapon(root, index, pack, texture, display = false) {
   const grip = pistol ? -0.275 : Math.max(-len * 0.69, -0.55)
   fieldKit(g, grip, pack, texture, metal, body, oval, bevel)
   metal.end()
-  const flash = new T.Mesh(new T.ConeGeometry(0.09, 0.31, 8), new T.MeshBasicMaterial({ color: 0xffdd88 }))
-  flash.position.set(0, 0, -len - 0.37)
-  flash.rotation.x = -pi / 2
+  flash.position.set(0, 0.005, -len - 0.295)
   g.add(flash)
   return { g, flash }
 }

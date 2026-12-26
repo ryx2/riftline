@@ -1,3 +1,4 @@
+import { loadOperators, poseOperator } from './operator.mjs'
 import { observatory } from './observatory.mjs'
 import { props } from './props.mjs'
 import { weapon } from './weapon.mjs'
@@ -675,7 +676,8 @@ function world(scene, index, mobile) {
   for (const batch of Object.values(batches)) batch.end()
   far.end()
 }
-function ranger(root) {
+// Lightweight fallback when an asset request fails.
+function fallbackOperator(root) {
   let g = group(root),
     b = pack(g),
     legs = []
@@ -722,17 +724,87 @@ function ranger(root) {
   b(0.095, 1.45, -0.64, 0.1, 0.13, 0.14, ink)
   b(0.095, 1.12, -0.55, 0.12, 0.26, 0.14, ink)
   b.end()
-  const tag = new T.Mesh(
-    new T.PlaneGeometry(0.38, 0.19),
-    new T.MeshBasicMaterial({ color: 0xff4618, side: T.DoubleSide }),
+  return { g, legs }
+}
+
+// Camera-facing puffs and hot streaks share a single additive sprite map.
+function flareTexture() {
+  return texture(128, 128, (c) => {
+    c.translate(64, 64)
+    const haze = c.createRadialGradient(0, 0, 0, 0, 0, 64)
+    haze.addColorStop(0, '#fffffb')
+    haze.addColorStop(0.13, '#fff0b8')
+    haze.addColorStop(0.31, '#ffab4299')
+    haze.addColorStop(0.68, '#ff660e28')
+    haze.addColorStop(1, '#ff610000')
+    c.fillStyle = haze
+    c.fillRect(-64, -64, 128, 128)
+    c.fillStyle = '#ffdb9188'
+    for (let i = 0; i < 12; i++) {
+      c.rotate(2.4)
+      c.beginPath()
+      c.moveTo(-3, 1)
+      c.lineTo(0, -24 - ((i * 23) % 38))
+      c.lineTo(4, 2)
+      c.fill()
+    }
+  })
+}
+function flashSprite(map) {
+  return new T.Sprite(
+    new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending }),
   )
-  tag.position.y = 2.2
-  g.add(tag)
-  const glow = new T.Mesh(orb, new T.MeshBasicMaterial({ color: 0xffca39 }))
-  glow.position.set(0.095, 1.3, -1.33)
-  glow.scale.set(0.2, 0.2, 0.44)
-  g.add(glow)
-  return { g, legs, tag, glow }
+}
+
+function opponents(scene, mobile, puffMap, flare) {
+  const shadowMat = new T.MeshBasicMaterial({
+    color: 0x1b100b,
+    map: puffMap,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  })
+  const shadowGeo = new T.PlaneGeometry(1.43, 0.97).rotateX(-Math.PI / 2)
+  const marker = new T.PlaneGeometry(0.105, 0.105)
+  const slots = Array.from({ length: 7 }, () => {
+    const g = group(scene)
+    g.visible = false
+    const tag = new T.Mesh(marker, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    tag.position.y = 2.075
+    const contact = new T.Mesh(shadowGeo, shadowMat)
+    contact.position.y = 0.013
+    const glow = flashSprite(flare)
+    glow.visible = false
+    g.add(tag, contact)
+    return { g, tag, glow }
+  })
+  const fallback = () => {
+    for (const slot of slots) {
+      slot.simple = fallbackOperator(slot.g)
+      if (mobile)
+        slot.simple.g.traverse((node) => {
+          node.castShadow = false
+        })
+      slot.g.add(slot.glow)
+      slot.glow.position.set(0.095, 1.3, -1.33)
+    }
+  }
+  const loading = loadOperators()
+  if (!loading) fallback()
+  else
+    slots.ready = loading.then(
+      (source) => {
+        slots.forEach((slot, i) => {
+          slot.actor = poseOperator(slot.g, source, i, mobile)
+          slot.actor.weapon.add(slot.glow)
+        })
+      },
+      (error) => {
+        console.warn('Using backup character geometry', error)
+        fallback()
+      },
+    )
+  return slots
 }
 export function createView(canvas, mobile) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: !mobile, alpha: false })
@@ -769,7 +841,7 @@ export function createView(canvas, mobile) {
     }
     if (arena.userData.ready) {
       const timeout = setTimeout(reveal, 7000)
-      arena.userData.ready.then(() => {
+      Promise.all([arena.userData.ready, models.ready]).then(() => {
         clearTimeout(timeout)
         reveal()
       })
@@ -799,13 +871,7 @@ export function createView(canvas, mobile) {
   const muzzle = new T.PointLight(0xffac49, 0, 3)
   muzzle.position.set(0, 0.18, -1.36)
   hands.add(muzzle)
-  const models = Array.from({ length: 7 }, () => ranger(scene)),
-    weapons = []
-  if (mobile)
-    for (const model of models)
-      model.g.traverse((obj) => {
-        obj.castShadow = false
-      })
+  const weapons = []
   // A fixed-size pool keeps dust impacts allocation-free during sustained fire.
   const puffMap = texture(64, 64, (c) => {
     const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32)
@@ -814,6 +880,8 @@ export function createView(canvas, mobile) {
     c.fillStyle = grad
     c.fillRect(0, 0, 64, 64)
   })
+  const flare = flareTexture()
+  const models = opponents(scene, mobile, puffMap, flare)
   const impacts = Array.from({ length: mobile ? 8 : 18 }, () => {
     const sprite = new T.Sprite(
       new T.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false, color: 0xe3d6be }),
@@ -909,20 +977,35 @@ export function createView(canvas, mobile) {
     let j = 0
     for (let p of g.players) {
       if (p === me) continue
-      let { g: m, legs, glow, tag } = models[j++]
-      m.visible = p.hp > 0
+      const { g: m, actor, simple, glow, tag } = models[j++]
       const jump = m.userData.id !== p.id || m.userData.life !== p.life
-      let moving = Math.hypot(p.x - m.position.x, p.z - m.position.z) > 0.04
-      m.position.lerp(new T.Vector3(p.x, 0, p.z), jump ? 1 : accel)
+      const dx = (p.x - m.position.x) * (jump ? 1 : accel)
+      const dz = (p.z - m.position.z) * (jump ? 1 : accel)
+      m.position.x += dx
+      m.position.z += dz
       m.rotation.y += angle(-p.yaw - m.rotation.y) * (jump ? 1 : accel)
-      legs[0].rotation.x = moving ? Math.sin(performance.now() * 0.014) * 0.6 : 0
-      legs[1].rotation.x = -legs[0].rotation.x
-      glow.visible = p.cool > guns[p.gun].rate - 0.05
-      tag.visible = sight(me, p)
+      m.visible = p.hp > 0 || (!!actor && !actor.fallen && !jump)
+      if (actor && m.visible) {
+        actor.update(g, p, dt, dx, dz, jump)
+        glow.position.set(0, 0.012, actor.weapon.userData.muzzle)
+      } else if (simple) {
+        const moving = Math.hypot(dx, dz) > 0.008
+        simple.legs[0].rotation.x = moving ? Math.sin(performance.now() * 0.014) * 0.6 : 0
+        simple.legs[1].rotation.x = -simple.legs[0].rotation.x
+      }
+      if (!jump && m.userData.shots !== p.shots) {
+        m.userData.flash = 0.061
+        glow.material.rotation = Math.random() * Math.PI
+        glow.scale.setScalar(0.46 + Math.random() * 0.32)
+      }
+      glow.visible = p.hp > 0 && !jump && m.userData.flash > 0
+      m.userData.flash = glow.visible ? m.userData.flash - dt : 0
+      m.userData.shots = p.shots
+      tag.visible = p.hp > 0 && sight(me, p)
       tag.material.color.setHex(p.shield ? 0x50edff : 0xff4516)
-      tag.quaternion.copy(camera.quaternion)
+      // Remove the parent's yaw before billboarding so the marker stays legible.
+      tag.quaternion.copy(m.quaternion).invert().multiply(camera.quaternion)
       tag.rotateZ(Math.PI / 4)
-      tag.scale.set(0.42, 0.84, 1)
       m.userData.id = p.id
       m.userData.life = p.life
     }
@@ -947,7 +1030,7 @@ export function createView(canvas, mobile) {
     key.intensity = sun.intensity * 0.84
     hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
 
-    weapons[me.gun] ??= weapon(hands, me.gun, pack, texture)
+    weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, flashSprite(flare))
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash } = weapons[me.gun],
       bob = speed * (1 - zoom),
@@ -971,7 +1054,10 @@ export function createView(canvas, mobile) {
     )
     muzzle.intensity = kick > 0.67 ? 1.4 : 0
     flash.visible = kick > 0.67
-    flash.rotation.y = Math.random() * 6
+    if (flash.visible) {
+      flash.material.rotation = Math.random() * Math.PI
+      flash.scale.setScalar(guns[me.gun].type === 'Pistol' ? 0.245 : 0.37)
+    }
     kick = Math.max(0, kick - dt * 10)
     if (me.hp) {
       renderer.clearDepth()

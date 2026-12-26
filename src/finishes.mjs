@@ -3,7 +3,7 @@ import * as T from 'three'
 // One tile for every gun and glove. Mip levels keep the tiny scratches and weave
 // from turning into moving noise as the inspection model rotates.
 let tile
-function finishTile() {
+export function finishTile() {
   if (tile) return tile
   const size = 512
   const data = new Uint8ClampedArray(size * size * 4)
