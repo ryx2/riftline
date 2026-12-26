@@ -762,3 +762,66 @@
     padding: 4px;
   }
 }
+#modeGrid button:last-child {
+  grid-column: 1/-1;
+  background: linear-gradient(110deg, #17415a, #132434);
+}
+#roster [data-squad] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  padding: 5px 8px;
+  border: 0;
+  border-left: 3px solid #59dfff;
+  background: #183949;
+  height: auto;
+}
+#roster [data-squad='1'] {
+  border-color: #ff8958;
+  background: #442822;
+}
+#roster strong {
+  grid-column: 1/-1;
+  font-size: 10px;
+  color: #59dfff;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#roster [data-squad='1'] strong {
+  color: #ff986f;
+}
+#roster button strong::after {
+  content: ' ⇄';
+}
+#waypoint {
+  position: absolute;
+  top: calc(2% + min(3.15vw, 31px) + 23px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 4px 12px;
+  background: linear-gradient(90deg, transparent, #06121be6 12% 88%, transparent);
+  border-bottom: 2px solid;
+  white-space: nowrap;
+  text-transform: uppercase;
+  font-size: clamp(10px, 1vw, 13px);
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+#bearing {
+  rotate: -90deg;
+  font-size: 1.25em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #waypoint {
+    top: calc(7% + 23px);
+  }
+}
+#modeGrid button,
+#botGrid button {
+  transition: none;
+}

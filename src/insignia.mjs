@@ -28,4 +28,4 @@ export const perkIcon = (n) =>
       n
     ],
   )
-export const modeIcon = (n) => icon(['clash', 'rank', 'single', 'bolt'][n])
+export const modeIcon = (n) => icon(['clash', 'rank', 'single', 'bolt', 'signal'][n])

@@ -1,3 +1,5 @@
+import { beacon } from './beacon.mjs'
+import { allies } from './relay.mjs'
 import { contacts } from './contact.mjs'
 import { apron, harbor } from './harbor.mjs'
 import { metro } from './metro.mjs'
@@ -768,6 +770,7 @@ export function createView(canvas, mobile) {
     hands = new T.Scene(),
     camera = new T.PerspectiveCamera(72, 1, 0.035, 160),
     cam2 = new T.PerspectiveCamera(60, 1, 0.02, 5)
+  const updateZone = beacon(scene)
   const compose = lighting(renderer, mobile, camera)
   let sunWeight = 1
   const sun = light(scene, true)
@@ -934,6 +937,7 @@ export function createView(canvas, mobile) {
   }
   function draw(g, me, i, dt) {
     setMap(g.map)
+    updateZone(g.relay, me)
     if (arena.userData.flags) for (const flag of arena.userData.flags) flag.value += dt
     if (arena.userData.dish)
       arena.userData.dish.rotation.y = 2.48 + Math.sin(performance.now() * 0.00028) * 0.61
@@ -1011,10 +1015,11 @@ export function createView(canvas, mobile) {
       m.userData.flash = glow.visible ? m.userData.flash - dt : 0
       m.userData.shots = p.shots
       tag.visible = p.hp > 0 && sight(me, p)
-      tag.material.color.setHex(p.shield ? 0x50edff : 0xff4516)
+      const friendly = allies(me, p)
+      tag.material.color.setHex(friendly ? 0x52e3ff : p.shield ? (g.relay ? 0xffc044 : 0x50edff) : 0xff4516)
       // Remove the parent's yaw before billboarding so the marker stays legible.
       tag.quaternion.copy(m.quaternion).invert().multiply(camera.quaternion)
-      tag.rotateZ(Math.PI / 4)
+      if (!friendly) tag.rotateZ(Math.PI / 4)
       m.userData.id = p.id
       m.userData.life = p.life
     }

@@ -1,3 +1,4 @@
+import { RELAY, RADIUS, allies, hold, relayState, sites, smallerTeam, target } from './relay.mjs'
 import { guns, modes, perks, validIndex } from './catalog.mjs'
 import { maps, layout, REDOUBT } from './maps.mjs'
 export { guns }
@@ -118,9 +119,13 @@ export function activate(index) {
     }
 }
 activate(0)
-export function connectedSpawns() {
+function reachable() {
   const seen = new Set([closest({ x: spawns[0][0], z: spawns[0][1] })])
   for (const n of seen) for (const next of n.near) seen.add(next)
+  return seen
+}
+export function connectedSpawns() {
+  const seen = reachable()
   return spawns.every(([x, z]) => seen.has(closest({ x, z })))
 }
 function closest(p) {
@@ -156,26 +161,43 @@ export function newGame(map = 0, mode = 0) {
   map = validIndex(maps, map)
   mode = validIndex(modes, mode)
   activate(map)
-  return { map, mode, players: [], time: modes[mode].time, over: 0, round: 1, events: [], serial: 0 }
+  return {
+    map,
+    mode,
+    ...(mode === RELAY ? { relay: relayState(sites(reachable(), free)) } : {}),
+    players: [],
+    time: modes[mode].time,
+    over: 0,
+    round: 1,
+    events: [],
+    serial: 0,
+  }
 }
 function spawn(g, p) {
   let others = g.players.filter((q) => q !== p && q.hp > 0)
+  const enemies = others.filter((q) => !allies(p, q))
+  const zone = g.relay && target(g.relay)
   let best = -1e9,
     spot
   for (let [x, z] of spawns) {
     let pos = { x, z },
       score =
         Math.random() * 4 +
-        Math.min(40, ...others.map((q) => dist(pos, q))) -
-        others.filter((q) => sight(q, pos)).length * 5
+        Math.min(40, ...enemies.map((q) => dist(pos, q))) -
+        enemies.filter((q) => sight(q, pos)).length * 5
+    if (zone) {
+      score -= Math.abs(dist(pos, zone) - 16) * 1.65
+      if (others.some((q) => dist(pos, q) < 2)) score -= 80
+      if (dist(pos, zone) < 6) score -= 80
+    }
     if (score > best) {
       best = score
       spot = pos
     }
   }
-  const courtyardStart = !others.length && g.map === REDOUBT && p.life === 0
+  const courtyardStart = !zone && !others.length && g.map === REDOUBT && p.life === 0
   if (courtyardStart) spot = { x: -0.36, z: 12.3 }
-  if (!others.length && g.map === 0 && p.life === 0) spot = { x: 0, z: -11.5 }
+  if (!zone && !others.length && g.map === 0 && p.life === 0) spot = { x: 0, z: -11.5 }
   Object.assign(p, spot, {
     hp: 100,
     ammo: Math.ceil(guns[p.gun].clip * (p.perk === 11 ? 1.25 : 1)),
@@ -189,7 +211,7 @@ function spawn(g, p) {
     streak: 0,
     scan: 0,
     life: p.life + 1,
-    yaw: Math.atan2(-spot.x, spot.z),
+    yaw: zone ? Math.atan2(zone.x - spot.x, spot.z - zone.z) : Math.atan2(-spot.x, spot.z),
     pitch: courtyardStart ? 0.063 : 0,
     input: blank(),
     path: [],
@@ -211,6 +233,7 @@ export function add(g, id, name, gun = 0, bot = false, perk = 0) {
     k: 0,
     d: 0,
     shots: 0,
+    ...(g.relay ? { team: smallerTeam(g.players), held: 0 } : {}),
   }
   g.players.push(p)
   spawn(g, p)
@@ -229,11 +252,15 @@ export function bots(g, n) {
     )
 }
 function ai(g, p, dt) {
-  const targets = g.players.filter((q) => q !== p && q.hp > 0).sort((a, b) => dist(a, p) - dist(b, p))
+  const targets = g.players
+    .filter((q) => q !== p && !allies(p, q) && q.hp > 0)
+    .sort((a, b) => dist(a, p) - dist(b, p))
   let q = targets.find((t) => sight(p, t) && !t.shield),
     i = p.input
   i.fire = false
   p.think -= dt
+  const zone = g.relay && target(g.relay)
+  const advance = zone && dist(p, zone) > RADIUS * 0.72
   if (q) {
     if (p.focus !== q.id) {
       p.focus = q.id
@@ -248,18 +275,19 @@ function ai(g, p, dt) {
     i.fire = Math.abs(delta) < 0.11 && p.aimTime > 0.55 && p.aimTime % 2.1 < 1.65
     const side = Math.sin(g.time * 2 + p.gun) * dt * 2,
       step = clamp(d - (guns[p.gun].pellets > 1 ? 3 : 8), -1, 1) * dt * 2.3 * speed(p)
-    move(p, Math.sin(a) * step + Math.cos(a) * side, -Math.cos(a) * step + Math.sin(a) * side)
-  } else if (targets.length) {
-    p.focus = null
+    if (!advance) move(p, Math.sin(a) * step + Math.cos(a) * side, -Math.cos(a) * step + Math.sin(a) * side)
+  } else p.focus = null
+  if (advance || (!zone && !q && targets.length)) {
     if (p.think <= 0) {
-      p.path = route(p, targets[0])
+      p.path = route(p, zone || targets[0])
       p.think = 0.68
     }
     let next = p.path[0]
     if (next) {
       let a = Math.atan2(next.x - p.x, p.z - next.z)
-      p.yaw = a
-      move(p, Math.sin(a) * dt * 3.9 * speed(p), -Math.cos(a) * dt * 3.9 * speed(p))
+      if (!q) p.yaw = a
+      const step = Math.min(dist(p, next), dt * 3.9 * speed(p))
+      move(p, Math.sin(a) * step, -Math.cos(a) * step)
       if (dist(p, next) < 0.12) p.path.shift()
     }
   }
@@ -287,7 +315,7 @@ function shoot(g, p) {
       }
       break
     }
-    if (p.k >= modes[g.mode].limit) break
+    if (!g.relay && p.k >= modes[g.mode].limit) break
   }
 }
 function pellet(g, p, gun, spread, n) {
@@ -300,7 +328,7 @@ function pellet(g, p, gun, spread, n) {
     victim = null,
     head = false
   for (let q of g.players) {
-    if (q === p || q.hp <= 0 || q.shield > 0) continue
+    if (q === p || allies(p, q) || q.hp <= 0 || q.shield > 0) continue
     let x = q.x - p.x,
       z = q.z - p.z,
       t = x * dx + z * dz,
@@ -356,8 +384,10 @@ export function tick(g, dt) {
       g.over = 0
       g.time = modes[g.mode].time
       g.round++
+      if (g.relay) g.relay = relayState(g.relay.zones, g.round)
       g.events = []
       for (let p of g.players) {
+        if (g.relay) p.held = 0
         p.k = p.d = 0
         if (g.mode === 1) p.gun = 0
         spawn(g, p)
@@ -365,6 +395,7 @@ export function tick(g, dt) {
     }
     return
   }
+  dt = Math.min(dt, g.time)
   g.time = Math.max(0, g.time - dt)
   for (let p of g.players) {
     if (p.hp <= 0) {
@@ -388,7 +419,7 @@ export function tick(g, dt) {
     } else if ((i.reload || !p.ammo) && p.ammo < gun.clip) p.reloading = reloadTime(g, p)
     else if ((i.fire || i.tap) && !p.cool) {
       shoot(g, p)
-      if (p.k >= modes[g.mode].limit) {
+      if (!g.relay && p.k >= modes[g.mode].limit) {
         g.over = 8
         break
       }
@@ -396,11 +427,13 @@ export function tick(g, dt) {
     i.tap = false
     i.reload = false
   }
+  if (g.relay) hold(g, dt, modes[g.mode].limit)
   if (g.time <= 0) g.over = 8
 }
 export function snapshot(g) {
   return {
     map: g.map,
+    ...(g.relay ? { relay: structuredClone(g.relay) } : {}),
     mode: g.mode,
     time: g.time,
     over: g.over,

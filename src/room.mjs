@@ -57,6 +57,7 @@ export function room(Peer, code, host, profile, ui) {
     if (done || started) return
     nBots = Math.max(0, Math.min(profile.count || 0, MAX - game.players.length))
     let msg = { type: 'lobby', map: game.map, mode: game.mode, names: game.players.map((p) => p.name), nBots }
+    if (game.relay) msg.teams = game.players.map((p) => p.team)
     ui.lobby(msg)
     for (let c of members.keys()) send(c, msg)
   }
@@ -177,6 +178,15 @@ export function room(Peer, code, host, profile, ui) {
     host,
     code,
     state,
+    switchTeam(index) {
+      if (!host || started || !game.relay) return
+      const p = game.players[index]
+      if (!p) return
+      const others = game.players.filter((q) => q.team !== p.team)
+      if (others.length === MAX / 2) others.at(-1).team = p.team
+      p.team = 1 - p.team
+      lobby()
+    },
     start() {
       if (host && !started) {
         bots(game, nBots)
