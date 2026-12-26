@@ -1,7 +1,8 @@
 import { produce, orchard } from './produce.mjs'
 import * as T from 'three'
 import { wetStreet } from './wet-street.mjs'
-import { fronts, signs, skyline, halos } from './market-art.mjs'
+import { skyline } from './skyline.mjs'
+import { fronts, signs, halos } from './market-art.mjs'
 
 const pi = Math.PI
 const pipe = new T.CylinderGeometry(0.5, 0.5, 1, 10)
@@ -24,7 +25,9 @@ const districts = [
   [0x80aeff, 0x29375c, 6, 8],
 ]
 export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
-  let seed = index * 117
+  // Freeze the original street generator at its first shop. Roof detail
+  // must never move a fixture out of its baked pool of light.
+  let seed = [4241858371, 2205837928, 169817485, 2428764338, 392743895][index - 11]
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const [accent, cloth, levels, start] = districts[index - 11]
   arena.fog = new T.FogExp2(0x23344b, 0.024)
@@ -78,7 +81,7 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
   const front = fronts(arena, mirror, 'shopfronts.webp'),
     sign = signs(arena, mirror, texture)
   const haze = halos(arena, texture)
-  skyline(arena, mirror, texture, rnd)
+  skyline(arena, mirror, texture, index, accent)
   function bulb(x, y, z, tint, diam = 0.31) {
     const color = new T.Color(tint).multiplyScalar(3.6)
     lanterns(x, y, z, diam, 0.46, diam, color, shade)
@@ -226,6 +229,21 @@ export function metro(arena, index, blocks, surfaces, pack, texture, mobile) {
           rot,
           0.14 + rnd() * 0.44,
         )
+        // Exposed party walls are visible where adjacent roof heights
+        // change. These panels sit behind the street face of the next lot.
+        for (const dir of [-1, 1]) {
+          const offset = dir * (width / 2 + 0.016)
+          front(
+            6 + ((side + j + k) % 3),
+            x + nz * offset - nx * 2.6,
+            y + 1.325,
+            z - nx * offset - nz * 2.6,
+            5.1,
+            2.65,
+            rot + (dir * pi) / 2,
+            0.21,
+          )
+        }
         detail(x, y, z, width, 0.14, 0.32, ink, undefined, 0, rot)
       }
       detail(

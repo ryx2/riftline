@@ -106,42 +106,6 @@ export function signs(arena, mirror, texture) {
   })
   return panels(arena, mirror, atlas, 6, 2)
 }
-export function skyline(arena, mirror, texture, rnd) {
-  const city = texture(1024, 1024, (c) => {
-    c.fillStyle = '#152236'
-    c.fillRect(0, 0, 1024, 1024)
-    for (let y = 0; y < 64; y++)
-      for (let x = 0; x < 56; x++) {
-        const value = rnd()
-        c.fillStyle =
-          value < 0.22 ? '#0a1223' : value < 0.85 ? '#1e3242' : value < 0.94 ? '#b0a18c' : '#a6dafb'
-        c.fillRect(x * 18.3, y * 16, 13, 9)
-      }
-  })
-  const towers = panels(arena, mirror, city, 2, 2)
-  for (let i = 0; i < 54; i++) {
-    const a = i * 2.4,
-      d = 38 + rnd() * 31,
-      h = 14 + rnd() * 48
-    const x = Math.sin(a) * d,
-      z = Math.cos(a) * d
-    for (let j = 0; j < 4; j++) {
-      const rot = (j * Math.PI) / 2
-      towers(
-        Math.floor(rnd() * 4),
-        x + 6 * Math.sin(rot),
-        h / 2,
-        z + 6 * Math.cos(rot),
-        12,
-        h,
-        rot,
-        0.15 + rnd() * 0.43,
-      )
-    }
-  }
-  towers.finish()
-}
-
 // Camera-facing light scatter with a small hot core and wide falloff.
 export function halos(arena, texture) {
   const list = []

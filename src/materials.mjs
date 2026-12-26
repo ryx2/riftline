@@ -187,6 +187,7 @@ export function panorama(scene) {
   const uniforms = {
     sky: { value: null },
     turn: { value: new T.Vector2() },
+    city: { value: false },
     brightness: { value: 1 },
   }
   const material = new T.ShaderMaterial({
@@ -207,8 +208,15 @@ export function panorama(scene) {
       varying vec3 ray;
       uniform sampler2D sky;
       uniform float brightness;
+      uniform bool city;
       void main(){
-        gl_FragColor=vec4(texture2D(sky,equirectUv(normalize(ray))).rgb*brightness,1.);
+        vec2 st=equirectUv(normalize(ray));
+        // The photographed city starts at 0.704. Only sample clouds over
+        // the modeled district or a stationary tower peeks through our roofs.
+        float low=city?1.-smoothstep(.53,.78,st.y):0.;
+        if(city)st.y=.71+.58*max(0.,st.y-.5);
+        vec3 skyLight=texture2D(sky,st).rgb*brightness;
+        gl_FragColor=vec4(skyLight+low*vec3(.042,.034,.055),1.);
         #include <colorspace_fragment>
       }`,
   })
@@ -218,7 +226,8 @@ export function panorama(scene) {
   mesh.frustumCulled = false
   mesh.renderOrder = 1000
   scene.add(mesh)
-  return (texture) => {
+  return (texture, city = false) => {
+    uniforms.city.value = city
     uniforms.sky.value = texture
     const angle = scene.backgroundRotation.y
     uniforms.turn.value.set(Math.cos(angle), Math.sin(angle))

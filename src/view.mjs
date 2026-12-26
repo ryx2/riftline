@@ -463,7 +463,7 @@ export function createView(canvas, mobile, onStep) {
       environment = 0.68
     }
     scene.fog = arena.fog
-    setSky(arena.background)
+    setSky(arena.background, region === 2)
   }
   const bounce = new T.PointLight(0xff7f42, 0, 3)
   bounce.position.set(-0.51, 0.48, -0.94)
