@@ -1,4 +1,15 @@
 import * as T from 'three'
+import { PERIOD, target, zoneColor } from './relay.mjs'
+
+// Reserve negative red values in the club's instanced light buffer for
+// the three moving parts. Other fixtures carry their normal RGB values.
+// The street reflection and the main camera share one vertex shader.
+const mirror = -1,
+  meter = -2,
+  crown = -3
+export function bandLight(row) {
+  return new T.Color().setRGB(crown, row, 0)
+}
 
 // Fixed apertures hang under the two inner trusses. The moving mirrors
 // project down the clear lane between the sound desks.
@@ -18,7 +29,16 @@ export function stageLighting() {
   }
   const uniforms = { stageRays: { value: rig }, stageTints: { value: colors } }
   const spin = { value: new T.Vector2() }
-  function update(time) {
+  const clock = { value: 0 }
+  const tint = new T.Color()
+  const control = { value: new T.Vector4() }
+  function update(time, relay, team) {
+    clock.value = time
+    const zone = relay && target(relay)
+    if (zone && zone.x === 0 && zone.z === 0) {
+      tint.set(zoneColor(relay.owner, team))
+      control.value.set(tint.r, tint.g, tint.b, Math.ceil(relay.remaining))
+    } else control.value.set(0, 0, 0, -1)
     spin.value.set(Math.cos(time * 0.42), Math.sin(time * 0.42))
     const phase = time * 0.78
     for (let i = 0; i < count; i++) {
@@ -104,10 +124,11 @@ export function stageLighting() {
     `,
       )
   }
-  return { rig, colors, uniforms, update, spill, shafts, shader, spin }
+  return { rig, colors, uniforms, update, spill, shafts, shader, spin, clock, control }
 }
 
 export const stageUniforms = `
+  uniform vec4 clubControl;
   uniform vec4 stageRays[${count}];
   uniform vec3 stageTints[${count}];
 `
@@ -212,10 +233,13 @@ export function soundStage({ arena, metal, detail, luminous, pipe, haze, lamp, s
       luminous(...at(0.467, 1.178, v), 0.076, 0.027, 0.075, bright(j % 3 ? tint : 0x80efff))
     }
     for (const t of [-1, 1]) {
-      for (let k = 0; k < 26; k++) {
-        const v = (k - 12.5) * 0.126,
-          h = 0.09 + 0.462 * (0.5 + 0.5 * Math.sin(k * 1.224 + s) * Math.cos(k * 0.43))
-        luminous(...at(0.668 * t, 0.402 + h / 2, v), 0.021, h, 0.042, bright(k % 5 ? tint : 0xffbea3))
+      // Count down left to right from either face. Every fifth bar is
+      // taller, making the last few seconds readable across the room.
+      for (let k = 0; k < PERIOD; k++) {
+        const v = ((k + 0.5) / PERIOD - 0.5) * 3.34
+        const second = t === -1 ? k + 1 : PERIOD - k
+        const tag = new T.Color().setRGB(meter, second, s)
+        luminous(...at(0.668 * t, 0.702, v), 0.021, 0.6, 0.061, tag)
       }
     }
     lamp(x, 1.59, z, tint, 1.44, 2.74)
@@ -232,7 +256,7 @@ export function mirrorBall({ stage, bright, luminous, metal, pipe, mobile }) {
   const normal = new T.Euler(0, 0, 0, 'YXZ')
   const rotation = new T.Euler()
   const size = 2 * r * Math.tan((0.5 * Math.PI) / rows)
-  const marker = new T.Color().setRGB(10, 0, 0)
+  const marker = new T.Color().setRGB(mirror, 0, 0)
   metal(0, 4.415, 0, 0.086, 0.48, 0.086, 0x191a25, pipe)
   for (let j = 0; j < rows; j++) {
     const a = ((j + 0.5) / rows - 0.5) * Math.PI
@@ -261,14 +285,34 @@ export function mirrorBall({ stage, bright, luminous, metal, pipe, mobile }) {
   bright.customProgramCacheKey = () => 'club-mirrors'
   bright.onBeforeCompile = (shader) => {
     shader.uniforms.spin = stage.spin
+    shader.uniforms.clubClock = stage.clock
+    shader.uniforms.clubControl = stage.control
     shader.vertexShader =
-      'uniform vec2 spin;\n' +
+      'uniform vec2 spin;uniform float clubClock;uniform vec4 clubControl;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
       vec4 point=instanceMatrix*vec4(transformed,1.);
       vec3 facet=instanceMatrix[3].xyz;
-      if(instanceColor.r>9.){
+      bool taking=clubControl.w>=0.;
+      if(instanceColor.r==${meter}.){
+        float k=instanceColor.g;
+        float ratio;
+        if(taking){
+          float live=step(k,clubControl.w);
+          ratio=mix(.065,mod(k,5.)==0.?1.:.68,live);
+          vColor.xyz=clubControl.rgb*mix(.09,1.32,live);
+        }else{
+          float phase=k*1.47+instanceColor.b;
+          ratio=.55+.36*sin(phase+clubClock*3.4)*cos(k*.42-clubClock*1.94);
+          vColor.xyz=instanceColor.b>0.?vec3(2.5,.069,.36):vec3(.043,1.52,2.41);
+        }
+        point.y=.402+(point.y-.402)*ratio;
+      }else if(instanceColor.r==${crown}.){
+        float band=instanceColor.g;
+        vec3 original=band==0.?vec3(2.95,.053,.444):band==1.?vec3(3.,.788,.035):vec3(.279,2.59,3.);
+        vColor.xyz=taking?clubControl.rgb*(1.48-.28*band):original;
+      }else if(instanceColor.r==${mirror}.){
         mat2 turn=mat2(spin.x,spin.y,-spin.y,spin.x);
         // Taper each row to the latitude above and below its centre.
         float y=facet.y-${center};

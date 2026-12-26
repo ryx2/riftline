@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Color, Group, Texture, Vector3, Raycaster } from 'three'
+import { RELAY, PERIOD, zoneColor } from '../src/relay.mjs'
 import { stageLighting } from '../src/afterglow.mjs'
 import { layout, layoutVersions } from '../src/maps.mjs'
 import { newGame, move, free, wall, EYE, R } from '../src/sim.mjs'
@@ -19,6 +20,17 @@ test('Afterglow desk rims and speaker cabinets stop movement and shots at their 
       })
     metro(root, 14, layout(14), landscape(root, 2, mobile), pack, texture, mobile)
     root.updateMatrixWorld(true)
+    const seconds = Array(PERIOD).fill(0)
+    const rings = [0, 0, 0]
+    root.traverse(({ instanceColor: tags }) => {
+      if (!tags) return
+      for (let i = 0; i < tags.count; i++) {
+        if (tags.getX(i) === -2) seconds[tags.getY(i) - 1]++
+        if (tags.getX(i) === -3) rings[tags.getY(i)]++
+      }
+    })
+    assert.deepEqual(seconds, Array(PERIOD).fill(4))
+    assert.deepEqual(rings, [32, 32, 32])
     const haze = root.userData.haze
     assert.equal(haze.geometry.attributes.stageIndex.array.filter((t) => t > 0).length, 6)
     for (const s of [-1, 1]) {
@@ -77,4 +89,29 @@ test('stage shafts, projected spots and operator lighting follow the same replay
     stage.rig.map((p) => p.toArray()),
     original,
   )
+})
+
+test('Afterglow rings and desk countdown track the local Relay team only at center', () => {
+  const { relay } = newGame(14, RELAY)
+  const stage = stageLighting()
+  for (const team of [0, 1]) {
+    for (const owner of [-1, 0, 1, -2]) {
+      relay.owner = owner
+      for (const remaining of [PERIOD, 16.2, 5, 0.01]) {
+        relay.remaining = remaining
+        stage.update(2, relay, team)
+        const { x, y, z, w } = stage.control.value
+        assert.equal(new Color().setRGB(x, y, z).getHex(), new Color(zoneColor(owner, team)).getHex())
+        assert.equal(w, Math.ceil(remaining))
+      }
+    }
+  }
+  relay.index = 1
+  stage.update(3, relay, 0)
+  assert.equal(stage.control.value.w, -1)
+  relay.index = 0
+  stage.update(4, relay, 0)
+  assert.equal(stage.control.value.w, 1)
+  stage.update(5)
+  assert.equal(stage.control.value.w, -1)
 })

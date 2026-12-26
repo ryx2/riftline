@@ -607,7 +607,7 @@ export function createView(canvas, mobile, onStep) {
       round = g.round
     }
     updateZone(g.relay, me)
-    arena.userData.stage?.update(-g.time)
+    arena.userData.stage?.update(-g.time, g.relay, me.team)
     arena.userData.lift?.(-g.time)
     arena.userData.airborne?.(-g.time)
     if (arena.userData.sceneryTime) arena.userData.sceneryTime.value = -g.time

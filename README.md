@@ -43,6 +43,8 @@ Every third elimination in a life grants an eight-second radar scan. Signal redu
 
 [Afterglow](src/assets/map14.webp) puts a dance floor between two streets. Use the mixing desks for crouch cover, shoot through either service window or circle behind the speakers. Six stage lights move across the floor, weapons and uniforms. The rotating mirror ball uses angled tiles with simulated reflections.
 
+When Relay lands on the dance floor, the [ceiling rings](docs/afterglow-relay.jpg) turn cyan for your side, orange for opponents, gold for contested or white for empty. Each lit bar on the desks represents one second left. Taller bars mark five seconds. When the objective moves to the street, the desks switch back to animated equalizers. [Watch a staged capture](docs/afterglow.mp4) with the phone renderer, in-game audio and the HUD hidden.
+
 [Canopy](src/assets/map18.webp) has two playable ground floors. Enter Dispatch or Rescue through either trail door or the side entrance. Stand at the open windows to watch the bridge crossing, then crouch to reload behind the sill. Listen for the switch from grass to boards when someone enters. [Watch a staged duel between the lodges](docs/canopy.mp4) with the phone renderer and in-game audio. The upper floors and bridge remain closed.
 
 [Mayday](src/assets/map27.webp) starts Relay inside a wrecked cargo plane. Sprint through the torn ends, cross between the cargo doors or flank around the two detached engines. The pallets stop low shots. Stand to fire over them. [Watch a scripted run through the hold](docs/mayday.mp4) using the phone renderer with the HUD hidden and sound off.
