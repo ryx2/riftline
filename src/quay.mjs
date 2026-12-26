@@ -148,7 +148,7 @@ export function portSigns(image, index) {
   const labels = {
     22: [
       ['CARGO RAIL', '308', 'HEAVY  ELECTRIC'],
-      ['NORTH YARD', 'R8', 'FREIGHT  DIVISION'],
+      ['NORTH YARD', 'R8', 'MAIL   EXPRESS'],
     ],
     23: [
       ['TIDAL   PORT', '07', 'OVERHEAD  TRANSFER'],
@@ -177,6 +177,17 @@ export function portSigns(image, index) {
     ctx.fillRect(28, 256, 456, 5)
     ctx.font = 'bold 25px monospace'
     ctx.fillText(caption, 256, 301)
+    if (index === 22 && i) {
+      ctx.strokeStyle = '#e6bc6b'
+      ctx.lineWidth = 4
+      ctx.strokeRect(13, 12, 486, 318)
+      ctx.fillStyle = '#deac57'
+      for (let k = 0; k < 4; k++) {
+        const len = 78 - 13 * k
+        ctx.fillRect(111 - len, 124 + k * 23, len, 13)
+        ctx.fillRect(401, 124 + k * 23, len, 13)
+      }
+    }
     for (let n = 0; n < 3000; n++) {
       ctx.fillStyle = n % 3 ? '#2a130e52' : '#dac8af69'
       ctx.fillRect(rand() * 512, rand() * 342, rand() * 5, rand() * 2)

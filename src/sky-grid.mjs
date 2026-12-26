@@ -25,6 +25,7 @@ export function sunPosition(index) {
     case 3:
       return [[26, 16, -21, 29, -25][index - 16], 24, 13]
     case 4:
-      return [28, 19, 3]
+      // Rake daylight through the loading door and across the mail racks.
+      return index === 22 ? [18, 17, 28] : [28, 19, 3]
   }
 }

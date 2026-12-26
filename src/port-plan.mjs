@@ -1,3 +1,4 @@
+import { mailPlan } from './mail-plan.mjs'
 import { embankment } from './elevation.mjs'
 
 export function portPlan(index, box, blocks) {
@@ -9,16 +10,16 @@ export function portPlan(index, box, blocks) {
     box(-8.25, 0, 12, 3.04, 3.78, 'engine')
     box(-5.1, 0, 3.9, 3.04, 4.55, 'cabRoof')
     blocks.at(-1).base = 3.78
-    box(8.85, 0, 13.2, 2.68, 3.7, 'flatcar')
-    box(5.63, 0, 6.4, 2.52, 6.27, 'stack')
-    blocks.at(-1).base = 3.7
+    mailPlan(box, blocks)
     for (const s of [-1, 1]) {
       stores(-14.2 * s, -10.9 * s, 9.3, 4.3)
       cargo(-3.2 * s, -10 * s, 2.4, 7.2)
-      cargo(10.4 * s, -6.8 * s, 8.5, 2.4)
+      if (s === 1) cargo(11.7, -7.14, 7.4, 2.4)
+      else cargo(-10.4, 6.8, 8.5, 2.4)
       goods(15.8 * s, -11.5 * s)
       goods(1.4 * s, -6.3 * s, 2.5)
-      goods(-11.2 * s, -5.4 * s)
+      if (s === 1) goods(-11.2, -5.4)
+      else goods(8.4, 6.6)
       goods(-18 * s, 3.6 * s)
       // Stacked cargo bridges the outside lane, leaving shelter underneath.
       box(2.55 * s, -10 * s, 13.4, 2.41, 5.1, 'span')
