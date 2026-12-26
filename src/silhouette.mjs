@@ -72,17 +72,57 @@ export function shadowBody(source) {
   return geometry
 }
 
-export function silhouettes(scene) {
-  const target = new T.WebGLRenderTarget(tile * cells.x, tile * cells.y, { depthBuffer: false })
+// The same skinned proxy supplies daytime shadows and rainy reflections.
+// Each pass has its own culling and instance list.
+export const skinPose = `
+   vec3 joint(int index,vec3 pos){
+      ivec2 uv=ivec2(index*4,gl_InstanceID);
+      mat4 m=mat4(texelFetch(bones,uv,0),texelFetch(bones,uv+ivec2(1,0),0),
+                  texelFetch(bones,uv+ivec2(2,0),0),texelFetch(bones,uv+ivec2(3,0),0));
+      return (m*vec4(pos,1.)).xyz;
+   }
+   vec3 skinPose(){
+      vec3 p=position;
+      if(links.x==15.)p.z*=frame.z;
+      vec3 world=joint(int(links.x),p);
+      if(links.z<.999)world=mix(joint(int(links.y),p),world,links.z);
+      return world;
+   }
+`
+export function poseBatch() {
+  const geometry = new T.InstancedBufferGeometry()
+  geometry.instanceCount = 0
   const matrices = new Float32Array(slots * joints * 16)
   const bones = new T.DataTexture(matrices, joints * 4, slots, T.RGBAFormat, T.FloatType)
   const frames = new T.InstancedBufferAttribute(new Float32Array(slots * 4), 4).setUsage(T.DynamicDrawUsage)
+  function write(actor, n) {
+    if (!geometry.hasAttribute('links')) {
+      const src = shadowBody(actor.contact.shadowSource ?? actor.skin.geometry)
+      geometry.setAttribute('position', src.attributes.position)
+      geometry.setAttribute('links', src.attributes.links)
+      geometry.setAttribute('frame', frames)
+      geometry.setIndex(src.index)
+    }
+    const { skeleton } = actor.skin
+    skeleton.update()
+    const offset = n * joints * 16
+    matrices.set(skeleton.boneMatrices.subarray(0, 15 * 16), offset)
+    actor.weapon.matrixWorld.toArray(matrices, offset + 15 * 16)
+    const length = Math.max(0.23, -actor.weapon.userData.muzzle - 0.062)
+    return length
+  }
+  return { geometry, bones, frames, write, slots }
+}
+
+export function silhouettes(scene) {
+  const target = new T.WebGLRenderTarget(tile * cells.x, tile * cells.y, { depthBuffer: false })
+  const { geometry, bones, frames, write } = poseBatch()
   const projection = new T.Vector2()
   const rigScene = new T.Scene()
   rigScene.background = new T.Color(0)
   const eye = new T.Camera()
   const mask = new T.Mesh(
-    new T.InstancedBufferGeometry(),
+    geometry,
     new T.ShaderMaterial({
       uniforms: {
         bones: { value: bones },
@@ -100,17 +140,9 @@ export function silhouettes(scene) {
    attribute vec4 frame;
    attribute vec3 links;
    varying vec2 local;
-   vec3 joint(int index,vec3 pos){
-      ivec2 uv=ivec2(index*4,gl_InstanceID);
-      mat4 m=mat4(texelFetch(bones,uv,0),texelFetch(bones,uv+ivec2(1,0),0),
-                  texelFetch(bones,uv+ivec2(2,0),0),texelFetch(bones,uv+ivec2(3,0),0));
-      return (m*vec4(pos,1.)).xyz;
-   }
+   ${skinPose}
    void main(){
-      vec3 p=position;
-      if(links.x==15.)p.z*=frame.z;
-      vec3 world=joint(int(links.x),p);
-      if(links.z<.999)world=mix(joint(int(links.y),p),world,links.z);
+      vec3 world=skinPose();
       local=(world.xz-sun*max(world.y,0.)-frame.xy)/span+.5;
       vec2 cell=vec2(gl_InstanceID%4,gl_InstanceID/4);
       gl_Position=vec4((cell+local)/cells*2.-1.,0.,1.);
@@ -173,19 +205,7 @@ export function silhouettes(scene) {
     const opacity =
       lit * Math.min(0.43, sun.intensity * 0.115) * (1 - T.MathUtils.smoothstep(distance, 16, 24))
     projection.set(sun.position.x / sun.position.y, sun.position.z / sun.position.y)
-    if (!mask.geometry.hasAttribute('links')) {
-      const src = shadowBody(actor.contact.shadowSource ?? actor.skin.geometry)
-      mask.geometry.setAttribute('position', src.attributes.position)
-      mask.geometry.setAttribute('links', src.attributes.links)
-      mask.geometry.setAttribute('frame', frames)
-      mask.geometry.setIndex(src.index)
-    }
-    const { skeleton } = actor.skin
-    skeleton.update()
-    const offset = n * joints * 16
-    matrices.set(skeleton.boneMatrices.subarray(0, 15 * 16), offset)
-    actor.weapon.matrixWorld.toArray(matrices, offset + 15 * 16)
-    const length = Math.max(0.23, -actor.weapon.userData.muzzle - 0.062)
+    const length = write(actor, n)
     frames.setXYZW(n++, center.x - 0.9 * projection.x, center.z - 0.9 * projection.y, length, opacity)
   }
   function finish(renderer) {

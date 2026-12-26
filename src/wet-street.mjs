@@ -1,3 +1,5 @@
+import { footSpray } from './foot-spray.mjs'
+import { streetPlayers } from './street-players.mjs'
 import { ripples, shower } from './rain.mjs'
 import * as T from 'three'
 
@@ -5,6 +7,9 @@ import * as T from 'three'
 // shadow map, particles and player models are never drawn a second time.
 export function wetStreet(arena, floor, mobile, texture, index, blocks) {
   const mirror = new T.Scene()
+  arena.userData.spray = footSpray(arena, mobile)
+  const actors = streetPlayers(mirror)
+  arena.userData.reflectPlayer = actors.add
   mirror.scale.y = -1
   mirror.background = new T.Color(0x080e1b)
   mirror.fog = new T.FogExp2(0x10172a, 0.028)
@@ -62,11 +67,18 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       float grain=clamp(length(bumps)*6.,0.,1.);
       vec2 offset=bumps*vec2(.055,.23)*(1.25-water*.84);
       ${ripples}
-      vec3 reflected=texture2D(streetImage,clamp(streetUV+offset,.001,.999),-.85).rgb;
+      vec4 surface=texture2D(streetImage,clamp(streetUV+offset,.001,.999),-.85);
+      vec3 reflected=surface.rgb;
+      float body=1.-surface.a;
       vec3 spillLight=texture2D(spill,vSite.xz/48.+.5).rgb;
-      float fresnel=pow(1.-abs(normalize(vViewPosition).y),2.);
+      // Measure grazing angle against the road, independent of camera tilt.
+      float fresnel=pow(1.-abs(normalize(cameraPosition-vSite).y),2.);
       float spec=(.14+.78*fresnel)*(.28+.60*water)*(1.-.43*grain);
       outgoingLight=outgoingLight*.72+reflected*spec+spillLight*(.07+diffuseColor.r*3.);
+      // A reflected player blocks some of the lamp spill. Keep the
+      // original rain distortion and local puddle reflectivity.
+      outgoingLight*=1.-body*(.31+.41*water);
+      outgoingLight+=body*reflected*(.13+.245*water)*(1.-.49*grain);
       // Let the outward edge of a wave catch a narrow strip of sky.
       // Fade before the ring becomes subpixel and flickers down the lane.
       float glint=max(0.,ripple)*life*water*(1.-smoothstep(3.,7.,length(vViewPosition)));
@@ -82,6 +94,8 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
       )
   }
   arena.userData.reflect = (renderer, camera, dt) => {
+    arena.userData.spray.advance(dt)
+    actors.flush()
     time.value += dt
     if (!renderer.setRenderTarget) return
     renderer.getDrawingBufferSize(viewport)
@@ -92,6 +106,8 @@ export function wetStreet(arena, floor, mobile, texture, index, blocks) {
     renderer.setRenderTarget(current)
   }
   arena.userData.disposeStreet = () => {
+    actors.dispose()
+    delete arena.userData.reflectPlayer
     target.dispose()
     ground.dispose()
     rainMap.dispose()

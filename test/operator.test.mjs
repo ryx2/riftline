@@ -1,3 +1,5 @@
+import { streetPlayers } from '../src/street-players.mjs'
+import { footSpray } from '../src/foot-spray.mjs'
 import { coat, kit as webbing } from '../src/uniform-shade.mjs'
 import { firstPersonStride } from '../src/stride.mjs'
 import test from 'node:test'
@@ -471,4 +473,88 @@ test('both knee pads blend the shin and thigh without changing the total weight'
     pairs.add([bones[skinIndex.getX(i)].name, bones[skinIndex.getY(i)].name].join('/'))
   }
   assert.deepEqual(pairs, new Set(['shinL/thighL', 'shinR/thighR']))
+})
+
+test('one street reflection batch follows seven poses and clears distant or departed operators', async () => {
+  const mirror = new Group()
+  const batch = streetPlayers(mirror)
+  const source = await sourceRig()
+  const camera = { position: new Vector3(0, 1.56, 4) }
+  const { geometry, material } = batch.mesh
+  const { bones } = material.uniforms
+  const p = { hp: 100, gun: 0, shots: 0, reloading: 0, pitch: 0, perk: 0 }
+  const roots = []
+  for (let i = 0; i < 7; i++) {
+    const root = new Group()
+    root.position.x = i - 3
+    const actor = poseOperator(root, source, i, true)
+    roots.push(actor)
+    actor.update({ map: 15, mode: 0 }, { ...p, duck: i % 2 }, 1 / 60, 0, 0, true)
+    root.updateMatrixWorld(true)
+    actor.skin.material.userData.friendly.value = i % 2
+    batch.add(actor, camera)
+  }
+  batch.flush()
+  assert.equal(mirror.children.length, 1)
+  assert.equal(geometry.instanceCount, 7)
+  assert.equal(batch.mesh.visible, true)
+  assert.ok(geometry.index.count / 3 < 3800)
+  const data = bones.value.image.data
+  assert.ok(data.every(Number.isFinite))
+  for (let i = 0; i < 7; i++) {
+    assert.equal(geometry.attributes.cloth.getW(i), i % 2)
+    const gun = roots[i].weapon.matrixWorld.elements
+    for (let j = 0; j < 16; j++) assert.ok(Math.abs(data[(16 * i + 15) * 16 + j] - gun[j]) < 0.0001)
+  }
+  batch.add(roots[1], { position: new Vector3(0, 1, 20) })
+  batch.flush()
+  assert.equal(geometry.instanceCount, 0)
+  assert.equal(batch.mesh.visible, false)
+  batch.add(roots[2], camera)
+  batch.flush()
+  assert.equal(geometry.instanceCount, 1)
+  batch.flush()
+  assert.equal(geometry.instanceCount, 0)
+  let released = 0
+  for (const o of [material, geometry, bones.value]) o.addEventListener('dispose', () => released++)
+  batch.dispose()
+  assert.equal(mirror.children.length, 0)
+  assert.equal(released, 3)
+})
+
+test('spray starts at the planted boot and expires in place even during a sprint', async () => {
+  const root = new Group()
+  const actor = poseOperator(root, await sourceRig(), 0, true)
+  const pool = footSpray(new Group(), true)
+  const geo = pool.mesh.geometry
+  const p = { hp: 100, gun: 0, shots: 0, reloading: 0, pitch: 0, perk: 0 }
+  const sides = new Set()
+  for (let i = 0; i < 72; i++) {
+    root.position.z -= 0.14
+    const speed = actor.update({ map: 12, mode: 0 }, p, 1 / 60, 0, -0.14, !i)
+    root.updateMatrixWorld(true)
+    if (!speed) continue
+    const { legs, planted } = actor.contact
+    sides.add(planted)
+    const sole = new Vector3(0, -0.09, -0.068).applyMatrix4(legs[planted].boot.matrixWorld)
+    assert.ok(sole.y < 0.05)
+    pool.land(actor, 0, -0.14, speed)
+    pool.advance(0.1)
+    assert.ok(pool.mesh.visible)
+    const { landing } = geo.attributes
+    const row = geo.instanceCount - 1
+    assert.ok(Math.abs(landing.getZ(row)) < 0.001)
+    assert.ok(Math.abs(landing.getX(row) - sole.x) < 0.001)
+    assert.ok(Math.abs(landing.getY(row) - sole.z) < 0.001)
+  }
+  assert.equal(sides.size, 2)
+  for (let j = 0; j < 7; j++) pool.advance(0.1)
+  assert.equal(pool.mesh.visible, false)
+  for (let i = 0; i < 100; i++) pool.emit(i, 0, 0, 0, 8)
+  pool.advance(0.01)
+  assert.equal(geo.instanceCount, 20)
+  assert.ok(geo.attributes.motion.array.every(Number.isFinite))
+  assert.ok((geo.instanceCount * geo.index.count) / 3 <= 800)
+  pool.advance(0, true)
+  assert.equal(geo.instanceCount, 0)
 })
