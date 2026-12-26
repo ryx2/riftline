@@ -78,23 +78,69 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   block(0, -0.006, -0.172, base, 0.138, 0.36, black)
   block(0, 0.035, -0.175, base + 0.009, 0.084, 0.38, finishColor)
   block(0, -0.006, -0.043, base + 0.003, 0.138, 0.105, steel)
-  if (!pistol && type !== 'Shotgun') {
+  const magazine = new T.Group(),
+    action = new T.Group()
+  g.add(magazine, action)
+  const feed = pack(magazine, false, machined)
+  const part = (x, y, z, w, h, d, col, rx = 0) => feed(x, y, z, w, h, d, col, bevel, rx)
+  if (type === 'Shotgun') {
+    if (!display) {
+      feed(0, 0, 0, 0.044, 0.12, 0.044, 0x912510, body, pi / 2)
+      feed(0, 0, 0.051, 0.046, 0.029, 0.046, 0xdbad55, body, pi / 2)
+      feed(0, 0, 0.068, 0.049, 0.006, 0.049, 0xc7994c, body, pi / 2)
+      feed(0, 0, 0.072, 0.016, 0.003, 0.016, chrome, body, pi / 2)
+    }
+    magazine.visible = false
+  } else if (pistol) {
+    part(0, -0.181, -0.009, 0.08, 0.252, 0.096, steel, -0.264)
+    part(0, -0.307, 0.024, 0.1, 0.03, 0.126, gray, -0.264)
+  } else if (type === 'LMG') {
+    part(0, -0.158, -0.28, 0.25, 0.206, 0.193, 0x4b503c)
+    part(0, -0.093, -0.28, 0.264, 0.038, 0.21, black)
+    part(0, -0.249, -0.28, 0.261, 0.024, 0.202, gray)
+    for (let j = 0; j < 5; j++) part(0, -0.176, -0.35 + j * 0.035, 0.26, 0.098, 0.013, steel)
+  } else {
     const mag = type === 'SMG' ? 0.093 : 0.126
-    block(0, -0.172, -0.29, 0.086, 0.27, mag, steel, 0.14)
+    block(0, -0.073, -0.281, 0.117, 0.072, mag + 0.033, finishColor, 0.14)
+    block(0, -0.103, -0.287, 0.123, 0.017, mag + 0.047, steel, 0.14)
+    part(0, -0.172, -0.29, 0.086, 0.27, mag, steel, 0.14)
     for (let side of [-1, 1])
       for (let n = -1; n <= 1; n++)
-        block(side * 0.043, -0.195, -0.298 + n * mag * 0.22, 0.005, 0.162, 0.011, black, 0.14)
-    block(0, -0.305, -0.31, 0.092, 0.024, mag + 0.012, black, 0.14)
+        part(side * 0.043, -0.195, -0.293 + n * mag * 0.22, 0.005, 0.162, 0.011, black, 0.14)
+    part(0, -0.305, -0.31, 0.092, 0.024, mag + 0.012, black, 0.14)
+    part(0, -0.248, -0.301, 0.091, 0.035, mag + 0.005, 0x6e644d, 0.14)
+    for (let n = 0; n < 3; n++)
+      part(0, -0.12 - n * 0.011, -0.283 - n * 0.0015, 0.089, 0.004, mag + 0.004, gray, 0.14)
+    feed(0, -0.039, -0.274, 0.023, mag - 0.012, 0.023, 0xcf9e51, body, pi / 2)
+  }
+  feed.end()
+  const moving = pack(action, false, machined)
+  if (pistol) {
+    moving(0, 0.033, -0.164, 0.114, 0.095, 0.378, finishColor, bevel)
+    for (let i = 0; i < 7; i++) moving(0, 0.022, -0.014 * i, 0.117, 0.053, 0.006, black, bevel, -0.19)
+  } else {
+    block(-0.074, 0.02, -0.176, 0.007, 0.03, 0.202, black)
+    moving(-0.092, 0.021, -0.225, 0.052, 0.017, 0.02, steel, bevel)
+    moving(-0.119, 0.021, -0.225, 0.03, 0.042, 0.054, black, bevel, -0.31)
+    for (let i = 0; i < 4; i++)
+      moving(-0.134, 0.021, -0.243 + i * 0.011, 0.005, 0.033, 0.004, gray, bevel, -0.31)
+  }
+  moving.end()
+  block(0, -0.179, -0.011, 0.091, 0.246, 0.113, black, -0.264)
+  for (let n = 0; n < 8; n++)
+    block(0, -0.118 - n * 0.02, -0.03 + n * 0.005, 0.094, 0.008, 0.108, gray, -0.264)
+  block(0, -0.149, -0.141, 0.041, 0.016, 0.16, black)
+  block(0, -0.111, -0.218, 0.041, 0.09, 0.016, black)
+  block(0, -0.101, -0.123, 0.022, 0.069, 0.016, chrome, 0.23)
+  if (!display && !pistol) {
+    barrel(0.003, 0.08, 0.163, 0.076, black)
+    for (let n = 0; n < 4; n++) barrel(0.003, 0.015 + n * 0.009, 0.004, 0.093, gray)
+    block(0, 0.006, 0.161, 0.103, 0.114, 0.187, steel)
+    block(0, 0.058, 0.16, 0.11, 0.028, 0.181, black)
+    block(0, -0.078, 0.206, 0.099, 0.092, 0.113, black, 0.22)
+    for (let n = 0; n < 6; n++) block(0, 0.004, 0.11 + n * 0.021, 0.107, 0.068, 0.009, black, -0.34)
   }
   if (display) {
-    // Complete the off-camera rear assembly for the inspection turntable.
-    block(0, -0.179, -0.011, 0.091, 0.266, 0.113, black, -0.264)
-    block(0, -0.291, 0.019, 0.1, 0.034, 0.124, steel, -0.264)
-    for (let n = 0; n < 8; n++)
-      block(0, -0.118 - n * 0.02, -0.03 + n * 0.005, 0.094, 0.008, 0.108, gray, -0.264)
-    block(0, -0.149, -0.141, 0.041, 0.016, 0.16, black)
-    block(0, -0.111, -0.218, 0.041, 0.09, 0.016, black)
-    block(0, -0.101, -0.123, 0.022, 0.069, 0.016, chrome, 0.23)
     if (!pistol) {
       const reach = type === 'SMG' ? 0.308 : scope ? 0.52 : 0.445
       barrel(0.002, reach * 0.46, reach, 0.085, black)
@@ -132,10 +178,6 @@ export function weapon(root, index, pack, texture, display = false, flash) {
       metal(-0.078, 0.001, -0.136 - 0.031 * j, 0.026, 0.081, 0.026, 0x852e1e, body)
       metal(-0.078, 0.041, -0.136 - 0.031 * j, 0.027, 0.013, 0.027, 0xb88d4e, body)
     }
-  }
-  if (type === 'LMG') {
-    block(0, -0.145, -0.28, 0.29, 0.23, 0.2, gray)
-    block(0, -0.145, -0.28, 0.296, 0.058, 0.208, 0x635a36)
   }
   // Open tube with rolled rims and a real line of sight through the optic.
   const radius = scope ? 0.065 : pistol ? 0.036 : 0.043
@@ -200,6 +242,16 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   }
   if (scope) metal(0, cy + radius + 0.014, cz, 0.041, 0.031, 0.041, black, body)
   if (scope) metal(0, cy + radius + 0.03, cz, 0.036, 0.004, 0.036, gray, body)
+  if (scope) {
+    for (const side of [-1, 1]) {
+      metal(side * 0.022, cy, back - 0.006, 0.032, 0.00076, 0.0007, black, bevel, 0, 0, 0, false)
+      metal(0, cy + side * 0.022, back - 0.006, 0.00076, 0.032, 0.0007, black, bevel, 0, 0, 0, false)
+      for (let i = 1; i <= 3; i++) {
+        metal(side * i * 0.008, cy, back - 0.006, 0.00082, 0.004, 0.00082, black, bevel, 0, 0, 0, false)
+        metal(0, cy + side * i * 0.008, back - 0.006, 0.004, 0.00082, 0.00082, black, bevel, 0, 0, 0, false)
+      }
+    }
+  }
   metal(0, cy, back - 0.006, 0.003, 0.003, 0.003, 0xff3215, oval, 0, 0, 0, false)
   block(0, 0.102, -0.136, 0.079, 0.015, 0.044, black)
   block(0, 0.111, -0.138, 0.028, 0.003, 0.005, c)
@@ -238,9 +290,9 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   }
   // Support arm and articulated glove around the fore-end.
   const grip = pistol ? -0.275 : Math.max(-len * 0.69, -0.55)
-  fieldKit(g, grip, pack, texture, metal, body, oval, bevel)
+  const support = fieldKit(g, grip, pack, texture, machined, body, oval, bevel)
   metal.end()
   flash.position.set(0, 0.005, -len - 0.295)
   g.add(flash)
-  return { g, flash }
+  return { g, flash, magazine, action, grip, index, support }
 }

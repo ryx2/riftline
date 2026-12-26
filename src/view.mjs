@@ -1,3 +1,4 @@
+import { casings, poseWeapon, progress, shoulder } from './handling.mjs'
 import { lighting, sunlight } from './light.mjs'
 import { loadOperators, poseOperator } from './operator.mjs'
 import { observatory } from './observatory.mjs'
@@ -7,7 +8,7 @@ import { landscape, unload } from './materials.mjs'
 import { redoubt } from './redoubt.mjs'
 import { maps, regions, REDOUBT } from './maps.mjs'
 import * as T from 'three'
-import { blocks, guns, reloadTime, dist, sight, EYE, clamp, angle } from './sim.mjs'
+import { blocks, guns, dist, sight, EYE, clamp, angle } from './sim.mjs'
 const steel = 0x253548,
   ink = 0x111a28,
   ash = 0x526477,
@@ -924,14 +925,20 @@ export function createView(canvas, mobile) {
   }
   resize()
   window.addEventListener('resize', resize)
-  let zoom = 0,
+  const brass = casings(hands)
+  let aimTime = 0,
+    life,
+    lastGun,
     phase = 0,
     sprint = 0,
     sway = 0,
     previousYaw = 0,
     kick = 0
   function shot(p, e, mine) {
-    if (mine) kick = 1
+    if (mine && !e.extra) {
+      kick = 1
+      if (weapons[e.gun]) brass.eject(weapons[e.gun].g, guns[e.gun].type)
+    }
     if (!e.hit && e.y < 8) {
       const puff = impacts[e.n % impacts.length]
       puff.visible = true
@@ -972,12 +979,25 @@ export function createView(canvas, mobile) {
     }
     let accel = 1 - Math.exp(-dt * 17),
       speed = Math.min(1, Math.hypot(i.a, i.f))
-    zoom += ((i.ads && !me.reloading ? 1 : 0) - zoom) * accel
-    sprint += ((i.run && !i.ads && !i.fire ? speed : 0) - sprint) * accel
+    if (life !== me.life || lastGun !== me.gun || !me.hp) {
+      aimTime = 0
+      life = me.life
+      lastGun = me.gun
+    }
+    const {
+      time,
+      blend: zoom,
+      focus,
+      arc,
+      settle,
+    } = shoulder(aimTime, guns[me.gun], i.ads && !me.reloading && me.hp, dt)
+    aimTime = time
+    sprint += ((i.run && !i.ads && !i.fire && !me.reloading ? speed : 0) - sprint) * accel
     sway += (clamp(angle(me.yaw - previousYaw), -0.1, 0.1) - sway) * accel
     previousYaw = me.yaw
     phase += speed * dt * (i.run ? 15 : 10)
-    camera.fov = (innerWidth < innerHeight ? 88 : 73) + (guns[me.gun].zoom - 73) * zoom + 4 * sprint
+    const baseFov = innerWidth < innerHeight ? 88 : 73
+    camera.fov = baseFov + (guns[me.gun].zoom - 73) * focus + 4 * sprint * (1 - zoom)
     camera.updateProjectionMatrix()
     camera.position.set(me.x, me.hp ? EYE + Math.sin(phase * 2) * speed * 0.02 : 0.54, me.z)
     camera.rotation.set(me.pitch + kick * 0.014, -me.yaw, 0, 'YXZ')
@@ -1047,31 +1067,34 @@ export function createView(canvas, mobile) {
     weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, flashSprite(flare))
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash } = weapons[me.gun],
-      bob = speed * (1 - zoom),
-      rl = Math.sin((Math.PI * me.reloading) / reloadTime(g, me))
+      bob = speed * (1 - zoom)
     w.position.set(
       (1 - zoom) * Math.min(0.203, 0.255 * camera.aspect) +
         Math.cos(phase) * bob * 0.011 +
-        sway * 0.3 * (1 - zoom),
+        sway * 0.3 * (1 - zoom) -
+        0.027 * arc,
       -0.272 +
         0.107 * zoom +
+        0.023 * arc +
+        0.004 * settle +
         Math.sin(phase * 2) * bob * 0.01 -
-        rl * 0.14 -
-        0.085 * sprint +
+        0.085 * sprint * (1 - zoom) +
         0.003 * Math.sin(performance.now() * 0.002) * (1 - zoom),
-      -0.408 + 0.203 * zoom + kick * 0.052,
+      -0.408 + 0.203 * zoom - 0.04 * arc + kick * (0.052 - 0.036 * zoom),
     )
     w.rotation.set(
-      0.081 * (1 - zoom) + kick * 0.052 + rl * 0.39,
-      0.107 * (1 - zoom) + 0.38 * sprint,
-      -0.045 * (1 - zoom) - rl * 0.68 + 0.25 * sprint,
+      0.081 * (1 - zoom) + kick * (0.052 - 0.032 * zoom) + 0.019 * arc - 0.008 * settle,
+      0.107 * (1 - zoom) + 0.38 * sprint * (1 - zoom) - 0.023 * arc,
+      -0.045 * (1 - zoom) + 0.25 * sprint * (1 - zoom) - 0.151 * arc + 0.021 * settle,
     )
+    poseWeapon(weapons[me.gun], progress(g, me), kick, me.ammo)
     muzzle.intensity = kick > 0.67 ? 1.4 : 0
     flash.visible = kick > 0.67
     if (flash.visible) {
       flash.material.rotation = Math.random() * Math.PI
       flash.scale.setScalar(guns[me.gun].type === 'Pistol' ? 0.245 : 0.37)
     }
+    brass.step(dt, me.hp > 0)
     kick = Math.max(0, kick - dt * 10)
     if (me.hp) {
       renderer.clearDepth()
