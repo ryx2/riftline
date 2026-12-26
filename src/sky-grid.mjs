@@ -1,4 +1,4 @@
-import { maps, REDOUBT } from './maps.mjs'
+import { maps, MAYDAY, REDOUBT } from './maps.mjs'
 // Shared between the offline sky bake and the runtime texture unpacker.
 // One cell spans 20 cm. WebP holds 8 rows of 5 horizontal slices.
 // The final slice holds direct sunlight at weapon height.
@@ -13,6 +13,7 @@ export function atlasPixel(x, z, y) {
 
 // Both the offline projection and the live shadow camera use these directions.
 export function sunPosition(index) {
+  if (index === MAYDAY) return [-25, 17, 23]
   if (index === REDOUBT) return [-28, 26, 20]
   switch (maps[index].region) {
     case 0:

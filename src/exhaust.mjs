@@ -39,3 +39,45 @@ export function plume(clock, color) {
     }`,
   })
 }
+
+// Small wind-blown fires above inaccessible wreckage. Anchor the vertical
+// axis in world space, and turn only the horizontal axis toward the viewer.
+export function flame(clock) {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { clock, grain: { value: finishTile() } },
+    vertexShader: `
+     varying vec2 co;
+     varying float seed;
+     void main(){
+       vec3 p=instanceMatrix[3].xyz;
+       seed=p.x+p.z;
+       co=uv;
+       float h=length(instanceMatrix[1].xyz);
+       float w=length(instanceMatrix[0].xyz);
+       vec4 v=modelViewMatrix*vec4(p+vec3(.22*h*co.y*co.y,h*co.y,0.),1.);
+       v.x+=position.x*w;
+       gl_Position=projectionMatrix*v;
+     }`,
+    fragmentShader: `
+     varying vec2 co;
+     varying float seed;
+     uniform float clock;
+     uniform sampler2D grain;
+     void main(){
+       vec2 p=vec2(co.x*.73+seed,co.y*.54-clock*.74);
+       float a=texture2D(grain,p*.67).b;
+       float b=texture2D(grain,p*1.34+vec2(a*.43,clock*.124)).b;
+       float x=abs(co.x-.5+(a-.5)*.41);
+       float v=.79-co.y*.97-1.54*x+(a*.43+b*.57-.5)*2.5;
+       float heat=clamp(v*1.14,0.,1.);
+       vec3 color=vec3(3.6,.37,.042)*heat+vec3(4.1,2.6,.43)*pow(heat,4.);
+       float edge=1.-smoothstep(.35,.5,abs(co.x-.5));
+       float alpha=edge*(1.-smoothstep(.75,.99,co.y))*smoothstep(-.17,.23,v);
+       gl_FragColor=vec4(color,alpha);
+       #include <tonemapping_fragment>
+       #include <colorspace_fragment>
+     }`,
+  })
+}

@@ -3,7 +3,7 @@ import { assetURL } from './materials.mjs'
 import { icon, modeIcon, perkIcon } from './insignia.mjs'
 import { turntable } from './turntable.mjs'
 import { guns, perks, modes, classes, validIndex } from './catalog.mjs'
-import { maps, regions, layout, REDOUBT } from './maps.mjs'
+import { maps, regions, layout, MAYDAY, REDOUBT } from './maps.mjs'
 
 export const mapImage = (i) => 'url("' + assetURL('map' + String(i).padStart(2, '0') + '.webp') + '")'
 const $ = (id) => document.getElementById(id)
@@ -90,8 +90,8 @@ export function setup(read, save, show) {
     mode: modes.map(({ name }, i) => tile('modeGrid', i, modeIcon(i) + name, () => choose('mode', i))),
     count: lists.count.map((_, i) => tile('botGrid', i, String(i), () => choose('count', i))),
   }
-  // Feature one route per region. Keep the original indices for saves and invitations.
-  for (const i of [19, 14, 24, 7, 17, 4, REDOUBT]) $('mapGrid').prepend(buttons.map[i])
+  // Feature the new map and a mix of regions. Keep the original indices for saves and invitations.
+  for (const i of [19, 14, 24, 7, 17, 4, REDOUBT, MAYDAY]) $('mapGrid').prepend(buttons.map[i])
   const filters = ['All <span id="totalMaps">' + maps.length + '</span>', ...regions.map((r) => r.name)].map(
     (name, i) => tile('regions', i - 1, name, () => filter(i - 1)),
   )

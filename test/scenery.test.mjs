@@ -1,3 +1,4 @@
+import { mayday } from '../src/mayday.mjs'
 import { masonry } from '../src/masonry.mjs'
 import { metro } from '../src/metro.mjs'
 import { test } from 'node:test'
@@ -11,7 +12,7 @@ import { landscape, unload } from '../src/materials.mjs'
 import { redoubt } from '../src/redoubt.mjs'
 import { scatterStones } from '../src/props.mjs'
 import { gatehouse } from '../src/gatehouse.mjs'
-import { layout, maps, REDOUBT } from '../src/maps.mjs'
+import { layout, maps, MAYDAY, REDOUBT } from '../src/maps.mjs'
 import { pack } from '../src/view.mjs'
 
 // Read the model headers so the cost includes repeated rocks, plants and props
@@ -60,6 +61,14 @@ function cost(i, mobile, build = badlands) {
   unload(root)
   return triangles
 }
+test('Mayday keeps the plane, both turbines and the apron within the phone budget', () => {
+  const build = (root, i, ...args) => mayday(root, ...args)
+  const phone = cost(MAYDAY, true, build)
+  const desktop = cost(MAYDAY, false, build)
+  assert.ok(phone < desktop)
+  assert.ok(phone < 150000, phone + ' triangles')
+})
+
 test('Badlands phone scenery uses fewer triangles than desktop on all five maps', () => {
   for (let i = 6; i <= 10; i++) {
     const phone = cost(i, true)
