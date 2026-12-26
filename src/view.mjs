@@ -758,6 +758,7 @@ export function createView(canvas, mobile, onStep) {
           m.position.x,
           m.position.z,
           actor.skin.material.userData.lamps.value,
+          m.position.y + 1.4 - lowering(pose),
         )
         arena.userData.stage?.spill(m.position, eye(pose), actor.skin.material.userData.lamps.value)
         const plant = actor.update(g, p, dt, dx, dz, jump, low, slide)
@@ -901,7 +902,7 @@ export function createView(canvas, mobile, onStep) {
     const cover = skyAt(arena.userData.skyLight, me.x, me.z, 6 + Math.round(ground(me.x, me.z) * 5))
     hands.environmentIntensity = environment * (0.43 + 0.57 * cover)
     handSky.intensity = 1.22 * (0.53 + 0.47 * cover)
-    fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor)
+    fixtureAt(arena.userData.fixtures, me.x, me.z, lampColor, eye(me) - 0.16)
     arena.userData.stage?.spill(me, eye(me), lampColor)
     handSky.color.copy(baseSky).add(lampColor.multiplyScalar(2.7 / handSky.intensity))
     // Three negates the environment angles before sampling the cube.
