@@ -1,9 +1,10 @@
+import { coat } from './uniform-shade.mjs'
 import { remoteFinish, opticParts } from './remote-optics.mjs'
 import { headGeometry, headMaterial, uniformBody, portraits, dye } from './headgear.mjs'
 import { classes, validIndex } from './catalog.mjs'
 import { bend, skid } from './stance.mjs'
 import { footwork } from './stride.mjs'
-import { outfit } from './equipment.mjs'
+import { outfit, applyShade } from './equipment.mjs'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -75,8 +76,9 @@ function longarm(type) {
 
 // Camouflage and identification tape are projected in the undeformed bind pose.
 // The pattern stays attached to the cloth when elbows and knees flex.
-function uniform(base, index) {
+function uniform(base, index, fitted) {
   const m = base.clone()
+  if (fitted) m.defines = { ...m.defines, FITTED: 1 }
   m.userData.friendly = { value: 0 }
   m.userData.lamps = { value: new T.Color(0) }
   m.userData.skyAccess = { value: 1 }
@@ -89,12 +91,13 @@ function uniform(base, index) {
     shader.uniforms.neon = m.userData.neon
     shader.uniforms.cloth = { value: finishTile() }
     shader.uniforms.dye = m.userData.dye
-    const share = 'varying vec3 vRest; varying float vGlove;\n'
+    const share = 'varying vec3 vRest; varying float vGlove; varying float vSky; varying float vArm;\n'
     shader.vertexShader =
+      'attribute float skyVisibility;\n' +
       share +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n vRest=position; vGlove=uv.x < -7. ? uv.y : 0.;',
+        '#include <begin_vertex>\n vRest=position; vArm=step(5.5,skinIndex.x)*step(skinIndex.x,7.5)+step(11.5,skinIndex.x)*step(skinIndex.x,13.5); vGlove=uv.x < -7. ? uv.y : 0.;\n#ifdef FITTED\nvSky=skyVisibility;\n#else\nvSky=1.;\n#endif\n',
       )
     shader.fragmentShader =
       share +
@@ -108,11 +111,13 @@ function uniform(base, index) {
       float cloud=texture2D(cloth,uv*1.54).b;
       float noise=texture2D(cloth,uv*3.8).r;
       float fleck=texture2D(cloth,floor(uv*136.)/136.*4.3).b;
-      float field=cloud*.55+fleck*.45+noise*.038;
+      float px=length(fwidth(vRest));
+      float closeUp=1.-smoothstep(.005,.022,px);
+      float field=cloud*.55+mix(.5,fleck,closeUp)*.45+noise*.038;
       float camoPattern=.18+.36*smoothstep(.45,.464,field)+.34*smoothstep(.51,.52,field);
       camoPattern*=1.-.75*smoothstep(.576,.588,field);
       camoPattern*=.52+.81*noise;
-      float sleeve=step(.201,x)*step(1.03,h)*step(h,1.51);
+      float sleeve=smoothstep(.22,.78,vArm)*step(.982,h);
       float trousers=step(.243,h)*step(h,.902)*step(x,.256);
       float helmet=step(1.761,h)*step(-.119,vRest.z);
       vec3 albedo=diffuseColor.rgb;
@@ -121,8 +126,27 @@ function uniform(base, index) {
       float boot=1.-step(.243,h);
       diffuseColor.rgb*=1.3;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.088,.068)*(.43+1.28*noise),boot*.72);
+      if(boot>.5){
+        float ankle=h+.08*vRest.z;
+        float welt=abs(h-.041+.02*vRest.z);
+        float rib=abs(fract(55.*ankle)-.5);
+        float counter=h-.45*vRest.z;
+        float toe=vRest.z+.157+.23*h;
+        float panel=step(counter,.081)+step(toe,0.);
+        float stitch=min(abs(counter-.081),abs(toe));
+        vec3 leather=diffuseColor.rgb*(.57+.65*noise);
+        leather*=mix(1.,.49+.27*noise,clamp(panel,0.,1.));
+        leather*=1.-.49*(1.-smoothstep(.001,.004,stitch))*closeUp;
+        leather*=mix(1.,.46+.21*smoothstep(.17,.38,rib)*closeUp,smoothstep(.155,.163,ankle));
+        leather*=.61+.39*smoothstep(.036,.046,h);
+        diffuseColor.rgb=leather*(1.+.44*(1.-smoothstep(0.,.002,welt))*closeUp);
+      }
       diffuseColor.rgb+=vec3(.032,.028,.02)*vest*(cloud+noise);
       diffuseColor.rgb+=dye*camoPattern*detail*(sleeve+trousers+helmet)*.82;
+      float kneeWeb=abs(h-.439+.12*vRest.z);
+      float edgeWidth=clamp(px,.001,.015);
+      vec3 elastic=vec3(.037,.036,.026)*(.63+.69*noise+.29*smoothstep(.009,.012,kneeWeb));
+      diffuseColor.rgb=mix(diffuseColor.rgb,elastic,1.-smoothstep(.013-edgeWidth,.014+edgeWidth,kneeWeb));
       diffuseColor.rgb*=.81+.39*noise;
       diffuseColor.rgb*=mix(.38,1.,smoothstep(0.,.14,h));
       if(vGlove>0.){
@@ -131,19 +155,47 @@ function uniform(base, index) {
         panel*=.87+.13*smoothstep(-.16,-.11,vRest.z);
         diffuseColor.rgb=vec3(.061,.052,.039)*panel;
       }
-      float tape=step(1.283,h)*step(h,1.327)*step(.228,x);
+      // Compression folds curve around the arms and legs. A low-frequency
+      // warp interrupts the ridges, with tighter ripples at the joints.
+      float clothMask=max(sleeve,trousers)*closeUp;
+      float joint=min(abs(h-1.18),min(abs(h-.49),abs(h-.285)));
+      float crush=1.-smoothstep(.02,.18,joint);
+      float seam=h+vRest.z*(.31-.6*crush)+x*.27;
+      float wave=seam*104.+sin(vRest.z*33.+vRest.x*19.+h*16.)*1.79+cloud*4.;
+      float furrow=.5+.5*sin(wave+1.3*cos(h*38.+vRest.x*28.));
+      float fold=furrow*furrow*(.24+.76*crush);
+      float band=abs(h-1.305+vRest.z*.11+vRest.x*.028);
+      float tape=step(band,.022)*sleeve;
+      float hem=step(.018,band)*step(band,.026)*sleeve;
+      float relief=clothMask*(.0038*fold+.00042*noise+.0019*tape);
+      diffuseColor.rgb*=1.-clothMask*.33*fold;
+      diffuseColor.rgb*=mix(.27,1.08,vSky);
+      diffuseColor.rgb*=1.-.54*hem*closeUp;
       vec3 bandColor=mix(vec3(.93,.154,.029),vec3(.03,.66,1.),friendly);
-      diffuseColor.rgb=mix(diffuseColor.rgb,bandColor*detail*(.7+.56*noise),tape);
+      diffuseColor.rgb=mix(diffuseColor.rgb,bandColor*detail*(.65+.51*noise)*(.57+.53*vSky)*(1.-hem*.56*closeUp),tape);
     `,
       )
+    // Perturb in the deformed frame. The world-scale slope survives
+    // skinning and zoom, and the pattern fades before hitting pixel size.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      `
+      #include <normal_fragment_maps>
+      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+      vec3 u=cross(dy,normal),v=cross(normal,dx);
+      float det=dot(dx,u);
+      vec3 slope=u*dFdx(relief)+v*dFdy(relief);
+      normal=normalize(normal+sign(det)*slope/max(1.e-8,abs(det)));
+    `,
+    )
     // Keep team colors, direct light and the silhouette rim legible in shelter.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <aomap_fragment>',
       `
       #include <aomap_fragment>
-      reflectedLight.indirectDiffuse *= mix(.65,1.,skyAccess);
+      reflectedLight.indirectDiffuse *= mix(.65,1.,skyAccess)*mix(.54,1.06,vSky);
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamps*.83;
-      reflectedLight.indirectSpecular *= mix(.58,1.,skyAccess);
+      reflectedLight.indirectSpecular *= mix(.58,1.,skyAccess)*vSky;
       `,
     )
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -249,11 +301,14 @@ export function poseOperator(root, source, index, mobile) {
   root.add(rig)
   const byName = (name) => rig.getObjectByName(name)
   const skin = byName('Uniform')
-  skin.material = uniform(skin.material, index)
   const shadowSource = skin.geometry
   const atlas = faces.get(source)
   const fitted = !!atlas || typeof Image === 'undefined'
-  if (fitted) skin.geometry = uniformBody(skin.geometry, skin.skeleton)
+  skin.material = uniform(skin.material, index, fitted)
+  if (fitted) {
+    skin.geometry = uniformBody(skin.geometry, skin.skeleton)
+    if (!skin.geometry.hasAttribute('skyVisibility')) applyShade(skin.geometry, coat)
+  }
   skin.castShadow = !mobile
   skin.receiveShadow = true
   skin.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.38)
