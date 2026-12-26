@@ -123,5 +123,5 @@ export function lightField(mobile, desert) {
     quad.geometry.dispose()
     mat.dispose()
   }
-  return { update, shade, dispose, key: (desert ? '-sand' : '-forest') + height }
+  return { update, shade, dispose, field, key: (desert ? '-sand' : '-forest') + height }
 }
