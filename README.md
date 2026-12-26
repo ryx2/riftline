@@ -73,6 +73,8 @@ The rotating preview and first-person view share 28 compressed models. Each weap
 
 Each weapon class has its own aim speed. The camera follows the raised optic and eases back as the weapon lowers. The support hand swaps magazines or loads shells on the match clock, including Quickdraw and Blitz. Nearby shots are panned relative to your view. Distant shots lose volume and high frequencies.
 
+[Watch a staged firing sequence at half speed](docs/recoil.mp4) featuring the Kestrel rifle, Riptide shotgun and Glacier sniper. Each class has a different recoil and recovery time. While aiming, the gun pivots around its reticle. Recoil is visual and the existing shot spread still applies. Smoke and spent cases reuse a fixed pool of objects.
+
 ## Opponents
 
 Other players carry simplified versions of all 28 weapons. The game loads them together in one 525 KiB file. Helmet fittings, headsets, pouches and boots move with the skeleton. On phones, the renderer skips small equipment details at distance and restores them when you aim. Shadows follow the boots and limbs without refreshing the full mobile shadow map.

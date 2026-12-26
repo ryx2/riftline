@@ -1,3 +1,5 @@
+import { recoil, applyRecoil } from './recoil.mjs'
+import { plume, muzzleFlash } from './plume.mjs'
 import { woodlands } from './woodlands.mjs'
 import { badlands } from './badlands.mjs'
 import { beacon } from './beacon.mjs'
@@ -209,36 +211,7 @@ function fallbackOperator(root) {
   return { g, legs }
 }
 
-// Camera-facing puffs and hot streaks share a single additive sprite map.
-function flareTexture() {
-  return texture(128, 128, (c) => {
-    c.translate(64, 64)
-    const haze = c.createRadialGradient(0, 0, 0, 0, 0, 64)
-    haze.addColorStop(0, '#fffffb')
-    haze.addColorStop(0.13, '#fff0b8')
-    haze.addColorStop(0.31, '#ffab4299')
-    haze.addColorStop(0.68, '#ff660e28')
-    haze.addColorStop(1, '#ff610000')
-    c.fillStyle = haze
-    c.fillRect(-64, -64, 128, 128)
-    c.fillStyle = '#ffdb9188'
-    for (let i = 0; i < 12; i++) {
-      c.rotate(2.4)
-      c.beginPath()
-      c.moveTo(-3, 1)
-      c.lineTo(0, -24 - ((i * 23) % 38))
-      c.lineTo(4, 2)
-      c.fill()
-    }
-  })
-}
-function flashSprite(map) {
-  return new T.Sprite(
-    new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending }),
-  )
-}
-
-function opponents(scene, mobile, puffMap, flare) {
+function opponents(scene, mobile, puffMap) {
   const shadowMat = new T.MeshBasicMaterial({
     color: 0x1b100b,
     map: puffMap,
@@ -255,7 +228,7 @@ function opponents(scene, mobile, puffMap, flare) {
     tag.position.y = 2.075
     const contact = new T.Mesh(shadowGeo, shadowMat)
     contact.position.y = 0.013
-    const glow = flashSprite(flare)
+    const glow = muzzleFlash()
     glow.visible = false
     g.add(tag, contact)
     return { g, tag, glow, contact }
@@ -432,8 +405,7 @@ export function createView(canvas, mobile) {
     c.fillStyle = grad
     c.fillRect(0, 0, 64, 64)
   })
-  const flare = flareTexture()
-  const models = opponents(scene, mobile, puffMap, flare)
+  const models = opponents(scene, mobile, puffMap)
   const feet = contacts(scene, mobile)
   const impacts = Array.from({ length: mobile ? 8 : 18 }, () => {
     const sprite = new T.Sprite(
@@ -471,6 +443,9 @@ export function createView(canvas, mobile) {
   resize()
   window.addEventListener('resize', resize)
   const brass = casings(hands)
+  const gas = plume(hands, mobile)
+  const impulse = recoil()
+  let pending
   let aimTime = 0,
     life,
     lastGun,
@@ -478,15 +453,14 @@ export function createView(canvas, mobile) {
     sprint = 0,
     sway = 0,
     previousYaw = 0,
-    kick = 0
+    previousPitch = 0
   function shot(p, e, mine) {
     if (e.hit) {
       const victim = models.find((slot) => slot.g.userData.id === e.hit)
       victim?.actor?.react(e.x - p.x, e.z - p.z, e.head)
     }
     if (mine && !e.extra) {
-      kick = 1
-      if (weapons[e.gun]) brass.eject(weapons[e.gun].g, guns[e.gun].type)
+      pending = e
     }
     if (!e.hit && e.y < 8) {
       const puff = impacts[e.n % impacts.length]
@@ -495,6 +469,9 @@ export function createView(canvas, mobile) {
       puff.material.opacity = 0.77
       puff.scale.setScalar(0.17)
     }
+    // Never draw a tracer across the shooter's own optic. One tracer per
+    // remote volley, even if it contains multiple pellets.
+    if (mine || e.extra) return
     let l = lines[e.n % lines.length]
     let a = l.geometry.attributes.position
     a.setXYZ(
@@ -531,11 +508,23 @@ export function createView(canvas, mobile) {
     }
     let accel = 1 - Math.exp(-dt * 17),
       speed = Math.min(1, Math.hypot(i.a, i.f))
-    if (life !== me.life || lastGun !== me.gun || !me.hp) {
+    const reset = life !== me.life || lastGun !== me.gun || !me.hp
+    if (reset) {
+      impulse.clear()
+      previousYaw = me.yaw
+      previousPitch = me.pitch
+      sway = sprint = 0
+      brass.step(0, false)
       aimTime = 0
       life = me.life
       lastGun = me.gun
     }
+    const gun = guns[me.gun]
+    const fired = me.hp && pending?.gun === me.gun
+    const serial = pending?.n
+    if (fired) impulse.fire(gun, pending.n)
+    pending = undefined
+    const motion = impulse.step(gun, dt)
     const {
       time,
       blend: zoom,
@@ -545,7 +534,10 @@ export function createView(canvas, mobile) {
     } = shoulder(aimTime, guns[me.gun], i.ads && !me.reloading && me.hp, dt)
     aimTime = time
     sprint += ((i.run && !i.ads && !i.fire && !me.reloading ? speed : 0) - sprint) * accel
-    sway += (clamp(angle(me.yaw - previousYaw), -0.1, 0.1) - sway) * accel
+    const turn = angle(me.yaw - previousYaw),
+      tilt = me.pitch - previousPitch
+    sway += (clamp(turn, -0.1, 0.1) - sway) * accel
+    previousPitch = me.pitch
     previousYaw = me.yaw
     phase += speed * dt * (i.run ? 15 : 10)
     const baseFov = innerWidth < innerHeight ? 88 : 73
@@ -556,8 +548,8 @@ export function createView(canvas, mobile) {
     }
     camera.fov = baseFov + (guns[me.gun].zoom - 73) * focus + 4 * sprint * (1 - zoom)
     camera.updateProjectionMatrix()
-    camera.position.set(me.x, me.hp ? EYE + Math.sin(phase * 2) * speed * 0.02 : 0.54, me.z)
-    camera.rotation.set(me.pitch + kick * 0.014, -me.yaw, 0, 'YXZ')
+    camera.position.set(me.x, me.hp ? EYE + Math.sin(phase * 2) * speed * 0.02 * (1 - zoom) : 0.54, me.z)
+    camera.rotation.set(me.pitch, -me.yaw, motion.roll * 0.15, 'YXZ')
     let j = 0
     for (let p of g.players) {
       if (p === me) continue
@@ -629,7 +621,7 @@ export function createView(canvas, mobile) {
     key.intensity = sun.intensity * (0.17 + 0.67 * sunWeight)
     hands.environmentRotation.y = scene.backgroundRotation.y + me.yaw
 
-    weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, flashSprite(flare))
+    weapons[me.gun] ??= weapon(hands, me.gun, pack, texture, false, muzzleFlash())
     weapons.forEach(({ g }, j) => (g.visible = j === me.gun))
     const { g: w, flash, pistol, optic } = weapons[me.gun],
       bob = speed * (1 - zoom)
@@ -645,7 +637,7 @@ export function createView(canvas, mobile) {
         Math.sin(phase * 2) * bob * 0.01 -
         0.085 * sprint * (1 - zoom) +
         0.003 * Math.sin(performance.now() * 0.002) * (1 - zoom),
-      -0.408 + 0.203 * zoom - 0.04 * arc + kick * (0.052 - 0.036 * zoom),
+      -0.408 + 0.203 * zoom - 0.04 * arc,
     )
     if (pistol) {
       // Present a sidearm at arm's length, then line up its lower reflex sight.
@@ -653,19 +645,28 @@ export function createView(canvas, mobile) {
       w.position.y += 0.165 - (0.165 * optic.scale.y + optic.position.y)
     }
     w.rotation.set(
-      0.081 * (1 - zoom) + kick * (0.052 - 0.032 * zoom) + 0.019 * arc - 0.008 * settle,
+      0.081 * (1 - zoom) + 0.019 * arc - 0.008 * settle,
       0.107 * (1 - zoom) + 0.38 * sprint * (1 - zoom) - 0.023 * arc,
       -0.045 * (1 - zoom) + 0.25 * sprint * (1 - zoom) - 0.151 * arc + 0.021 * settle,
     )
-    poseWeapon(weapons[me.gun], progress(g, me), kick, me.ammo)
-    muzzle.intensity = kick > 0.67 ? 1.4 : 0
-    flash.visible = kick > 0.67
+    applyRecoil(weapons[me.gun], motion, zoom)
+    poseWeapon(weapons[me.gun], progress(g, me), motion.trigger, me.ammo, motion)
+    muzzle.intensity = motion.light * motion.flash * 2.35
+    flash.visible = motion.light > 0.04
     if (flash.visible) {
-      flash.material.rotation = Math.random() * Math.PI
-      flash.scale.setScalar(guns[me.gun].type === 'Pistol' ? 0.245 : 0.37)
+      muzzle.position.copy(flash.position).applyQuaternion(w.quaternion).add(w.position)
+      if (fired) {
+        flash.material.rotation = Math.random() * Math.PI
+        gas.emit(muzzle.position, serial, motion.flash)
+        brass.eject(w, gun.type)
+      }
+      flash.material.opacity = motion.light * (1 - 0.66 * zoom)
+      flash.scale.setScalar(motion.flash * (1.9 - motion.light * 0.36))
+      muzzle.position.y += 0.091
+      muzzle.position.x -= 0.042
     }
+    gas.step(dt, turn, tilt, zoom, reset && !fired)
     brass.step(dt, me.hp > 0)
-    kick = Math.max(0, kick - dt * 10)
     if (me.hp) {
       renderer.clearDepth()
       renderer.render(hands, cam2)

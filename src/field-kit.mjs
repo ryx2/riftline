@@ -174,11 +174,15 @@ export function fieldKit(parent, grip, pack, texture, machined, body, index) {
   // Keep the elbow down and out as the gun rolls onto its side.
   const inverse = new T.Quaternion(),
     direction = new T.Vector3()
-  function articulate(open, kick) {
+  function articulate(open, kick, brace) {
     left.morphTargetInfluences[0] = open
     rightGlove.morphTargetInfluences[0] = kick
     inverse.copy(parent.quaternion).multiply(g.quaternion).invert()
-    direction.set(-0.32, -0.31, 0.55).normalize().applyQuaternion(inverse)
+    // The palm stays planted. Absorb the impulse at the wrist and elbow.
+    direction
+      .set(-0.32 - brace * 0.036, -0.31 - brace * 0.065, 0.55 - brace * 0.042)
+      .normalize()
+      .applyQuaternion(inverse)
     forearm.quaternion.setFromUnitVectors(axis, direction)
   }
   return { support: g, articulate }

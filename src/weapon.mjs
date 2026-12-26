@@ -340,7 +340,8 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   mark.position.set(-base * 0.57 - 0.005, 0.021, -0.255)
   mark.rotation.y = -pi / 2
   fallback.add(mark)
-  const model = { g, magazine, action, flash, index, optic, pistol }
+  const dotPosition = new T.Vector3(0, cy, back - 0.006).multiply(optic.scale).add(optic.position)
+  const model = { g, magazine, action, flash, index, optic, pistol, scope, dotPosition }
   model.ready = mount(model, fallback, display, type === 'Shotgun')
   if (display) {
     metal.end()
