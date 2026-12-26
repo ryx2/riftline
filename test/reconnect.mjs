@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 const origin = process.argv[2] || 'https://riftline.test/'
 const arena = Number(process.env.RIFT_ARENA ?? 21)
 const scoped = process.env.RIFT_SCOPE === '1'
+const vault = arena === 10 && process.env.RIFT_VAULT === '1'
 const launch = () =>
   chromium.launch({
     channel: 'chrome',
@@ -124,6 +125,7 @@ async function client(touch) {
         } catch {
           return send.call(this, data)
         }
+        if (arena === 10 && msg.type === 'input') window.pose = { x: msg.x, z: msg.z, yaw: msg.yaw }
         if (msg.type === 'loaded') window.readyFrames++
         if (msg.type === 'join') {
           window.joins++
@@ -135,6 +137,7 @@ async function client(touch) {
           if (p[30] > 0) window.sawSlide = true
           window.corrections = p[24]
           window.stats = {
+            ...(arena === 10 ? { under: p[31] === 1 } : {}),
             map: msg.map,
             kills: p[6],
             deaths: p[7],
@@ -208,6 +211,77 @@ try {
     )
     console.log('Host confirmed two-thumb guest slide and return to standing without a position correction')
   }
+  if (vault) {
+    // Begin a touch in Chrome and steer the stick using the positions
+    // reported by the guest. The game controls movement for the entire run.
+    const cdp = await guest.context().newCDPSession(guest)
+    const finger = await guest.evaluate(() => {
+      const stick = document.querySelector('#stick')
+      stick.addEventListener(
+        'pointerdown',
+        (e) => {
+          window.thumb = e.pointerId
+        },
+        { once: true },
+      )
+      const box = stick.getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    })
+    const corrections = await host.evaluate(() => window.corrections)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] })
+    await guest.waitForFunction(() => window.thumb && window.pose)
+    await guest.evaluate(() => {
+      const stick = document.querySelector('#stick')
+      const { x, z } = window.pose
+      // The south spawn passes the fountain. All other starts have a
+      // clear perimeter lane to the northern entrance.
+      const path =
+        z > 15
+          ? [
+              [2.5, 16],
+              [2.5, 0],
+              [0, 0],
+            ]
+          : [
+              [x, -16],
+              [0, -16],
+            ]
+      path.push([0, -7])
+      function steer() {
+        const { x, z, yaw } = window.pose
+        while (path.length && Math.hypot(path[0][0] - x, path[0][1] - z) < 0.16) path.shift()
+        if (!path.length) {
+          window.arrived = true
+          return
+        }
+        const [u, v] = path[0],
+          dx = u - x,
+          dz = v - z
+        const box = stick.getBoundingClientRect()
+        const scale = (0.35 * box.width) / Math.max(0.85, Math.hypot(dx, dz))
+        const right = dx * Math.cos(yaw) + dz * Math.sin(yaw)
+        const back = dz * Math.cos(yaw) - dx * Math.sin(yaw)
+        stick.dispatchEvent(
+          new PointerEvent('pointermove', {
+            pointerId: window.thumb,
+            pointerType: 'touch',
+            bubbles: true,
+            clientX: box.left + box.width / 2 + right * scale,
+            clientY: box.top + box.height / 2 + back * scale,
+          }),
+        )
+        requestAnimationFrame(steer)
+      }
+      steer()
+    })
+    await guest.waitForFunction(() => window.arrived, null, { timeout: 120000 })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await host.waitForFunction(() => window.stats?.under)
+    await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Vaults'))
+    assert.equal(await host.evaluate(() => window.corrections), corrections)
+    console.log('Touch guest entered the middle vault without a host correction')
+    if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'vault.jpg') })
+  }
   if (scoped) {
     await guest.tap('#aim')
     await guest.waitForSelector('#aim[aria-pressed="true"]')
@@ -262,6 +336,10 @@ try {
   await guest.waitForSelector('#loading', { state: 'hidden' })
   await guest.waitForFunction((ammo) => +document.querySelector('#ammo b').textContent === ammo, before.ammo)
   assert.deepEqual(await host.evaluate(() => window.stats), before)
+  if (vault) {
+    await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Vaults'))
+    console.log('Restored the guest below the aqueduct after refresh')
+  }
   console.log('Arena loaded after refresh')
   await guest.waitForSelector('#menu', { state: 'hidden' })
   await guest.tap('#shoot')

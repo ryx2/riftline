@@ -190,7 +190,7 @@ Open [localhost](http://localhost:8080). Run `npm run build` after editing the s
 
 With Chrome installed, run `npm run test:browser` for a headless Playwright check of the WebGL game. It runs desktop and touch controls in isolated profiles, serves local files in memory, mutes audio and counts pointer lock requests without capturing your mouse.
 
-After building, run `node test/reconnect.mjs` for an optional two-player test using Chrome and the public PeerJS service. This requires internet access. It interrupts a real WebRTC connection, refreshes the guest tab and verifies that the same player can fire again. Set `RIFT_ARENA=6` to test Dry Gulch. Run `RIFT_ARENA=15 RIFT_SLIDE=1 node test/reconnect.mjs` to exercise the two-thumb slide in the open lanes of The Grid. Add `RIFT_SCOPE=1` to have the guest aim and fire a Glacier.
+After building, run `node test/reconnect.mjs` for an optional two-player test using Chrome and the public PeerJS service. This requires internet access. It interrupts a real WebRTC connection, refreshes the guest tab and verifies that the same player can fire again. Set `RIFT_ARENA=6` to test Dry Gulch. Run `RIFT_ARENA=15 RIFT_SLIDE=1 node test/reconnect.mjs` to exercise the two-thumb slide in the open lanes of The Grid. Add `RIFT_SCOPE=1` to have the guest aim and fire a Glacier. Run `RIFT_ARENA=10 RIFT_VAULT=1 node test/reconnect.mjs` to steer the guest under the aqueduct and verify the same level after a disconnect and a reload.
 
 For a self-contained offline practice file, run `npm run standalone` and open `Riftline.html`. Multiplayer requires internet access. To deploy on Vercel, import this repository. The included configuration builds and serves `dist`.
 
