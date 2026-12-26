@@ -69,9 +69,11 @@ export function forestPlan(index, box, blocks) {
       }
       piece(4.44, 0, 0.28, 3, 1.44, 0, 'sill')
       piece(4.44, 0, 0.28, 3, 2.81, 2.2)
-      piece(9.56, -2.545, 0.28, 0.35)
-      piece(9.56, 1.045, 0.28, 3.35)
-      piece(9.56, -1.5, 0.28, 1.74, 2.81, 2.29)
+      // A 2 m side entrance includes two integer navigation rows at
+      // z = -1 and -2 after allowing 49 cm clearance on each side.
+      piece(9.56, -2.61, 0.28, 0.22)
+      piece(9.56, 1.11, 0.28, 3.22)
+      piece(9.56, -1.5, 0.28, 2, 2.81, 2.29)
       piece(9.03, 1.21, 0.78, 2.42, 0.96, 0, 'counter')
     }
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { ground } from '../src/elevation.mjs'
 import { district, layoutVersions } from '../src/maps.mjs'
 import { eye } from '../src/stance.mjs'
-import { EYE, R, newGame, move, wall, free } from '../src/sim.mjs'
+import { add, tick, EYE, R, newGame, move, wall, free } from '../src/sim.mjs'
 
 test('a standing player can shoot over the conveyor and log parapet', () => {
   newGame(16)
@@ -39,7 +39,7 @@ test('ridge crossing has a clear run with a roof and solid posts', () => {
 
 test('both Canopy lodges connect three approaches and block movement through their windows', () => {
   newGame(18)
-  assert.equal(layoutVersions[18], 2)
+  assert.equal(layoutVersions[18], 3)
   assert.equal(district(18, 0, 0), 'Underbridge')
   for (const s of [-1, 1]) {
     assert.equal(district(18, 0, 7 * s), s > 0 ? 'Dispatch' : 'Rescue')
@@ -74,5 +74,35 @@ test('opposite Canopy windows have a standing sightline with cover below it', ()
       // Even the top of the crouched hitbox stays covered across the bridge.
       assert.ok(wall(-p.x, EYE, z, s, (eye(p) + 0.35 - EYE) / 14, 0) < 12)
     }
+  }
+})
+
+test('bots take both rows of the side door instead of detouring to a trail entrance', () => {
+  for (const s of [-1, 1])
+    for (const z of [-1, -2]) {
+      const g = newGame(18),
+        bot = add(g, 'a', 'Bot', 0, true),
+        target = add(g, 'b', 'Player', 0)
+      Object.assign(bot, { x: 11 * s, z: z * s, think: 0, shield: 0 })
+      // Spawn protection keeps the bot in pursuit instead of strafing to fire.
+      Object.assign(target, { x: 7 * s, z: z * s, shield: 5 })
+      for (let i = 0; i < 22; i++) tick(g, 0.05)
+      assert.ok(Math.abs(bot.x - target.x) < 0.25)
+      assert.equal(bot.z, target.z)
+    }
+})
+
+test('bots aim through the open lodge windows and retain chest aim in the open', () => {
+  for (const z of [0, 4]) {
+    const g = newGame(18),
+      bot = add(g, 'a', 'Bot', 0, true),
+      target = add(g, 'b', 'Player', 0)
+    Object.assign(bot, { x: 6, z, yaw: -Math.PI / 2, shield: 0 })
+    Object.assign(target, { x: -6, z, shield: 0 })
+    tick(g, 0.01)
+    assert.equal(bot.focus, target.id)
+    assert.ok(wall(6, EYE, z, -1, Math.tan(bot.pitch), 0) > 12)
+    assert.ok(Math.abs(12 * Math.tan(bot.pitch) + (z ? 0.38 : 0.11)) < 0.0001)
+    assert.equal(bot.input.fire, false)
   }
 })
