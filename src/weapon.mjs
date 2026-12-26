@@ -1,3 +1,4 @@
+import { mount } from './armaments.mjs'
 import { fieldKit } from './field-kit.mjs'
 import { finish } from './finishes.mjs'
 import * as T from 'three'
@@ -65,7 +66,9 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   const { type, len, color: c, name } = guns[index]
   const pistol = type === 'Pistol',
     scope = type === 'Sniper' || type === 'DMR'
-  const metal = pack(g, false, machined)
+  const fallback = new T.Group()
+  g.add(fallback)
+  let metal = pack(fallback, false, machined)
   const block = (x, y, z, w, h, d, col, rx = 0, ry = 0, rz = 0) =>
     metal(x, y, z, w, h, d, col, bevel, rx, ry, rz)
   const barrel = (y, z, d, r, color) => metal(0, y, z, r, d, r, color, body, pi / 2)
@@ -179,6 +182,19 @@ export function weapon(root, index, pack, texture, display = false, flash) {
       metal(-0.078, 0.041, -0.136 - 0.031 * j, 0.027, 0.013, 0.027, 0xb88d4e, body)
     }
   }
+  metal.end()
+  const optic = new T.Group()
+  g.add(optic)
+  if (pistol) {
+    optic.scale.setScalar(0.67)
+    optic.position.set(0, 0.022, -0.015)
+  }
+  metal = pack(optic, false, machined)
+  // A shared low rail bridges the receiver and the live optic.
+  const rail = pistol ? 0.242 : scope ? 0.42 : 0.358
+  const rear = pistol ? -0.053 : 0
+  block(0, 0.062, rear - rail / 2, 0.081, 0.055, rail, black)
+  for (let j = 0.012; j < rail; j += 0.026) block(0, 0.094, rear - j, 0.087, 0.015, 0.017, gray)
   // Open tube with rolled rims and a real line of sight through the optic.
   const radius = scope ? 0.065 : pistol ? 0.036 : 0.043
   const depth = scope ? 0.245 : pistol ? 0.05 : 0.073
@@ -191,7 +207,7 @@ export function weapon(root, index, pack, texture, display = false, flash) {
     metal(0, 0, back - depth, 1, 1, depth / 0.052, black, hood)
     const pane = new T.Mesh(lensGeo, glass)
     pane.position.set(0, 0, cz)
-    g.add(pane)
+    optic.add(pane)
     // Rear controls sit below the red dot when aiming.
     block(0, 0.119, back + 0.009, 0.108, 0.038, 0.037, black)
     block(0, 0.119, back + 0.028, 0.089, 0.029, 0.005, steel)
@@ -204,21 +220,19 @@ export function weapon(root, index, pack, texture, display = false, flash) {
       metal(s * 0.046, 0.125, back + 0.031, 0.005, 0.004, 0.005, black, socket, pi / 2)
     }
     block(0, 0.12, back + 0.031, 0.006, 0.003, 0.002, 0x90ad52)
-    block(0, 0.108, -len + 0.05, 0.041, 0.03, 0.054, black)
-    block(0, 0.132, -len + 0.05, 0.007, 0.033, 0.024, steel)
   } else {
     const tube = new T.Mesh(new T.CylinderGeometry(radius, radius, depth, 48, 1, true), ringMaterial)
     tube.rotation.x = pi / 2
     tube.position.set(0, cy, cz)
-    g.add(tube)
+    optic.add(tube)
     for (const z of [back, back - 0.014, back - depth]) {
       const rim = new T.Mesh(new T.TorusGeometry(radius, 0.008, 10, 48), ringMaterial)
       rim.position.set(0, cy, z)
-      g.add(rim)
+      optic.add(rim)
     }
     const lens = new T.Mesh(new T.CircleGeometry(radius, 48), glass)
     lens.position.set(0, cy, back - 0.012)
-    g.add(lens)
+    optic.add(lens)
     for (let j = 0; j < 44; j++) {
       let a = (j * pi) / 22
       block(
@@ -283,10 +297,12 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   )
   mark.position.set(-base * 0.57 - 0.005, 0.021, -0.255)
   mark.rotation.y = -pi / 2
-  g.add(mark)
+  fallback.add(mark)
+  const model = { g, magazine, action, flash, index, optic, pistol }
+  model.ready = mount(model, fallback, display, type === 'Shotgun')
   if (display) {
     metal.end()
-    return { g }
+    return model
   }
   // Support arm and articulated glove around the fore-end.
   const grip = pistol ? -0.275 : Math.max(-len * 0.69, -0.55)
@@ -294,5 +310,5 @@ export function weapon(root, index, pack, texture, display = false, flash) {
   metal.end()
   flash.position.set(0, 0.005, -len - 0.295)
   g.add(flash)
-  return { g, flash, magazine, action, grip, index, support }
+  return { ...model, grip, support }
 }

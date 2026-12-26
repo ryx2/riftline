@@ -78,7 +78,11 @@ export function finish(fabric = false) {
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      vFinish=(instanceMatrix*vec4(position,1.)).xyz;
+      #ifdef USE_INSTANCING
+        vFinish=(instanceMatrix*vec4(position,1.)).xyz;
+      #else
+        vFinish=position*.62;
+      #endif
       vAxis=normal;
     `,
       )

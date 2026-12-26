@@ -34,7 +34,7 @@ let html = readFileSync('src/index.html', 'utf8')
   .replace(':root{', ':root{--art:url(' + cover + ');')
 html = html.replace(
   '/*GAME*/',
-  () => '/*! Three.js\n' + license + '*/\n' + bundle.replace(/<\/script/gi, '<\\/script'),
+  () => '/*! Three.js and meshoptimizer decoder (Copyright (C) 2016-2022, by Arseny Kapoulkine)\n' + license + '*/\n' + bundle.replace(/<\/script/gi, '<\\/script'),
 )
 mkdirSync('dist', { recursive: true })
 if (!standalone) cpSync('src/assets', 'dist/assets', { recursive: true })
