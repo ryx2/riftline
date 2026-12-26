@@ -315,3 +315,194 @@
     max-width: 18vw;
   }
 }
+
+#board {
+  --row: clamp(28px, 6vh, 52px);
+  --pad: clamp(8px, 1.8vw, 22px);
+  pointer-events: auto;
+  z-index: 3;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(688px, 92vw);
+  max-height: 96%;
+  overflow: auto;
+  background: #07121dfa;
+  box-shadow: 0 12px 70px #000a;
+  border: 1px solid #deedff40;
+  font-size: clamp(11px, 1.85vh, 15px);
+  letter-spacing: 0.045em;
+}
+#results .matchTitle {
+  height: clamp(50px, 12vh, 112px);
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+  padding: 0 calc(var(--pad) + 40px) 0 var(--pad);
+  background:
+    linear-gradient(90deg, #07131dfc, #0a162470 53%, #07131dc4 78%),
+    var(--arena) center 55% / cover;
+  text-align: left;
+  border-bottom: 1px solid #fff3;
+}
+#results .matchTitle .sigil {
+  width: 2.5em;
+  height: 2.5em;
+  color: var(--gold);
+}
+.matchTitle small,
+#nextRound {
+  color: var(--gold);
+  font-size: 0.8em;
+  letter-spacing: 0.16em;
+}
+.matchTitle strong {
+  display: block;
+  font-size: 1.65em;
+  letter-spacing: 0.025em;
+  margin-top: 0.12em;
+}
+.tally {
+  display: flex;
+  gap: 1.3em;
+  margin-left: auto;
+  text-align: center;
+  font-size: 0.82em;
+}
+.tally b {
+  display: block;
+  font-size: 2.1em;
+}
+#hud #closeBoard {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  font: 24px Arial;
+  border: 0;
+  background: transparent;
+}
+#hud #closeBoard:hover {
+  background: #ffffff21;
+}
+#board table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: inherit;
+}
+#board th {
+  color: #a5bacb;
+  text-transform: uppercase;
+  font-size: 0.82em;
+  height: calc(var(--row) * 0.72);
+  letter-spacing: 0.1em;
+}
+#board td,
+#board th {
+  padding: 0;
+  text-align: center;
+}
+#board td {
+  height: var(--row);
+  border-top: 1px solid #fff1;
+}
+#board th:nth-child(2) {
+  text-align: left;
+  width: 39%;
+}
+#board th:first-child {
+  width: 8%;
+}
+#board td:first-child {
+  border-left: 3px solid transparent;
+}
+#board td.ally {
+  border-left-color: var(--cyan);
+}
+#board td.hostile {
+  border-left-color: var(--red);
+}
+#board .groupStart:not(:first-child) {
+  border-top: 3px solid #587082;
+}
+#board tr.current {
+  background: linear-gradient(90deg, #9a6b2a55, #61451955);
+  color: var(--gold);
+}
+#board td div {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  text-align: left;
+}
+#board .portrait {
+  height: calc(var(--row) * 0.83);
+}
+#board td span:not(.portrait) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#board td small {
+  font-size: 0.72em;
+  padding: 2px 4px;
+  border: 1px solid #fff3;
+  color: #b7ccdd;
+}
+#board .current small {
+  background: var(--gold);
+  color: #0f1c29;
+  text-shadow: none;
+}
+#board .weaponMark {
+  width: min(80%, var(--row) * 1.9);
+  vertical-align: middle;
+}
+#nextRound {
+  padding: 0.7em;
+  background: #192939;
+  border-top: 2px solid var(--gold);
+}
+#hud:has(#board:not([hidden])) > :not(#board, #pause, #loading, #staging, #highlight, #damage) {
+  visibility: hidden;
+}
+@media (max-height: 560px) {
+  #board {
+    --row: clamp(23px, 8vh, 40px);
+    width: min(600px, 84vw);
+  }
+  .matchTitle strong {
+    font-size: 1.4em;
+  }
+}
+@media (max-width: 620px) {
+  #board {
+    width: 96vw;
+    font-size: 10px;
+    --pad: 6px;
+  }
+  #board td div {
+    gap: 4px;
+  }
+  #board td .portrait {
+    height: min(7vw, calc(var(--row) * 0.83));
+  }
+  #board th:nth-child(2) {
+    width: 43%;
+  }
+  #board td:nth-child(3),
+  #board th:nth-child(3),
+  #results .matchTitle .sigil {
+    display: none;
+  }
+  .tally {
+    gap: 5px;
+  }
+  .matchTitle strong {
+    font-size: 1.25em;
+  }
+  #board th {
+    letter-spacing: 0;
+  }
+}

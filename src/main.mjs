@@ -1,3 +1,4 @@
+import { standings } from './standings.mjs'
 import { fieldHUD, feedEntry, elimination, updateMarkup } from './hud.mjs'
 import { eye, startSlide } from './stance.mjs'
 import { warnings, reticle } from './feedback.mjs'
@@ -350,6 +351,8 @@ function begin(g, id) {
   hud.hidden = false
   $('touch').hidden = !touch
   $('board').hidden = true
+  $('scorebar').setAttribute('aria-expanded', 'false')
+  $('board').style.setProperty('--arena', mapImage(g.map))
   $('toast').hidden = true
   show()
   paused = false
@@ -723,7 +726,7 @@ $('aim').onclick = () => {
   syncAim()
 }
 $('mag').onclick = () => (input.reload = true)
-$('scorebar').style.pointerEvents = 'auto'
+$('closeBoard').onclick = () => keys.delete('Tab')
 $('scorebar').onclick = () => (keys.has('Tab') ? keys.delete('Tab') : keys.add('Tab'))
 function assist(dt) {
   let best = 0.175,
@@ -894,58 +897,19 @@ function ui(now) {
           : '',
   )
   str('center', dead && !over ? 'Respawning in ' + Math.ceil(me.dead) : '')
-  $('board').hidden = !(over || keys.has('Tab'))
-  if (!$('board').hidden) {
-    let ranks = [...game.players].sort((a, b) => b.k - a.k || a.d - b.d)
-    if (relay)
-      ranks.sort((a, b) => Number(b.team === me.team) - Number(a.team === me.team) || b.held - a.held)
-    const winner = relay
-      ? relay.score[0] === relay.score[1]
-        ? 'Draw'
-        : squads[Number(relay.score[1] > relay.score[0])] + ' wins'
-      : null
-    let text =
-      '<h3>' +
-      (over
-        ? (winner ??
-            (ranks.filter((p) => p.k === ranks[0].k && p.d === ranks[0].d).length > 1
-              ? 'Draw'
-              : clean(ranks[0].name) + ' wins')) +
-          ' • ' +
-          Math.ceil(game.over) +
-          's'
-        : maps[game.map].name + ' • ' + modes[game.mode].name) +
-      '</h3>' +
-      (relay
-        ? '<p>Cobalt ' + Number(relay.score[0]) + ' &nbsp; / &nbsp; Ember ' + Number(relay.score[1]) + '</p>'
-        : '') +
-      '<table><tr><th>Player</th>' +
-      (relay ? '<th>Held</th>' : '') +
-      '<th>Kills</th><th>Deaths</th></tr>' +
-      ranks
-        .map(
-          (p) =>
-            '<tr class="' +
-            (p === me ? 'accent' : '') +
-            '"><td>' +
-            (relay
-              ? '<b style="color:' + zoneColor(p.team, me.team) + '">' + squads[p.team][0] + ' </b>'
-              : '') +
-            clean(p.name) +
-            (p.away ? ' • Reconnecting' : p.bot ? ' • BOT' : '') +
-            '</td><td>' +
-            (relay ? Math.floor(p.held + 1e-8) + 's</td><td>' : '') +
-            Number(p.k) +
-            '</td><td>' +
-            Number(p.d) +
-            '</td></tr>',
-        )
-        .join('') +
-      '</table>'
-    if ($('board').dataset.last !== text) {
-      $('board').innerHTML = text
-      $('board').dataset.last = text
-    }
+  const board = $('board'),
+    showBoard = over || keys.has('Tab')
+  if (board.hidden === showBoard) {
+    board.hidden = !showBoard
+    $('scorebar').setAttribute('aria-expanded', String(showBoard))
+    if (showBoard) board.scrollTop = 0
+    radarTime = 0
+  }
+  if (showBoard && (now > radarTime || $('closeBoard').hidden !== over)) {
+    updateMarkup($('results'), standings(game, me))
+    $('closeBoard').hidden = over
+    $('nextRound').hidden = !over
+    if (over) str('nextRound', 'Next round in ' + Math.ceil(game.over) + 's')
   }
   if (now > radarTime) {
     radarTime = now + 85

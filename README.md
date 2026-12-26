@@ -33,7 +33,7 @@ The [loading screen](docs/briefing.jpg) shows your start position and facing, th
 
 Follow the arrow to the ring. It moves every 30 seconds. Your side scores one point per second while at least one teammate and no opponents are inside. Entering removes spawn protection. Friendly fire is off. Cyan squares are allies and orange diamonds are opponents. Tap the score or hold Tab to see time held. Equal team scores at the buzzer are a draw.
 
-The gold radar cone follows the lens and clips against cover at eye height. Cyan arrows are teammates. Orange diamonds mark detected enemies. Your score is on the left, with the leading opponent or opposing team on the right. Tap the score or hold Tab to see the standings.
+The gold radar cone follows the lens and clips against cover at eye height. Cyan arrows are teammates. Orange diamonds mark detected enemies. Your score is on the left, with the leading opponent or opposing team on the right. Tap the score or hold Tab to see the standings. [Relay results](docs/relay-standings.jpg) rank each squad by time on the objective. This example uses a staged eight-player finish.
 
 Every third elimination in a life grants an eight-second radar scan. Signal reduces this to two. When time runs out, the highest score wins. In individual modes, fewer deaths break ties. The next round begins after eight seconds.
 
