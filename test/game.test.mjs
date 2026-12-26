@@ -623,3 +623,68 @@ test('lobby and warmup survive guest reconnects and host departure stops retries
   assert.deepEqual(log.errors, ['The host closed the room.'])
   assert.deepEqual(log.retries, [1, 1])
 })
+
+test('Dry Gulch galleries connect both axes and use curved stone hit surfaces', () => {
+  S.newGame(6)
+  assert.ok(S.connectedSpawns())
+  const roofs = S.blocks.filter((o) => o.type === 'gallery')
+  assert.equal(roofs.length, 2)
+  for (const { x, z } of roofs) {
+    for (let i = -50; i <= 50; i++) {
+      assert.ok(S.free(x + i / 10, z, 0.49))
+      if (Math.abs(i) <= 33) for (const u of [-1.75, 1.75]) assert.ok(S.free(x + u, z + i / 10, 0.49))
+    }
+    for (const s of [-1, 1]) {
+      assert.ok(S.wall(x, S.EYE, z, s, 0, 0) > 5)
+      assert.ok(S.wall(x, 3.3, z, s, 0, 0) > 5)
+      assert.ok(Math.abs(S.wall(x, 3.3, z + 0.8, s, 0, 0) - 3.15) < 1e-6)
+      assert.ok(!S.free(x, z + 2 * s))
+      assert.ok(Math.abs(S.wall(x, S.EYE, z, 0, 0, s) - 1.4) < 1e-6)
+      for (const u of [-1.75, 1.75]) {
+        assert.ok(S.wall(x + u, S.EYE, z, 0, 0, s) > 3)
+        assert.ok(S.wall(x + u, 3.3, z, 0, 0, s) > 3)
+        assert.ok(Math.abs(S.wall(x + u, 3.5, z, 0, 0, s) - 1.4) < 1e-6)
+        // Rising ray enters clear air, then hits the underside within the slab.
+        assert.ok(Math.abs(S.wall(x + u, 2, z, 0, 0.6, 0.8 * s) - 1.4 / 0.6) < 1e-6)
+        assert.ok(Math.abs(S.wall(x + u, S.EYE, z + 2 * s, 0, 1, 0) - (3.4 - S.EYE)) < 1e-6)
+      }
+    }
+    assert.ok(Math.abs(S.wall(x, S.EYE, z, 0, 1, 0) - (3.8 - S.EYE)) < 1e-6)
+  }
+})
+
+test('Dry Gulch peers agree on the gallery layout before taking a seat', async (t) => {
+  const code = randomCode(),
+    ui = { lobby() {}, state() {}, fail: assert.fail }
+  const host = room(Peer, code, true, { name: 'Host', map: 6 }, ui)
+  t.after(() => host.stop())
+  await wait()
+  const stale = new Peer()
+  t.after(() => stale.destroy())
+  const c = stale.connect('riftline-v2-' + code)
+  let reply
+  c.on('data', (m) => (reply = m))
+  c.on('open', () => c.send({ type: 'join', name: 'Stale' }))
+  await wait()
+  assert.equal(reply.type, 'update')
+  assert.equal(host.game.players.length, 1)
+  let current
+  const guest = room(Peer, code, false, { name: 'Guest' }, { ...ui, lobby: (m) => (current = m) })
+  t.after(() => guest.stop())
+  await wait()
+  assert.equal(current.map, 6)
+  assert.deepEqual(current.names, ['Host', 'Guest'])
+  guest.stop()
+})
+
+test('a new guest cannot walk through solid buildings on a legacy host', async (t) => {
+  const code = randomCode()
+  const legacy = new Peer('riftline-v2-' + code)
+  t.after(() => legacy.destroy())
+  legacy.on('connection', (c) => c.on('data', () => c.send({ type: 'lobby', map: 6 })))
+  let failure
+  const guest = room(Peer, code, false, { name: 'Guest' }, { lobby: assert.fail, fail: (m) => (failure = m) })
+  t.after(() => guest.stop())
+  await wait()
+  assert.match(failure, /Refresh both browsers/)
+})

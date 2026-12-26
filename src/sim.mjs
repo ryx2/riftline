@@ -50,14 +50,32 @@ export function wall(x, y, z, dx, dy, dz) {
       }
       continue
     }
+    if (o.base && y < o.base && dy <= 1e-10) continue
     const ax = (o.l - x) / dx,
       bx = (o.r - x) / dx,
       az = (o.t - z) / dz,
       bz = (o.b - z) / dz,
       ay = ((o.base || 0) - y) / dy,
       by = (o.h - y) / dy
-    const a = Math.max(Math.min(ax, bx), Math.min(az, bz), Math.min(ay, by), 0)
-    if (a < best && a <= Math.min(Math.max(ax, bx), Math.max(az, bz), Math.max(ay, by))) best = a
+    let a = Math.max(Math.min(ax, bx), Math.min(az, bz), Math.min(ay, by), 0)
+    const end = Math.min(Math.max(ax, bx), Math.max(az, bz), Math.max(ay, by))
+    if (a >= best || a > end) continue
+    if (o.type === 'arch') {
+      // Inside the semicircular opening, only the exit from the cylinder
+      // can hit stone. A ray leaving the slab first passes under the arch.
+      const u = o.w > o.d ? x - o.x : z - o.z
+      const du = o.w > o.d ? dx : dz
+      const v = y - o.base
+      const r = Math.max(o.w, o.d) / 2
+      const A = du * du + dy * dy,
+        B = u * du + v * dy,
+        C = u * u + v * v - r * r
+      if ((A * a + 2 * B) * a + C < 0) {
+        a = (Math.sqrt(Math.max(0, B * B - A * C)) - B) / A
+        if (a > end || a >= best) continue
+      }
+    }
+    best = a
   }
   return dy < 0 ? Math.min(best, -y / dy) : best
 }

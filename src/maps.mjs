@@ -70,6 +70,10 @@ const shapes = {
   T: [1.18, 1.18, 16, 'tower'],
   c: [1.85, 1.85, 1.17, 'crate'],
 }
+// Bump a map's revision when passages or cover move. Unchanged maps
+// still accept guests from before the layout handshake.
+export const layoutVersions = { 6: 1 }
+
 export function layout(index) {
   const blocks = []
   function box(x, z, w, d, h, type = 'crate') {
@@ -123,18 +127,35 @@ export function layout(index) {
     }
     box(0, 0, 4.6, 3.5, 3.2, 'relay')
   } else if (index === 6) {
-    // Dry Gulch. A clear central road between fuel tanks and two narrow cuts.
+    // Dry Gulch. Six ways into each gallery. Keep the posts and openings
+    // separate so movement, radar, bots and the visible arches share a plan.
     for (const s of [-1, 1]) {
       const B = (x, z, ...args) => box(x * s, z * s, ...args)
-      B(-13, -5.5, 8, 5, 4.6, 'station')
+      B(-13, -5.5, 8, 5, 4.36, 'gallery')
+      blocks.at(-1).base = 3.8
       B(-12, -12.5, 4.3, 2.1, 2.7, 'blue')
       B(-4.8, -10.2, 2.5, 6.4, 2.6, 'red')
       B(2, -5.4, 4.8, 2.3, 2.6, 'blue')
       B(11, -10, 5, 5, 4.2, 'station')
       B(-10, 1.2, 3.3, 1.35, 1.07)
-      B(17, -4.5, 2.4, 2.5, 1.24)
+      B(19, -3.4, 2.4, 2.5, 1.24)
       B(0.8, -12, 1.9, 1.9, 1.22)
       B(-17, 11.6, 2.2, 2.3, 1.4)
+    }
+    function arch(x, z, w, d) {
+      box(x, z, w, d, 3.8, 'arch')
+      blocks.at(-1).base = 2
+    }
+    for (const { x, z } of blocks.filter((o) => o.type === 'gallery')) {
+      for (const s of [-1, 1]) {
+        const line = z + s * 1.95
+        box(x, line, 0.7, 1.1, 3.8, 'pier')
+        for (const side of [-1, 1]) {
+          box(x + side * 3.575, line, 0.85, 1.1, 3.8, 'pier')
+          arch(x + side * 1.75, line, 2.8, 1.1)
+        }
+        arch(x + s * 3.575, z, 0.85, 2.8)
+      }
     }
   } else if (index === 12) {
     // Night Market. Two offset covered lanes feed a central square.

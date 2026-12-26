@@ -1,3 +1,4 @@
+import { layoutVersions } from './maps.mjs'
 import { FORMAT, decodeFrame } from './stream.mjs'
 
 export const grace = 30000
@@ -56,8 +57,15 @@ export function guestLink(Peer, address, profile, ui) {
     ui.reconnecting?.(tries)
     retry = setTimeout(dial, Math.min(3000, 350 * 2 ** (tries - 1)))
   }
+  let layout
   function receive(m) {
     if (!m || typeof m !== 'object') return
+    if (m.type === 'update')
+      return fail('Different map versions. Refresh both browsers and create a new room.')
+    if (m.type === 'layout') {
+      layout = m
+      return
+    }
     if (m.type === 'full') return fail('Room full. Ask the host for a new match.')
     if (m.type === 'busy') return dropped('A player is still connected in another tab.')
     if (m.type === 'expired') return fail('Rejoin window expired. Join again with the room code.')
@@ -74,6 +82,9 @@ export function guestLink(Peer, address, profile, ui) {
     const lobby = m.type === 'lobby' && !started
     const current = m.type === FORMAT ? decodeFrame(m) : m.type === 'state' ? m.game : null
     if (!lobby && !current?.players?.some((p) => p.id === m.id)) return
+    const map = lobby ? m.map : current.map
+    if (layoutVersions[map] && (layout?.map !== map || layout.revision !== layoutVersions[map]))
+      return fail('Different map versions. Refresh both browsers and create a new room.')
     const resumed = tries > 0 || (!active && !!ui.resume)
     active = true
     tries = 0
@@ -87,6 +98,7 @@ export function guestLink(Peer, address, profile, ui) {
   function dial() {
     if (stopped) return
     loaded = false
+    layout = undefined
     timeout = setTimeout(
       () => dropped('Connection timed out. Try a different network or play offline.'),
       tries ? 5000 : 18000,
@@ -115,6 +127,7 @@ export function guestLink(Peer, address, profile, ui) {
           perk: profile.perk,
           kit: profile.kit,
           type: 'join',
+          layouts: layoutVersions,
           format: FORMAT,
           syncStart: !!ui.syncStart,
           recover: !!ui.reconnecting,
