@@ -13,6 +13,7 @@ function driftField(root, blocks, floor, pack, mobile) {
       z = p.getZ(i)
     let d = 4
     for (const o of blocks) {
+      if (o.base || o.type === 'deck') continue
       const dx = Math.max(0, Math.abs(x - o.x) - o.w / 2)
       const dz = Math.max(0, Math.abs(z - o.z) - o.d / 2)
       d = Math.min(d, dx * dx + dz * dz)
@@ -159,6 +160,7 @@ export function snow(root, blocks, index, surfaces, pack, mobile) {
   let flakes
   if (falling) {
     const count = (mobile ? 540 : 1060) * (index === 5 ? 3 : 1)
+    const roof = blocks.find((o) => o.type === 'tunnel' || o.type === 'labLink')
     const field = new T.BufferGeometry()
     const data = Float32Array.from({ length: count * 3 }, () => Math.random())
     field.setAttribute('position', new T.BufferAttribute(data, 3))
@@ -178,6 +180,7 @@ export function snow(root, blocks, index, surfaces, pack, mobile) {
         p=p*vec3(48.,11.,38.)-vec3(24.,.1,19.);
         vec4 mv=modelViewMatrix*vec4(p,1.);
         alpha=smoothstep(.38,2.,-mv.z)*(1.-smoothstep(9.,22.,-mv.z))*.61;
+        ${roof ? `if(p.y<${roof.h.toFixed(3)} && abs(p.x-${roof.x.toFixed(3)})<${(roof.w / 2).toFixed(3)} && abs(p.z-(${roof.z.toFixed(3)}))<${(roof.d / 2).toFixed(3)}) alpha=0.;` : ''}
         gl_Position=projectionMatrix*mv;
         gl_PointSize=clamp(10./max(1.,-mv.z),1.,4.5);
       }`,

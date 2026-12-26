@@ -5,7 +5,7 @@ const iron = 0x41484c,
   gold = 0xffaf24,
   bone = 0xe7debd,
   black = 0x272d32
-export function causeway(o, batches) {
+export function causeway(o, batches, stripe = gold, surface = 0x757b79) {
   const { x, z, w, d, h, alongX, gx, gz } = o
   const length = alongX ? w : d,
     width = alongX ? d : w,
@@ -24,7 +24,7 @@ export function causeway(o, batches) {
   const panels = Math.ceil(length / 0.48)
   const size = length / panels
   const thickness = 0.24
-  beam(0, 0, h - (thickness * k) / 2, length, thickness, width, wall ? iron : 0x757b79)
+  beam(0, 0, h - (thickness * k) / 2, length, thickness, width, wall ? iron : surface)
   for (let j = 0; j < panels; j++) {
     const u = (j + 0.5) * size - length / 2
     const height = h + u * slope - 0.121
@@ -42,13 +42,13 @@ export function causeway(o, batches) {
       )
   }
   if (wall) {
-    beam(0, 0, h - 0.16, length, 0.115, width + 0.012, gold)
+    beam(0, 0, h - 0.16, length, 0.115, width + 0.012, stripe)
     beam(0, 0, h - 0.34, length, 0.15, width + 0.014, black)
     const num = Math.round(length / 0.85)
     for (let j = 0; j < num; j++) {
       const u = ((j + 0.5) * length) / num - length / 2
       const y = h + u * slope
-      beam(u, 0, y - 0.34, 0.29, 0.148, width + 0.023, gold)
+      beam(u, 0, y - 0.34, 0.29, 0.148, width + 0.023, stripe)
       beam(u - 0.09, 0, y - 0.041, 0.12, 0.034, width + 0.019, bone)
       if (j % 2) continue
       beam(u, 0, y * 0.5, 0.083, y - 0.03, width + 0.071, iron, true)
@@ -58,7 +58,7 @@ export function causeway(o, batches) {
   }
   // Non-slip strips, paint, expansion joints and edge channels.
   for (const side of [-1, 1]) {
-    beam(0, side * (width / 2 - 0.53), h + 0.005, length, 0.009, 0.079, gold)
+    beam(0, side * (width / 2 - 0.53), h + 0.005, length, 0.009, 0.079, stripe)
     beam(0, side * (width / 2 - 0.41), h + 0.01, length, 0.021, 0.086, iron)
     for (let u = -length / 2 + 0.7; u < length / 2; u += 1.36)
       beam(u, side * 0.062, h + u * slope + 0.006, 0.7, 0.011, 0.065, bone)

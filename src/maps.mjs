@@ -1,3 +1,4 @@
+import { alpinePlan } from './alpine-plan.mjs'
 import { portPlan } from './port-plan.mjs'
 import { cityPlan } from './lanes.mjs'
 // The compact fallback plans are nine columns by seven rows. Empty lanes between cells
@@ -37,11 +38,11 @@ export const regions = [
 export const REDOUBT = 26
 export const maps = [
   ['Summit Station', 0],
-  ['Icebreaker', 0, '.-..c..-. .S.|.|.S. .c.|.|.c. ..-...-.. .c.|.|.c. .S.|.|.S. .-..c..-.'],
-  ['North Pass', 0, '..c...c.. .SS...SS. ...-.-... .|..c..|. ..-.R.-.. .S.....S. ...|.|...'],
-  ['Switchback', 0, '.c....|.. .---..|S. .....c... ..|.R.|.. ...c..... .S|..---. ..|....c.'],
-  ['Avalanche', 0, '...S.S... .-..c..-. .c.|.|.c. S...R...S ..c...c.. .-..-..-. ...|.|...'],
-  ['Whiteout', 0, '.T.c.c.T. ..c.c.c.. .c.T.T.c. ...-.-... .c.T.T.c. ..c.c.c.. .T.c.c.T.'],
+  ['Icebreaker', 0],
+  ['North Pass', 0],
+  ['Switchback', 0],
+  ['Avalanche', 0],
+  ['Whiteout', 0],
   ['Dry Gulch', 1],
   ['Kiln', 1, '.S.....S. ...---... .|..c..|. .|.cRc.|. .|..c..|. ...---... .S.....S.'],
   ['Scorpion', 1, '...-.-... .|.....|. .S.c.c.S. ....|.... ..-.|.-.. .c..|..c. ....R....'],
@@ -75,6 +76,11 @@ const shapes = {
 // Bump a map's revision when passages or cover move. Unchanged maps
 // still accept guests from before the layout handshake.
 export const layoutVersions = {
+  1: 1,
+  2: 1,
+  3: 1,
+  4: 1,
+  5: 1,
   6: 2,
   7: 1,
   8: 1,
@@ -158,6 +164,8 @@ export function layout(index) {
       B(-7.5, 0, 2, 2, 1.2)
     }
     box(0, 0, 4.6, 3.5, 3.2, 'relay')
+  } else if (index < 6) {
+    alpinePlan(index, box, blocks)
   } else if (index === 6) {
     // Dry Gulch. Six ways into each gallery. Keep the posts and openings
     // separate so movement, radar, bots and the visible arches share a plan.
@@ -277,6 +285,11 @@ const districts = {
   21: ['North shed', 'Pump house', 'South shed'],
 }
 export function district(index, z, x = 0) {
+  if (index === 1 && Math.abs(z) < 3) return Math.abs(x) < 8 ? 'Chiller plant' : 'Service yard'
+  if (index === 2 && Math.abs(z) < 8.7) return Math.abs(x) < 4 ? 'Tunnel' : x < 0 ? 'West pass' : 'East pass'
+  if (index === 3 && Math.abs(z - 6) < 2.13 && Math.abs(x) < 14) return 'Slalom'
+  if (index === 4 && Math.abs(x) < 6 && Math.abs(z) < 5) return 'Snowcat'
+  if (index === 5 && Math.abs(z + 2.5) < 3.4) return x < -4 ? 'Radar dome' : x > 4 ? 'Lab' : 'Link bridge'
   if (index === 22) {
     if (Math.abs(z) < 3.5) return x < -2 ? 'Locomotive' : x > 2 ? 'Flatcar' : 'Rail crossing'
     return z < 0 ? 'North siding' : 'Loading bay'
