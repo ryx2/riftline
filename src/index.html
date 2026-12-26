@@ -332,12 +332,25 @@ th{color:#b8c6d7}
 </article>
 <article id="setup" hidden><h2>Join a room</h2><div class="stack"><label>Room code<input id="roomInput" maxlength="6" placeholder="ABC123" autocomplete="off" spellcheck="false"></label><button id="connect" class="primary">Join match</button><button class="back text">Back</button></div></article>
 <article id="wait" hidden><h2><span id="status">Connecting…</span></h2><button class="back">Cancel</button></article>
-<article id="lobby" hidden><h2>Private room</h2><div class="stack">
-<div class="row"><div id="code" class="accent"></div><button id="copy">Copy link</button></div>
-<div id="roomBanner"><div class="meta" id="roomRules"></div></div><div aria-live="polite" id="players"></div>
-
-<p id="note"></p><button id="start" class="primary">Start match</button><button class="back text">Leave room</button>
-</div></article>
+<article id="lobby" hidden>
+<h2>Private room</h2>
+<div id="roomLayout">
+<section class="stack" id="team">
+<div id="roomBanner"><div class="meta" id="roomRules"></div></div>
+<div aria-live="polite" id="players"></div>
+<p id="note"></p>
+</section>
+<section id="roomInvite">
+<canvas id="roomQR" role="img" aria-label="Scan to join this room"></canvas>
+<div class="stack">
+<div class="meta" id="joinHint">Scan or enter code</div>
+<div id="code" class="accent"></div>
+<div id="inviteActions"><button id="copy">Copy link</button><button id="shareRoom" hidden>Share</button></div>
+</div>
+</section>
+</div>
+<div id="roomActions"><button id="start" class="primary">Start match</button><button class="back text">Leave room</button></div>
+</article>
 <article id="options" hidden><h2><span id="settingsTitle">Controls</span></h2><div class="stack">
 <div id="guide"></div>
 <div class="stack" id="bindings">

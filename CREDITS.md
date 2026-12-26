@@ -66,3 +66,7 @@ The 28 arm*.glb files are adaptations of the [Mega Weapon Pack](https://3dassets
 ## Metro district
 
 The shopfronts and market-goods texture atlases were generated for this game using OpenAI ImageGen. The signs, paper lanterns, skyline, stall structures, lighting and rain ripples are generated in Three.js. Storefront lettering is decorative.
+
+## Room invitations
+
+[QR Code Generator for JavaScript](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT) renders invites locally. Tests use [jsQR](https://github.com/cozmo/jsQR) to decode them.
