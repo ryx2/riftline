@@ -6,6 +6,16 @@ import { courtyard } from './redoubt.mjs'
 import { firs, grass } from './firs.mjs'
 
 const log = new T.CylinderGeometry(0.5, 0.5, 1, 10)
+// A tapered, uneven cross section. Keep each cap and its side wall
+// coincident even at the duplicate vertices along the UV seam.
+const trunk = new T.CylinderGeometry(0.483, 0.51, 1, 12)
+const ring = trunk.attributes.position
+for (let i = 0; i < ring.count; i++) {
+  const a = Math.atan2(ring.getZ(i), ring.getX(i))
+  const r = 1 + 0.035 * Math.sin(3 * a) + 0.018 * Math.cos(5 * a)
+  ring.setXYZ(i, ring.getX(i) * r, ring.getY(i), ring.getZ(i) * r)
+}
+trunk.computeVertexNormals()
 const cobble = new T.IcosahedronGeometry(0.56, 0)
 const sides = [-1, 1],
   half = Math.PI / 2
@@ -15,6 +25,7 @@ const bark = 0x492f20,
   cream = 0xc6b493
 
 export function woodlands(root, index, blocks, surfaces, pack, mobile, place = props(root)) {
+  root.userData.airSamples = mobile ? 5 : 16
   courtyard(root, blocks, surfaces.floor, pack, false)
   const wood = pack(root, true, surfaces.wood)
   const steel = pack(root, true, surfaces.steel)
@@ -129,7 +140,19 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
     const yaw = long ? 0 : half
     const box = (u, y, v, a, b, c, color) =>
       wood(x + (long ? u : v), y, z + (long ? v : -u), a, b, c, color, undefined, 0, yaw)
-    if ((n + index) % 2 === 0) coverPile(root, x, z, length, width, yaw, h, n % 3 ? accent : 0x716449, n)
+    const covered = (n + index) % 2 === 0
+    const buckle = (u, y, v, a, b, c, color) =>
+      steel(x + (long ? u : v), y, z + (long ? v : -u), a, b, c, color, undefined, 0, yaw)
+    // Carry each painted strap down from the exact edge of the drape
+    // to a skid under the bottom row. Hardware shares the steel batch.
+    if (covered)
+      coverPile(root, x, z, length, width, yaw, h, n % 3 ? accent : 0x716449, n, (u, y, v) => {
+        buckle(u, y / 2, v, 0.085, y, 0.017, 0x665b3d)
+        buckle(u, y, v, 0.131, 0.076, 0.051, 0xb8a98d)
+        buckle(u, y - 0.062, v, 0.123, 0.083, 0.035, iron)
+        buckle(u, y - 0.081, v, 0.1, 0.024, 0.057, 0xb8a98d)
+      })
+    for (const s of sides) box(s * 0.34375 * (length + 0.08), 0.055, 0, 0.178, 0.14, width + 0.39, pine)
     const cols = 9,
       rows = 7
     // Cut ends project to different depths. Interleaved rows sit in the
@@ -139,15 +162,29 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
     for (let row = 0; row < rows; row++) {
       const count = cols - (row % 2)
       for (let i = 0; i < count; i++) {
-        const u = (i + 0.5 - count * 0.5) * (radius * 2)
-        const y = 0.18 + row * 0.347
-        const len = width - 0.12 + random() * 0.21
-        const shift = (random() - 0.5) * 0.14
-        const diameter = radius * (1.81 + 0.27 * random())
-        const tone = [0xf9deae, 0xbaa990, 0xe9be98, 0xffedcb][Math.floor(random() * 4)]
+        const skew = Math.sin(i * 73.4 + row * 22.6 + n)
+        const u = (i + 0.5 - count * 0.5) * (radius * 2) + skew * 0.028
+        const y = 0.304 + row * 0.343 + 0.021 * Math.sin(i * 2 + row + n) + row * 0.006 * skew
+        const len = width - 0.19 + random() * 0.28
+        const shift = (random() - 0.5) * (covered ? 0.185 : 0.35)
+        const diameter = radius * (1.86 + 0.35 * random())
+        const tone = [0xf9eacd, 0xcca882, 0xe4c5a9, 0xfff3de][Math.floor(random() * 4)]
         const px = x + (long ? u : shift),
           pz = z + (long ? shift : -u)
-        rounds(px, y, pz, diameter, len, diameter, tone, log, long ? half : 0, 0, long ? 0 : half)
+        if (!covered && row === rows - 1 && (i === 0 || i === count - 1)) continue
+        rounds(
+          px,
+          y,
+          pz,
+          diameter,
+          len,
+          diameter,
+          tone,
+          trunk,
+          long ? half : 3 * skew,
+          long ? 3 * skew : 0.014 * skew,
+          long ? 0.017 * skew : half + 0.023 * skew,
+        )
       }
     }
     for (const s of sides) {

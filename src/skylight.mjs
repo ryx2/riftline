@@ -1,3 +1,4 @@
+import { forestAir } from './air.mjs'
 import { fixtures, localLightShader } from './fixtures.mjs'
 import * as T from 'three'
 import { assetURL } from './materials.mjs'
@@ -30,13 +31,15 @@ async function readSky(index, volume) {
 // but bind the volume only to this scene's copies, including late arrivals.
 export function shadeArena(root, volume) {
   const lamps = root.userData.fixtures
+  const samples = root.userData.airSamples
   const copies = new Map()
   function shade(source) {
     const m = source.clone()
     const key = source.customProgramCacheKey()
-    m.customProgramCacheKey = () => key + (lamps ? '-sky-lamps' : '-sky')
+    m.customProgramCacheKey = () => key + (lamps ? '-sky-lamps' : '-sky') + (samples ? '-air' + samples : '')
     m.onBeforeCompile = (shader, renderer) => {
       source.onBeforeCompile(shader, renderer)
+      if (samples) forestAir(shader, samples)
       shader.uniforms.skyLightGrid = { value: volume }
       if (lamps) shader.uniforms.fixtureField = { value: lamps }
       shader.fragmentShader =
