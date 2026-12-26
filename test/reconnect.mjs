@@ -129,6 +129,19 @@ async function client(touch) {
           const last = window.pose
           if (last) window.maxStep = Math.max(window.maxStep || 0, Math.hypot(msg.x - last.x, msg.z - last.z))
           window.pose = { x: msg.x, z: msg.z, yaw: msg.yaw }
+          const burst = window.burst
+          if (burst) {
+            // Deliver consecutive input samples together, preserving order
+            // and exceeding one instantaneous movement allowance.
+            if (last) burst.travel += Math.hypot(msg.x - last.x, msg.z - last.z)
+            if (burst.travel < 4.5 && burst.inputs.length < 60) {
+              burst.inputs.push(data)
+              return
+            }
+            window.batched = burst.inputs.length
+            window.burst = null
+            for (const item of burst.inputs) send.call(this, item)
+          }
         }
         if (msg.type === 'loaded') window.readyFrames++
         if (msg.type === 'join') {
@@ -239,6 +252,10 @@ try {
         const [x, z] = window.position
         window.delay = { x, z, frames: [] }
       })
+    if (process.env.RIFT_BURST)
+      await guest.evaluate(() => {
+        window.burst = { travel: 0, inputs: [] }
+      })
     const finger = await guest.evaluate(() => {
       const stick = document.querySelector('#stick')
       stick.addEventListener(
@@ -254,7 +271,8 @@ try {
     const corrections = await host.evaluate(() => window.corrections)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] })
     await guest.waitForFunction(() => window.thumb && window.pose)
-    await guest.evaluate(() => {
+    const laps = process.env.RIFT_LAPS === '1'
+    await guest.evaluate((laps) => {
       const stick = document.querySelector('#stick')
       const { x, z } = window.pose
       // The south spawn passes the fountain. All other starts have a
@@ -270,6 +288,22 @@ try {
               [x, -16],
               [0, -16],
             ]
+      if (laps) {
+        // Cross under the arch both ways and turn along the fountain lane.
+        for (let i = 0; i < 3; i++)
+          path.push(
+            [0, -7],
+            [0, -16],
+            [10, -16],
+            [-10, -16],
+            [0, -16],
+            [0, 0],
+            [2.49, 0],
+            [2.49, 16],
+            [2.49, 0],
+            [0, 0],
+          )
+      }
       path.push([0, -7])
       function steer() {
         const { x, z, yaw } = window.pose
@@ -297,8 +331,8 @@ try {
         requestAnimationFrame(steer)
       }
       steer()
-    })
-    await guest.waitForFunction(() => window.arrived, null, { timeout: 120000 })
+    }, laps)
+    await guest.waitForFunction(() => window.arrived, null, { timeout: laps ? 300000 : 120000 })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await host.waitForFunction(() => window.stats?.under)
     await guest.waitForFunction(() => document.querySelector('#intel').textContent.includes('Vaults'))
@@ -309,6 +343,11 @@ try {
       const step = await guest.evaluate(() => window.maxStep)
       assert.ok(step <= 1.06, 'largest movement with queued host frames was ' + step + ' metres')
       console.log('Delivered ' + delayed + ' queued frames, largest guest step ' + step.toFixed(2) + ' m')
+    }
+    if (process.env.RIFT_BURST) {
+      const batched = await guest.evaluate(() => window.batched)
+      assert.ok(batched > 0 && batched < 60)
+      console.log('Delivered ' + batched + ' buffered guest inputs')
     }
     console.log('Touch guest entered the middle vault without a host correction')
     if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'vault.jpg') })

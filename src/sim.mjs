@@ -709,7 +709,7 @@ export function snapshot(g) {
   }
 }
 // A rejected pose increments a correction counter so the client knows to resync.
-export function accept(p, m, elapsed) {
+export function accept(p, m, elapsed, defer = false) {
   if (!p || !p.hp || m.life !== p.life || ![m.x, m.z, m.yaw, m.pitch].every(Number.isFinite)) return
   const d = dist(p, m)
   // Reliable inputs can arrive back-to-back after a busy frame. Share the
@@ -723,12 +723,16 @@ export function accept(p, m, elapsed) {
   // A regular update can include one 90 ms frame plus just under 1/30 s
   // accumulated since the previous send, at 8.5 m/s sprint speed.
   if (
-    cost <= Math.min(travel, Math.max(1.06, earned + 0.1)) &&
+    cost <= Math.max(1.06, earned + 0.1) &&
+    (cost <= travel || (defer && cost <= 1.06)) &&
     Math.abs(m.x) < 22 &&
     Math.abs(m.z) < 17 &&
     free(m.x, m.z, R, under) &&
     (!d || wall(p.x, 0.5, p.z, (m.x - p.x) / d, 0, (m.z - p.z) / d, true, lower) > d)
   ) {
+    // Only a geometrically valid single update may wait for more time.
+    // No motion or action is applied until the host can pay for it.
+    if (cost > travel) return false
     if (m.sliding === true && m.crouch === true && !p.input.crouch) startSlide(p)
     p.travel = travel - cost
     const forward = (m.x - p.x) * Math.sin(m.yaw) - (m.z - p.z) * Math.cos(m.yaw)

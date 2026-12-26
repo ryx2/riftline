@@ -1,7 +1,8 @@
+import { remoteInput } from './remote-input.mjs'
 import { layoutVersions } from './maps.mjs'
 import { guestLink, grace, send } from './guest-link.mjs'
 import { FORMAT, encodeFrame, packet, congested } from './stream.mjs'
-import { MAX, add, accept, snapshot, newGame, bots, blank } from './sim.mjs'
+import { MAX, add, snapshot, newGame, bots, blank } from './sim.mjs'
 export const clean = (s) =>
   String(s || '')
     .replace(/[^a-zA-Z0-9 _-]/g, '')
@@ -113,7 +114,7 @@ export function room(Peer, code, host, profile, ui) {
         if (v.loaded) count++
       }
     if (!launch && loaded && (count === total || now >= deadline)) launch = now + 3000
-    const seconds = launch ? Math.ceil((launch - now) / 1000) : 0
+    const seconds = launch ? Math.min(3, Math.ceil((launch - now) / 1000)) : 0
     if (launch && seconds <= 0) {
       delete game.warmup
       for (const v of members.values()) v.last = now
@@ -199,6 +200,7 @@ export function room(Peer, code, host, profile, ui) {
         // only the incoming channel the longer load timeout until it draws.
         v.loading = started && m.syncLoad === true
         Object.assign(v, { channel: c, serial: game.serial, last: now, move: now })
+        v.motion = remoteInput(v.player, now)
         members.set(c, v)
         if (v.ticket) send(c, { type: 'ticket', value: v.ticket })
         if (started) state()
@@ -215,7 +217,7 @@ export function room(Peer, code, host, profile, ui) {
           v.loading = false
         }
         if (started && !game.warmup && !game.over && m.type === 'input') {
-          accept(v.player, m, (now - v.move) / 1000)
+          v.motion.push(m, now)
           v.move = now
         }
       }
@@ -262,6 +264,11 @@ export function room(Peer, code, host, profile, ui) {
     code,
     state,
     staging,
+    drain() {
+      if (!started || game.over || game.warmup) return
+      const now = performance.now()
+      for (const v of members.values()) v.motion.drain(now)
+    },
     switchTeam(index) {
       if (started || !game.relay) return
       const p = game.players[index]
