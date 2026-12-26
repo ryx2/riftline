@@ -88,10 +88,13 @@ function uniform(base, index) {
     shader.uniforms.neon = m.userData.neon
     shader.uniforms.cloth = { value: finishTile() }
     shader.uniforms.dye = m.userData.dye
-    const share = 'varying vec3 vRest;\n'
+    const share = 'varying vec3 vRest; varying float vGlove;\n'
     shader.vertexShader =
       share +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest=position;')
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n vRest=position; vGlove=uv.x < -7. ? uv.y : 0.;',
+      )
     shader.fragmentShader =
       share +
       'uniform sampler2D cloth; uniform vec3 dye,lamps; uniform float friendly; uniform float neon,skyAccess;\n' +
@@ -121,6 +124,12 @@ function uniform(base, index) {
       diffuseColor.rgb+=dye*camoPattern*detail*(sleeve+trousers+helmet)*.82;
       diffuseColor.rgb*=.81+.39*noise;
       diffuseColor.rgb*=mix(.38,1.,smoothstep(0.,.14,h));
+      if(vGlove>0.){
+        vec4 suede=textureLod(cloth,uv*10.,2.);
+        float panel=vGlove*(.31+.97*suede.r+.34*cloud+.22*suede.a);
+        panel*=.87+.13*smoothstep(-.16,-.11,vRest.z);
+        diffuseColor.rgb=vec3(.061,.052,.039)*panel;
+      }
       float tape=step(1.283,h)*step(h,1.327)*step(.228,x);
       vec3 bandColor=mix(vec3(.93,.154,.029),vec3(.03,.66,1.),friendly);
       diffuseColor.rgb=mix(diffuseColor.rgb,bandColor*detail*(.7+.56*noise),tape);
@@ -262,7 +271,8 @@ export function poseOperator(root, source, index, mobile) {
   skin.material = uniform(skin.material, index)
   const shadowSource = skin.geometry
   const atlas = faces.get(source)
-  if (atlas || typeof Image === 'undefined') skin.geometry = uniformBody(skin.geometry)
+  const fitted = !!atlas || typeof Image === 'undefined'
+  if (fitted) skin.geometry = uniformBody(skin.geometry, skin.skeleton)
   skin.castShadow = !mobile
   skin.receiveShadow = true
   skin.boundingSphere = new T.Sphere(new V(0, 0.96, 0), 1.38)
@@ -414,13 +424,14 @@ export function poseOperator(root, source, index, mobile) {
       -0.159 - (0.075 + high * 0.12) * kickback * side,
     )
     const gun = guns[p.gun]
+    const pistol = gun.type === 'Pistol'
     const { geo, end } = library?.get(gun.name) ?? longarm(gun.type)
     weapon.geometry = geo
     weapon.userData.muzzle = -end - 0.062
     weapon.position.set(
       0.065 + 0.022 * swing * hurry,
       0.529 + 0.005 * breath - 0.124 * reload - 0.085 * hurry + 0.018 * bob * run,
-      -0.293 + 0.036 * recoil + 0.035 * reload + 0.017 * swing * hurry,
+      (pistol ? -0.427 : -0.293) + 0.036 * recoil + 0.035 * reload + 0.017 * swing * hurry,
     )
     weapon.rotation.set(
       0.166 +
@@ -440,17 +451,33 @@ export function poseOperator(root, source, index, mobile) {
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1
       const support = i === 0
-      const reach = end < 0.3 ? 0.072 : 0.14
-      target.set(
-        support ? -0.038 : 0.038,
-        support ? -0.031 - 0.146 * reload : -0.082,
-        support ? -reach + 0.102 * reload : 0.096,
-      )
+      if (fitted) {
+        if (!support) target.set(0.038, -0.082, 0.096)
+        else if (pistol) target.set(-0.051, -0.154 - 0.094 * reload, -0.029 + 0.043 * reload)
+        else target.set(-0.056, -0.039 - 0.154 * reload, -0.14 + 0.102 * reload)
+        rot.setFromEuler(
+          euler.set(
+            support ? (pistol ? 1.3 - 0.75 * reload : reload * 0.55) : 0,
+            0,
+            support ? reload * 0.44 : 0,
+            'YXZ',
+          ),
+        )
+      } else {
+        // The original rig still works if the portrait sheet is unavailable.
+        const reach = pistol ? 0.072 : 0.14
+        target.set(
+          support ? -0.038 : 0.038,
+          support ? -0.031 - 0.146 * reload : -0.082,
+          support ? -reach + 0.102 * reload : 0.096,
+        )
+        rot.setFromEuler(
+          euler.set(support ? 0.99 : 0.41, support ? -0.43 : 0.54, support ? -0.62 : 0.24, 'YXZ'),
+        )
+      }
       target.applyQuaternion(weapon.quaternion).add(weapon.position)
       pole.set(sign * 0.91, -1, 0.48)
-      rot
-        .setFromEuler(euler.set(support ? 0.99 : 0.41, support ? -0.43 : 0.54, support ? -0.62 : 0.24, 'YXZ'))
-        .premultiply(weapon.quaternion)
+      rot.premultiply(weapon.quaternion)
       arms[i](target, pole, rot)
       gait.solve(i, target, pole, rot, euler, hips, step)
       legs[i](target, pole, rot)

@@ -1,3 +1,4 @@
+import { fitGloves } from './operator-gloves.mjs'
 import * as T from 'three'
 import { finishTile } from './finishes.mjs'
 import { assetURL } from './materials.mjs'
@@ -154,6 +155,8 @@ export function headGeometry(index) {
   const wrap = index === 5 ? 1.15 : 1
   rings(
     [
+      [1468, 151],
+      [1476, 162],
       [1480, 141],
       [1508, 137],
       [1533, 145],
@@ -510,9 +513,9 @@ export function headMaterial(map, neon) {
 }
 
 const bodies = new WeakMap()
-// Keep the original skeleton and all garment attributes. Replace just the
+// Keep the original skeleton and garment attributes. Replace hands and
 // triangles above the neckline. The rolled scarf covers the join at the neck.
-export function uniformBody(geo) {
+export function uniformBody(geo, skeleton) {
   if (bodies.has(geo)) return bodies.get(geo)
   const body = new T.BufferGeometry()
   for (const [key, attribute] of Object.entries(geo.attributes)) body.setAttribute(key, attribute)
@@ -520,10 +523,11 @@ export function uniformBody(geo) {
     p = geo.attributes.position,
     src = geo.index.array
   for (let i = 0; i < src.length; i += 3) {
-    if ((p.getY(src[i]) + p.getY(src[i + 1]) + p.getY(src[i + 2])) / 3 < 1.571)
+    if (Math.max(p.getY(src[i]), p.getY(src[i + 1]), p.getY(src[i + 2])) < 1.55)
       index.push(src[i], src[i + 1], src[i + 2])
   }
   body.setIndex(index)
+  fitGloves(body, skeleton)
   bodies.set(geo, body)
   return body
 }
