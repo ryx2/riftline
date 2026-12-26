@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { newGame, add, blank, walk, accept, tick, sight } from '../src/sim.mjs'
-import { eye, pace, EYE, DROP } from '../src/stance.mjs'
+import { eye, pace, EYE, DROP, startSlide, SLIDE, skid } from '../src/stance.mjs'
 import { encodeFrame, packet, decodeFrame } from '../src/stream.mjs'
 import { playback } from '../src/playback.mjs'
 
@@ -98,4 +98,58 @@ test('crouch has a slower aimed pace, and a bot ducks while reloading behind cov
   assert.equal(b.duck, 1)
   advance(g, 40)
   assert.equal(b.duck, 0)
+})
+
+const sprint = { ...blank(), run: true, f: 1 }
+const low = { ...blank(), crouch: true }
+test('a slide coasts the same distance across frame rates while aim turns independently', () => {
+  for (const hz of [24, 30, 60, 90, 120, 144]) {
+    const { a } = duel()
+    assert.equal(startSlide(a), false)
+    for (let i = 0; i < Math.ceil(hz * 0.18); i++) walk(a, sprint, 1 / hz)
+    const z = a.z
+    assert.ok(startSlide(a))
+    a.yaw = Math.PI / 2
+    for (let i = 0; i < Math.ceil(hz * SLIDE) + 1; i++) walk(a, { ...low, ads: true }, 1 / hz)
+    assert.ok(Math.abs(z - a.z - 2.912) < 1e-6)
+    assert.equal(a.x, 0)
+    assert.equal(a.slide, 0)
+    assert.equal(a.duck, 1)
+    assert.equal(startSlide(a), false)
+  }
+})
+test('slides stop on the near side of a crate and holding forward against it cannot rebuild momentum', () => {
+  const { a } = duel(true)
+  a.z = 11.7
+  walk(a, sprint, 0.16)
+  assert.ok(startSlide(a))
+  walk(a, low, 0.6)
+  assert.ok(a.z >= 8.52 && a.z < 8.67, String(a.z))
+  for (let i = 0; i < 60; i++) walk(a, sprint, 1 / 60)
+  assert.equal(a.runUp, 0)
+  assert.equal(startSlide(a), false)
+})
+test('guest slides require sprint travel and play once on the host, then reset on respawn', () => {
+  const { g, a } = duel()
+  a.remote = true
+  const command = { crouch: true, sliding: true, slide: 20, runUp: 20 }
+  const send = (data) => accept(a, { ...a, ...data }, 1 / 30)
+  send(command)
+  assert.equal(a.slide, 0)
+  for (let i = 0; i < 5; i++) send({ z: a.z - 0.26, run: true })
+  send(command)
+  assert.equal(a.slide, SLIDE)
+  advance(g, 12)
+  const frame = decodeFrame(JSON.parse(JSON.stringify(packet(encodeFrame(g), [], a.id, 0)))).players[0]
+  assert.equal(skid(frame), 1)
+  assert.equal(frame.slideYaw, undefined)
+  assert.equal(frame.runUp, undefined)
+  assert.ok(Math.abs(frame.slide - a.slide) < 0.001)
+  send(command)
+  assert.ok(a.slide < SLIDE)
+  a.hp = 0
+  a.dead = 0.01
+  advance(g, 1)
+  assert.equal(a.slide, 0)
+  assert.equal(a.runUp, 0)
 })

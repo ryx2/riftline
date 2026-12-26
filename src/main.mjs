@@ -1,4 +1,4 @@
-import { eye } from './stance.mjs'
+import { eye, startSlide } from './stance.mjs'
 import { warnings, reticle } from './feedback.mjs'
 import { highlight } from './highlight.mjs'
 import { guestFire } from './guest-fire.mjs'
@@ -144,6 +144,7 @@ function describeAim() {
         ['scope', 'Aim', 'Tap to toggle'],
         ['box', 'Reload', 'Circular arrow'],
         ['crouch', 'Crouch', 'Tap to toggle'],
+        ['speed', 'Slide', 'Sprint + crouch'],
         ['rank', 'Standings', 'Tap the score'],
       ]
     : [
@@ -154,6 +155,7 @@ function describeAim() {
         ['Click', 'Lock & fire'],
         ['R', 'Reload'],
         [crouch, 'Crouch'],
+        ['Sprint + ' + crouch, 'Slide'],
         ['Tab', 'Standings'],
         ['Esc', 'Unlock & pause'],
       ]
@@ -426,6 +428,11 @@ function receive(g, id, resumed) {
       p.z = me.z
     }
     if (p.duck != null && me.duck != null) p.duck = me.duck
+    if (p.slide != null && me.slide != null && p.correction === me.correction) {
+      p.slide = me.slide
+      p.slideYaw = me.slideYaw
+      p.runUp = me.runUp
+    } else if (p.slide) p.slideYaw = p.yaw
     p.yaw = me.yaw
     p.pitch = me.pitch
   }
@@ -693,12 +700,21 @@ function syncStance() {
 function toggleStance() {
   if (!me?.hp || paused || game.over || game.warmup) return
   if (me.duck == null) return toast('Host needs to refresh to enable crouching')
+  if (me.slide > 0) return
   input.crouch = !input.crouch
-  sound?.play('cloth', 0.12, input.crouch ? 1.31 : 1.6)
+  const sliding = input.crouch && input.run && input.f > 0.55 && !input.fire && !input.ads && startSlide(me)
+  if (!sliding) sound?.play('cloth', 0.12, input.crouch ? 1.31 : 1.6)
   syncStance()
 }
 $('crouch').innerHTML = icon('crouch')
-$('crouch').onclick = toggleStance
+// A second thumb may never produce a synthetic click while the first
+// holds the stick. Act on contact and retain keyboard activation.
+$('crouch').onpointerdown = (e) => {
+  if (e.button === 0) toggleStance()
+}
+$('crouch').onclick = (e) => {
+  if (!e.detail) toggleStance()
+}
 $('aim').onclick = () => {
   tapAim = !tapAim
   syncAim()
@@ -914,6 +930,10 @@ function ui(now) {
           ? 'Fortify • Ready'
           : district(game.map, me.z) + ' / ' + perks[me.perk].name,
   )
+  str('stance', me.slide > 0 ? 'Sliding' : 'Crouched')
+  const slideReady = me.slide === 0 && !input.crouch && me.runUp >= 1
+  const action = me.slide > 0 ? 'Sliding' : slideReady ? 'Slide' : input.crouch ? 'Stand' : 'Crouch'
+  if ($('crouch').getAttribute('aria-label') !== action) $('crouch').setAttribute('aria-label', action)
   $('stance').hidden = !input.crouch || dead || over
   str('hptext', me.shield ? '◆ Protected' : '+  ' + Math.ceil(me.hp) + ' HP')
   $('hp').style.width = me.hp + '%'
@@ -1091,13 +1111,15 @@ function frame(now) {
   if (touch && (input.ads || input.fire) && me.hp && !game.over) assist(dt)
   netTime += dt
   if (net && !net.host) {
+    const hadRunUp = me.runUp >= 1
     if (me.hp && !game.over) walk(me, input, dt)
     const shot = trigger.preview(game, me, input, dt)
     if (shot != null) {
       view.fire(me.gun, shot)
       sound?.shot(me, me, me.gun)
     }
-    if (netTime >= 1 / 30 || tap || input.reload || held !== trigger.held) {
+    // Report crossing the sprint threshold before a slide can be requested.
+    if ((!hadRunUp && me.runUp >= 1) || netTime >= 1 / 30 || tap || input.reload || held !== trigger.held) {
       net.input({
         command: trigger.sent(held, input.reload),
         held,
@@ -1109,6 +1131,8 @@ function frame(now) {
         fire: input.fire,
         ads: input.ads,
         crouch: input.crouch,
+        ...(input.run && input.f > 0.55 && !input.crouch ? { run: true } : {}),
+        ...(me.slide ? { sliding: true } : {}),
         reload: input.reload,
       })
       tap = input.reload = false

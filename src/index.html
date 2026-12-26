@@ -266,8 +266,9 @@ th{color:#b8c6d7}
 #bindings select{height:40px;margin-top:6px}
 #reminder{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.25vw,22px);background:linear-gradient(90deg,transparent,#081117c9 9%,#081117c9 91%,transparent);padding:12px 4vw;font-size:clamp(9px,.8vw,12px);white-space:nowrap}
 #reminder kbd{color:#ffdc95;margin-right:4px;font:inherit}
-#aim:after,#touch.labels button:after,#touch.labels #stick:after{content:attr(aria-label);font:800 10px Arial;letter-spacing:.08em;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;text-transform:uppercase}
-#touch.labels #crouch:after,#touch.labels #mag:after{top:auto;bottom:calc(100% + 3px)}
+#touch #crouch[aria-label=Slide]{border:2px solid #ffc274;background:#65371499;color:#ffdc95}
+#aim:after,#crouch[aria-label=Slide]:after,#touch.labels button:after,#touch.labels #stick:after{content:attr(aria-label);font:800 10px Arial;letter-spacing:.08em;position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;text-transform:uppercase}
+#crouch[aria-label=Slide]:after,#touch.labels #crouch:after,#touch.labels #mag:after{top:auto;bottom:calc(100% + 3px)}
 #touch.labels #stick:after{top:auto;bottom:8%}
 #touch.labels #shoot:after{top:auto;bottom:6px}
 #touch.labels:before{content:'Drag to look';position:absolute;bottom:7%;left:50%;transform:translateX(-50%);font-size:10px}
@@ -309,7 +310,7 @@ th{color:#b8c6d7}
 <button id="pause" aria-label="Match menu">Ⅱ</button>
 <div id="health"><span id="stance" hidden>Crouched</span><span id="hptext"></span><div><span id="hp"></span></div></div><div id="ammo"></div>
 <div id="cross"></div><div id="hit" hidden></div><div id="center"></div><div id="kill" hidden></div><div id="reload"></div><div id="board" hidden></div>
-<div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd id="crouchHint">C</kbd> Crouch</span><span><kbd>Esc</kbd> Menu</span></div>
+<div id="reminder" hidden><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>Click</kbd> Fire</span><span><kbd id="aimHint">Q</kbd> Aim</span><span><kbd>R</kbd> Reload</span><span><kbd id="crouchHint">C</kbd> Crouch / slide</span><span><kbd>Esc</kbd> Menu</span></div>
 <div id="touch" hidden>
 <div id="stick" aria-label="Move"><div id="nub"></div></div>
 <button id="crouch" aria-label="Crouch" aria-pressed="false"></button>

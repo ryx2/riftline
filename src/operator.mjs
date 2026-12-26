@@ -1,6 +1,6 @@
 import { headGeometry, headMaterial, uniformBody, portraits, dye } from './headgear.mjs'
 import { classes, validIndex } from './catalog.mjs'
-import { bend } from './stance.mjs'
+import { bend, skid } from './stance.mjs'
 import { footwork } from './stride.mjs'
 import { outfit } from './equipment.mjs'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -328,7 +328,7 @@ export function poseOperator(root, source, index, mobile) {
     high = headshot ? 1 : 0
     flinch = 1
   }
-  function update(game, p, dt, dx, dz, reset, duck = bend(p)) {
+  function update(game, p, dt, dx, dz, reset, duck = bend(p), slide = skid(p)) {
     const next = validIndex(classes, p.kit ?? index)
     if (kit !== next) {
       kit = next
@@ -350,6 +350,7 @@ export function poseOperator(root, source, index, mobile) {
     health = p.hp
     fall = p.hp > 0 ? 0 : Math.min(1, fall + dt * 1.8)
     const slump = fall * fall * (3 - 2 * fall)
+    slide *= 1 - slump
     const low = duck * (1 - slump)
     const turn = root.rotation.y
     const x = dx * Math.cos(turn) - dz * Math.sin(turn),
@@ -364,7 +365,7 @@ export function poseOperator(root, source, index, mobile) {
       vx *= scale
       vz *= scale
     }
-    const walk = clamp(speed / 1.25, 0, 1)
+    const walk = clamp(speed / 1.25, 0, 1) * (1 - slide)
     const run = clamp((speed - 2) / 4.4, 0, 1) * (1 - low)
     stride += (walk - stride) * k
     const heading = gait.orient(turn, vx, vz, dt, reset)
@@ -386,17 +387,29 @@ export function poseOperator(root, source, index, mobile) {
     hips.rotation.y = heading
     hips.position.set(
       0.026 * swing * stride,
-      0.882 - 0.492 * low - 0.061 * run + 0.033 * bob - slump * 0.515,
-      slump * 0.096 + 0.097 * low,
+      0.882 - 0.492 * low - 0.165 * slide - 0.061 * run + 0.033 * bob - slump * 0.515,
+      slump * 0.096 + 0.097 * low + 0.054 * slide,
     )
     chest.rotation.set(
-      -0.16 - 0.23 * low - run * 0.115 + 0.012 * breath + kickback * front * 0.18 - slump * 1.05,
+      -0.16 -
+        0.23 * low +
+        0.39 * slide -
+        run * 0.115 +
+        0.012 * breath +
+        kickback * front * 0.18 -
+        slump * 1.05,
       -0.24 + 0.061 * swing * stride + kickback * side * 0.12 - heading * 0.86,
-      -0.018 * vx - 0.048 - kickback * side * 0.24 + slump * (side * 0.6 + 0.14),
+      -0.21 * slide - 0.018 * vx - 0.048 - kickback * side * 0.24 + slump * (side * 0.6 + 0.14),
       'YXZ',
     )
     head.rotation.set(
-      0.034 + 0.23 * low + kickback * front * high * 0.21 + tilt * 0.63 + run * 0.14 - 0.44 * slump,
+      0.034 +
+        0.23 * low -
+        0.39 * slide +
+        kickback * front * high * 0.21 +
+        tilt * 0.63 +
+        run * 0.14 -
+        0.44 * slump,
       0.24 - heading * 0.14,
       -0.159 - (0.075 + high * 0.12) * kickback * side,
     )
@@ -410,12 +423,20 @@ export function poseOperator(root, source, index, mobile) {
       -0.293 + 0.036 * recoil + 0.035 * reload + 0.017 * swing * hurry,
     )
     weapon.rotation.set(
-      0.166 + 0.23 * low + tilt + 0.086 * recoil + 0.24 * reload + 0.115 * run - 0.238 * hurry - 0.61 * slump,
+      0.166 +
+        0.23 * low -
+        0.39 * slide +
+        tilt +
+        0.086 * recoil +
+        0.24 * reload +
+        0.115 * run -
+        0.238 * hurry -
+        0.61 * slump,
       0.24 + 0.34 * reload - heading * 0.14 + 0.106 * hurry,
       -0.68 * reload + 0.167 * hurry,
       'YXZ',
     )
-    const step = { phase, stride, run, cadence, contact, vx, vz, dx: x, dz: z, slump, low }
+    const step = { phase, stride, run, cadence, contact, vx, vz, dx: x, dz: z, slump, low, slide }
     for (let i = 0; i < 2; i++) {
       const sign = i ? 1 : -1
       const support = i === 0

@@ -1,3 +1,4 @@
+import { SLIDE } from './stance.mjs'
 import { classes, validIndex } from './catalog.mjs'
 
 // Only negotiate this format over the ordered, reliable room channel. Every
@@ -41,6 +42,7 @@ function packPlayer(p) {
     p.kit,
     +!!p.away,
     milli(p.duck ?? 0),
+    milli(p.slide ?? 0),
   ]
 }
 function player([
@@ -74,6 +76,7 @@ function player([
   kit,
   away,
   duck,
+  slide,
 ]) {
   return {
     id,
@@ -82,6 +85,7 @@ function player([
     perk,
     kit: validIndex(classes, kit),
     ...(away ? { away: true } : {}),
+    ...(Number.isInteger(slide) ? { slide: Math.min(SLIDE, Math.max(0, seconds(slide))) } : {}),
     ...(Number.isInteger(duck) ? { duck: Math.max(0, Math.min(1, seconds(duck))) } : {}),
     bot: !!bot,
     life,

@@ -198,11 +198,25 @@ try {
       await move('touchStart', [{ x: x + width / 2, y: y + height * 0.2 }])
       releaseMove = () => move('touchEnd', [])
     } else {
+      await page.keyboard.down('Shift')
       await page.keyboard.down('w')
       releaseMove = () => page.keyboard.up('w')
     }
     await page.waitForFunction(() => window.footfalls.length >= 2, null, { timeout: 15000 })
+    if (!touch) {
+      await page.waitForFunction(() => document.querySelector('#crouch').ariaLabel === 'Slide', null, {
+        timeout: 8000,
+      })
+      await duck()
+      await page.waitForFunction(() => document.querySelector('#stance').textContent === 'Sliding')
+      await page.keyboard.up('Shift')
+    }
     await releaseMove()
+    if (!touch) {
+      await page.waitForFunction(() => document.querySelector('#stance').textContent === 'Crouched')
+      await duck()
+      await page.waitForSelector('#stance', { state: 'hidden' })
+    }
     const steps = await page.evaluate(() => window.footfalls)
     assert.notEqual(steps[0], steps[1])
     const first = 16.09 + (touch ? 8 : 4) * 0.32

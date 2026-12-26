@@ -238,6 +238,15 @@ export function impacts(scene, mobile) {
     batch.setColorAt(i, tint)
     end = Math.max(end, clock.value + duration)
   }
+  // Reuse the impact batch and its particle budget for ground friction.
+  function dust(p, yaw) {
+    const loose = region === 0 || region === 1 || region === 3
+    origin.set(p.x, 0.046, p.z)
+    velocity.set(-Math.sin(yaw) * 0.72, 0.14, Math.cos(yaw) * 0.72)
+    tint.setHex([0xe7f1ff, 0xc7ab8b, 0x665a55, 0x958063, 0x978c82][region])
+    put(1, loose ? 0.58 : 0.31, loose ? 0.63 : 0.34)
+    upload()
+  }
   function hit(p, e, mine) {
     if (!index || e.hit || (mine ? own >= (mobile ? 4 : 7) : remote >= (mobile ? 2 : 4))) return
     if (mine) own++
@@ -329,5 +338,5 @@ export function impacts(scene, mobile) {
     if (clock.value >= end) batch.visible = false
     own = remote = 0
   }
-  return { bind, hit, clear, advance }
+  return { bind, hit, dust, clear, advance }
 }

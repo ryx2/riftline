@@ -280,3 +280,16 @@ test('the crouched pose lowers the head and weapon while keeping the boots plant
   assert.ok(prev > 0.9 && prev < 1.01)
   assert.ok(gun - height(actor.weapon) > 0.46)
 })
+
+test('a sliding operator extends one boot while the other knee folds up', async () => {
+  const root = new Group()
+  const actor = poseOperator(root, await sourceRig(), 0, false)
+  const p = { hp: 100, gun: 0, kit: 0, perk: 0, shots: 0, reloading: 0, pitch: 0, duck: 1, slide: 0.3 }
+  actor.update({ map: 26, mode: 0 }, p, 1 / 60, 0, 0, true)
+  root.updateMatrixWorld(true)
+  const pos = (node) => node.getWorldPosition(new Vector3())
+  const [lead, support] = actor.contact.legs
+  assert.ok(pos(lead.boot).z < pos(support.boot).z - 0.3)
+  assert.ok(pos(lead.knee).y < pos(support.knee).y)
+  for (const { boot } of actor.contact.legs) assert.ok(Math.abs(pos(boot).y - 0.112) < 0.035)
+})
