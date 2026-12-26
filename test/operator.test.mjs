@@ -103,6 +103,17 @@ test('gear shares skinning and seven mobile shadows clear when everyone leaves',
   const rig = await sourceRig()
   const scene = new Group()
   const pool = contacts(scene, true)
+  const defaultTarget = {}
+  let target = defaultTarget,
+    draws = 0
+  const renderer = {
+    getRenderTarget: () => target,
+    setRenderTarget: (t) => (target = t),
+    render: () => {
+      draws++
+    },
+  }
+  const camera = { position: new Vector3(0, 1.56, 6) }
   const sun = { position: new Vector3(28, 19, 3), intensity: 4 }
   let previous
   for (let i = 0; i < 7; i++) {
@@ -122,16 +133,38 @@ test('gear shares skinning and seven mobile shadows clear when everyone leaves',
     if (previous) assert.equal(previous.gear.geometry, actor.gear.geometry)
     assert.ok(actor.gear.geometry.index.count / 3 < 6000)
     assert.equal(actor.gear.castShadow, false)
-    pool.add(actor, sun, true)
+    pool.add(actor, sun, true, camera)
     previous = actor
   }
-  pool.finish()
+  pool.finish(renderer)
   const { geometry } = pool.mesh
   assert.ok(pool.mesh.visible)
-  assert.equal(geometry.drawRange.count, 7 * 13 * 6)
+  assert.equal(geometry.drawRange.count, 7 * 3 * 6)
+  const { mask, shade } = pool.shadows
+  assert.equal(draws, 1)
+  assert.equal(target, defaultTarget)
+  assert.equal(mask.geometry.instanceCount, 7)
+  assert.equal(shade.geometry.instanceCount, 7)
+  assert.equal(mask.geometry.attributes.position.count, mask.geometry.attributes.links.count)
+  assert.ok(mask.geometry.attributes.position.count < 1600)
+  assert.ok(mask.geometry.index.count / 3 < 3800)
+  const data = mask.material.uniforms.bones.value.image.data
+  assert.ok(data.every(Number.isFinite))
+  assert.ok(data.some((x) => x !== 0))
+  for (const a of Object.values(mask.geometry.attributes)) assert.ok(a.array.every(Number.isFinite))
+  for (let i = 0; i < 7; i++) {
+    const frames = mask.geometry.attributes.frame
+    assert.ok(Math.abs(frames.getX(i) - (i - (0.9 * 28) / 19)) < 0.001)
+    assert.ok(frames.getW(i) > 0.3)
+  }
+  pool.add(previous, sun, false, camera)
+  pool.add(previous, sun, true, { position: new Vector3(0, 1.56, 36) })
+  pool.finish(renderer)
+  assert.equal(shade.visible, false)
+  assert.equal(draws, 1)
   assert.ok(geometry.drawRange.count <= geometry.index.count)
   for (const a of Object.values(geometry.attributes)) assert.ok(a.array.every(Number.isFinite))
-  pool.finish()
+  pool.finish(renderer)
   assert.equal(pool.mesh.visible, false)
   assert.equal(geometry.drawRange.count, 0)
 })
