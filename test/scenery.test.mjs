@@ -353,3 +353,57 @@ test('Timberline moves one load above the fight and releases its dust when switc
   unload(root)
   assert.equal(released, 2)
 })
+
+test('Icebreaker batches both vapor columns and leaves its passage open at eye level', () => {
+  const root = new Group()
+  const place = () => {}
+  place.finish = () => {}
+  const map = new Texture()
+  let released = 0
+  map.addEventListener('dispose', () => released++)
+  alpine(root, 1, layout(1), landscape(root, 0, true), pack, true, place, () => map)
+  const clock = root.userData.sceneryTime
+  assert.ok(clock)
+  const steam = root.children.filter((mesh) => mesh.material?.uniforms?.clock === clock)
+  assert.equal(steam.length, 1)
+  assert.equal(steam[0].count, 2)
+  const plates = root.children.filter((mesh) => mesh.material?.map === map)
+  assert.equal(plates.length, 1)
+  root.updateMatrixWorld()
+  for (const side of [-1, 1]) {
+    const lane = new Raycaster(new Vector3(0, 1.6, side * 6), new Vector3(0, 0, -side), 0, 12)
+    assert.equal(lane.intersectObjects(plates).length, 0)
+    for (const sign of [-1, 1]) {
+      const ray = new Raycaster(new Vector3(sign * 5.4, 3.75, side * 6), new Vector3(0, 0, -side))
+      const hit = ray.intersectObjects(plates)[0]
+      assert.ok(hit && hit.distance < 4)
+      assert.equal(Math.floor((1 - hit.uv.y) * 4), sign > 0 ? 1 : 0)
+    }
+  }
+  unload(root)
+  assert.equal(released, 1)
+})
+
+test('Alpine concrete keeps the height and footprint of every barrier, including the tunnel bays', () => {
+  for (const index of [1, 2, 3, 4]) {
+    const root = new Group()
+    const place = () => {}
+    place.finish = () => {}
+    const blocks = layout(index)
+    alpine(root, index, blocks, landscape(root, 0, true), pack, true, place, () => new Texture())
+    const cast = root.children.find(
+      (mesh) => mesh.geometry?.type === 'ExtrudeGeometry' && mesh.isInstancedMesh,
+    )
+    const expected = blocks.filter((o) => o.type === 'barrier')
+    assert.equal(cast.count, expected.length)
+    cast.geometry.computeBoundingBox()
+    for (const [i, { x, z, w, h, d }] of expected.entries()) {
+      const transform = cast.matrix.clone()
+      cast.getMatrixAt(i, transform)
+      const box = cast.geometry.boundingBox.clone().applyMatrix4(transform)
+      assert.ok(box.min.distanceTo(new Vector3(x - w / 2, 0, z - d / 2)) < 1e-5)
+      assert.ok(box.max.distanceTo(new Vector3(x + w / 2, h, z + d / 2)) < 1e-5)
+    }
+    unload(root)
+  }
+})

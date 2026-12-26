@@ -51,7 +51,7 @@ Cross the fire lane between [Kiln’s furnaces](src/assets/map07.webp), switch l
 
 ![Switchback under the moving lift, staged in-engine with the HUD hidden](src/assets/map03.webp)
 
-Race through the elevated gates on **Switchback**, peek through the tunnel bays on **North Pass**, or crouch behind the snowplow on **Avalanche**. Cross beneath the cooling duct on **Icebreaker**. Follow fresh boot prints to find players in the snow. **Whiteout** trades the lift for a dense fir grove and blowing snow. Phones keep the last 144 prints and use fewer particles and a coarser snow surface.
+Race through the elevated gates on **Switchback**, peek through the tunnel bays on **North Pass**, or crouch behind the snowplow on **Avalanche**. On **Icebreaker**, call out the red A or blue B chiller from either yard. Cross beneath the pipes between them or flank through the service yards. Follow fresh boot prints to find players in the snow. **Whiteout** trades the lift for a dense fir grove and blowing snow. Phones keep the last 144 prints and use fewer particles and a coarser snow surface.
 
 ![Staged desktop view from the fruit stall with the HUD hidden](docs/night-market.jpg)
 
