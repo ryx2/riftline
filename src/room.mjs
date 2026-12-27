@@ -13,15 +13,10 @@ export function randomCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % 32]).join('')
 }
 const prefix = 'riftline-v2-'
-export function loadPeer() {
-  if (window.Peer) return Promise.resolve(window.Peer)
-  return new Promise((resolve, reject) => {
-    let el = document.createElement('script')
-    el.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'
-    el.onload = () => (window.Peer ? resolve(window.Peer) : reject())
-    el.onerror = reject
-    document.head.appendChild(el)
-  })
+// esbuild puts this module in both HTML builds. Initialize WebRTC only
+// when opening a room so practice never installs browser shims.
+export async function loadPeer() {
+  return (await import('peerjs')).Peer
 }
 export function room(Peer, code, host, profile, ui) {
   if (!host) return { host, code, switchTeam() {}, ...guestLink(Peer, prefix + code, profile, ui) }

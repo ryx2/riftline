@@ -195,6 +195,8 @@ test('host, guest, bot fill, player input, late join, leave and host disconnect'
 })
 test('browser build has embedded cover, script and no unresolved template slots', () => {
   let html = readFileSync('dist/index.html', 'utf8')
+  assert.doesNotMatch(html, /cdn\.jsdelivr\.net|<script[^>]+\bsrc=/i)
+  assert.match(html, /Michelle Bu and Eric Zhang/)
   assert.match(html, /data:image\/webp;base64/)
   assert.ok(!html.includes('/*GAME*/') && !html.includes('url(COVER)'))
   new Function(html.split('<script>')[1].split('</script>')[0])

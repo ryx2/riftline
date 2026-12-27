@@ -14,6 +14,7 @@
     "esbuild": "0.27.0",
     "jsqr": "1.4.0",
     "linkedom": "0.18.15",
+    "peerjs": "1.5.5",
     "playwright-core": "1.66.1",
     "qrcode-generator": "2.0.4",
     "three": "0.177.0"

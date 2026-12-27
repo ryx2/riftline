@@ -501,9 +501,6 @@ async function connect(host, resume) {
   $('retryInfo').hidden = true
   $('status').textContent = host ? 'Creating room…' : resume ? 'Rejoining room…' : 'Joining room…'
   show('wait')
-  let timeout = setTimeout(() => {
-    if (session === attempt) exit('Matchmaking did not load. Check your connection.')
-  }, 12000)
   try {
     const Peer = await loadPeer()
     if (session !== attempt) return
@@ -518,8 +515,6 @@ async function connect(host, resume) {
     })
   } catch {
     if (session === attempt) exit('Matchmaking unavailable. Check your internet or practice offline.')
-  } finally {
-    clearTimeout(timeout)
   }
 }
 $('host').onclick = () => connect(true)

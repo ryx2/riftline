@@ -36,6 +36,10 @@ async function client(touch) {
     deviceScaleFactor: touch ? 0.75 : 0.5,
   })
   page.setDefaultTimeout(60000)
+  page.on('request', (req) => {
+    if (req.resourceType() === 'script' && new URL(req.url()).origin !== new URL(origin).origin)
+      errors.push('Unexpected third-party script request')
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (
