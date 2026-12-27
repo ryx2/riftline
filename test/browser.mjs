@@ -20,6 +20,11 @@ async function checkPinch(page) {
   }
   await pinch(40, 145)
   assert.equal(await page.evaluate(() => visualViewport.scale), 1)
+  // Chrome fixes page scale at 1 in fullscreen. Keep the match running
+  // in a normal tab for the recovery part of the test.
+  await page.evaluate(async () => {
+    if (document.fullscreenElement) await document.exitFullscreen()
+  })
   await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.12 })
   await page.waitForFunction(() => visualViewport.scale > 1.1 && document.documentElement.matches('.zoomed'))
   await pinch(145, 40)
