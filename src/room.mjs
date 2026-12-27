@@ -1,3 +1,4 @@
+import { hostClock } from './host-clock.mjs'
 import { remoteInput } from './remote-input.mjs'
 import { layoutVersions } from './maps.mjs'
 import { guestLink, grace, send } from './guest-link.mjs'
@@ -24,6 +25,7 @@ export function room(Peer, code, host, profile, ui) {
   const game = newGame(profile.map, profile.mode),
     members = new Map(),
     seats = new Map()
+  let clock
   let loaded = false,
     deadline = 0,
     launch = 0
@@ -41,6 +43,7 @@ export function room(Peer, code, host, profile, ui) {
     done = true
     clearTimeout(timer)
     clearInterval(heartbeat)
+    clock?.stop()
     for (const seat of seats.values()) clearTimeout(seat.expiry)
     const flush = seats.size > 0
     seats.clear()
@@ -214,6 +217,7 @@ export function room(Peer, code, host, profile, ui) {
         if (started && !game.warmup && !game.over && m.type === 'input') {
           v.motion.push(m, now)
           v.move = now
+          clock?.advance()
         }
       }
     })
@@ -259,10 +263,8 @@ export function room(Peer, code, host, profile, ui) {
     code,
     state,
     staging,
-    drain() {
-      if (!started || game.over || game.warmup) return
-      const now = performance.now()
-      for (const v of members.values()) v.motion.drain(now)
+    advance() {
+      clock?.advance()
     },
     switchTeam(index) {
       if (started || !game.relay) return
@@ -280,6 +282,7 @@ export function room(Peer, code, host, profile, ui) {
         }
         bots(game, nBots)
         started = true
+        if (ui.controls) clock = hostClock(game, members, ui.controls, state)
         state()
       }
     },

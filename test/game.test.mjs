@@ -734,3 +734,61 @@ test('a rejoining player gets time to draw the arena without pausing a live roun
   await wait()
   assert.deepEqual(log.retries, [1, 1])
 })
+
+test('host consumes a tap between paints, broadcasts at 24 Hz and never advances twice for the same time', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const code = randomCode(),
+    frames = []
+  const common = { fail: assert.fail, lobby() {}, state: assert.fail }
+  const host = room(Peer, code, true, { name: 'Host', map: 17, mode: 4 }, { ...common, controls: S.blank })
+  await wait()
+  const guest = room(
+    Peer,
+    code,
+    false,
+    { name: 'Guest', gun: 6 },
+    { ...common, state: (g) => frames.push(g) },
+  )
+  t.after(() => {
+    guest.stop()
+    host.stop()
+  })
+  await wait()
+  host.start()
+  await wait()
+  const g = host.game,
+    p = g.players[1],
+    start = g.time
+  assert.equal(frames.length, 1)
+  const fire = { life: p.life, x: p.x, z: p.z, yaw: p.yaw, pitch: 0, fire: true, held: false, command: 1 }
+  now = 27
+  guest.input(fire)
+  await wait()
+  assert.equal(p.shots, 1)
+  assert.equal(p.input.ack, 1)
+  // Extra data channels, paints and timers must all share the same clock.
+  for (let n = 0; n < 50; n++) host.advance()
+  assert.ok(Math.abs(start - g.time - 1 / 60) < 1e-6)
+  for (now = 30; now <= 1000; now += 10) {
+    t.mock.timers.tick(10)
+    if (now % 80 === 0 || now === 1000) host.advance()
+  }
+  await wait()
+  assert.equal(p.shots, 1)
+  assert.ok(Math.abs(start - g.time - 1) < 1e-6)
+  assert.equal(frames.length, 25)
+  assert.equal(frames.at(-1).players[1].shots, 1)
+  // A long idle gap cannot run minutes of simulation, or repeat the shot.
+  now += 100000
+  host.advance()
+  assert.ok(start - g.time <= 1.091)
+  assert.equal(p.shots, 1)
+  const end = g.time
+  guest.stop()
+  host.stop()
+  now += 200
+  t.mock.timers.tick(200)
+  assert.equal(g.time, end)
+})
