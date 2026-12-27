@@ -501,14 +501,12 @@ async function connect(host, resume) {
   $('retryInfo').hidden = true
   $('status').textContent = host ? 'Creating room…' : resume ? 'Rejoining room…' : 'Joining room…'
   show('wait')
-  let timeout = setTimeout(() => {
-    if (session === attempt) exit('Matchmaking did not load. Check your connection.')
-  }, 12000)
   try {
     const Peer = await loadPeer()
     if (session !== attempt) return
     net = room(Peer, code, host, profile(), {
       syncStart: true,
+      controls: hostControls,
       resume,
       remember: (ticket) => rememberSeat(code, ticket),
       reconnecting: retryRoom,
@@ -518,8 +516,6 @@ async function connect(host, resume) {
     })
   } catch {
     if (session === attempt) exit('Matchmaking unavailable. Check your internet or practice offline.')
-  } finally {
-    clearTimeout(timeout)
   }
 }
 $('host').onclick = () => connect(true)
@@ -1003,6 +999,26 @@ function updateStreetAudio() {
   if (!streetAudio || game.map !== 11 || game.warmup) sound?.train()
 }
 document.addEventListener('visibilitychange', updateStreetAudio)
+function readControls() {
+  if (lastLife !== me.life) {
+    lastLife = me.life
+    incoming.clear()
+    plateUntil = brokenUntil = hitUntil = lethalUntil = hurtUntil = killUntil = 0
+    hintsUntil = 0
+    reset()
+  }
+  if (!touch) {
+    input.f = +keys.has('KeyW') - keys.has('KeyS')
+    input.a = +keys.has('KeyD') - keys.has('KeyA')
+    input.run = keys.has('ShiftLeft') || keys.has('ShiftRight')
+  }
+}
+function hostControls() {
+  readControls()
+  input.fire = held || tap
+  tap = false
+  return input
+}
 function frame(now) {
   requestAnimationFrame(frame)
   updateStreetAudio()
@@ -1022,18 +1038,7 @@ function frame(now) {
     net?.staging(true)
     return
   }
-  if (lastLife !== me.life) {
-    lastLife = me.life
-    incoming.clear()
-    plateUntil = brokenUntil = hitUntil = lethalUntil = hurtUntil = killUntil = 0
-    hintsUntil = 0
-    reset()
-  }
-  if (!touch) {
-    input.f = +keys.has('KeyW') - keys.has('KeyS')
-    input.a = +keys.has('KeyD') - keys.has('KeyA')
-    input.run = keys.has('ShiftLeft') || keys.has('ShiftRight')
-  }
+  readControls()
   if (game.warmup) {
     const { seconds, count, total } = game.warmup
     $('staging').hidden = false
@@ -1055,9 +1060,11 @@ function frame(now) {
     $('touch').hidden = !touch
     hintsUntil = 0
   }
-  input.fire = held || tap
-  netTime += dt
-  if (net && !net.host) {
+  if (net?.host) {
+    net.advance()
+  } else if (net) {
+    input.fire = held || tap
+    netTime += dt
     const hadRunUp = me.runUp >= 1
     if (me.hp && !game.over) walk(me, input, dt)
     const shot = trigger.preview(game, me, input, dt)
@@ -1089,17 +1096,13 @@ function frame(now) {
       netTime = 0
     }
   } else {
+    input.fire = held || tap
     me.input = input
-    net?.drain()
     acc += dt
     while (acc >= 1 / 60) {
       tick(game, 1 / 60)
       acc -= 1 / 60
       tap = false
-    }
-    if (net && netTime >= 1 / 24) {
-      net.state()
-      netTime = 0
     }
   }
   for (let e of game.events)

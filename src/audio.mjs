@@ -144,7 +144,34 @@ export function createSound(ctx) {
       source.start(start, bank[name][0], Math.min(bank[name][1], (0.009 + 7 * decay) * rate))
     } else source.start(start, ...bank[name])
   }
+  // A tap can both resume Web Audio and fire. The first simulation tick
+  // can arrive before the resume promise resolves. Retain just the latest
+  // local shot briefly, never a burst or a queue of other players' sounds.
+  let waiting
+  function resumed() {
+    if (ctx.state === 'closed') return cancelWaiting()
+    if (ctx.state !== 'running' || !waiting) return
+    const { player, gun, at } = waiting
+    waiting = undefined
+    ctx.removeEventListener('statechange', resumed)
+    if (performance.now() - at <= 200) shot(player, player, gun)
+  }
+  function cancelWaiting() {
+    if (!waiting) return
+    ctx.removeEventListener('statechange', resumed)
+    waiting = undefined
+  }
   function shot(p, me, id) {
+    if (p === me) {
+      cancelWaiting()
+      if (ctx.state !== 'running') {
+        if (ctx.state !== 'closed' && bus.gain.value && buffer) {
+          waiting = { player: me, gun: id, at: performance.now() }
+          ctx.addEventListener('statechange', resumed)
+        }
+        return
+      }
+    }
     const own = p === me,
       d = own ? 0 : dist(me, p)
     const pan = own ? 0 : direction(p, me, d)
@@ -331,6 +358,7 @@ export function createSound(ctx) {
     step,
     update,
     mute(value) {
+      if (value) cancelWaiting()
       bus.gain.value = value ? 0 : 1
     },
   }

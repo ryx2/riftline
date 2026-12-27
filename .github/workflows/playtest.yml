@@ -1,0 +1,55 @@
+name: Playtest
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playtest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [Simulation, Controls, Multiplayer]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - if: matrix.check == 'Simulation'
+        run: |
+          npm test
+          npm run standalone
+      - if: matrix.check == 'Controls'
+        run: npm run test:browser
+      - if: matrix.check == 'Multiplayer'
+        name: Join Firewatch, shoot, drop WebRTC and rejoin
+        env:
+          RIFT_SCOPE: '1'
+          RIFT_ARENA: '17'
+        run: |
+          npm run build
+          # Exercise the production URL only when it serves this build.
+          # Otherwise load local assets with the same public signaling service.
+          url=https://play-riftline.vercel.app/
+          if curl -fsSL --max-time 15 "$url" -o "$RUNNER_TEMP/live.html" && cmp -s dist/index.html "$RUNNER_TEMP/live.html"; then
+            echo "Playing the matching production build"
+            node test/reconnect.mjs "$url"
+          else
+            echo "Playing the runner build"
+            node test/reconnect.mjs
+          fi

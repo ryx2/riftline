@@ -30,6 +30,20 @@ const bundle = esbuild.buildSync({
 }).outputFiles[0].text
 const cover = 'data:image/webp;base64,' + readFileSync('src/cover.webp').toString('base64')
 const license = readFileSync(resolve(dirname(require.resolve('three')), '../LICENSE'), 'utf8')
+// Include the networking client's notices in the standalone copy as well.
+const networking = [
+  'peerjs',
+  'peerjs-js-binarypack',
+  'eventemitter3',
+  '@msgpack/msgpack',
+  'webrtc-adapter',
+  'sdp',
+]
+  .map((name) => {
+    const file = name === 'webrtc-adapter' ? 'LICENSE.md' : 'LICENSE'
+    return name + '\n' + readFileSync(resolve('node_modules', name, file), 'utf8')
+  })
+  .join('\n')
 let html = readFileSync('src/index.html', 'utf8')
   .replace('/*HUD*/', readFileSync('src/hud.css', 'utf8'))
   .replace('/*MENU*/', readFileSync('src/menu.css', 'utf8'))
@@ -40,6 +54,7 @@ html = html.replace(
   () =>
     '/*! QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase\nmeshoptimizer decoder, Copyright (C) 2016-2022, by Arseny Kapoulkine\nThree.js\n' +
     license +
+    networking +
     '*/\n' +
     bundle.replace(/<\/script/gi, '<\\/script'),
 )

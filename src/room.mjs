@@ -1,3 +1,4 @@
+import { hostClock } from './host-clock.mjs'
 import { remoteInput } from './remote-input.mjs'
 import { layoutVersions } from './maps.mjs'
 import { guestLink, grace, send } from './guest-link.mjs'
@@ -13,15 +14,10 @@ export function randomCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => alphabet[b % 32]).join('')
 }
 const prefix = 'riftline-v2-'
-export function loadPeer() {
-  if (window.Peer) return Promise.resolve(window.Peer)
-  return new Promise((resolve, reject) => {
-    let el = document.createElement('script')
-    el.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'
-    el.onload = () => (window.Peer ? resolve(window.Peer) : reject())
-    el.onerror = reject
-    document.head.appendChild(el)
-  })
+// esbuild puts this module in both HTML builds. Initialize WebRTC only
+// when opening a room so practice never installs browser shims.
+export async function loadPeer() {
+  return (await import('peerjs')).Peer
 }
 export function room(Peer, code, host, profile, ui) {
   if (!host) return { host, code, switchTeam() {}, ...guestLink(Peer, prefix + code, profile, ui) }
@@ -29,6 +25,7 @@ export function room(Peer, code, host, profile, ui) {
   const game = newGame(profile.map, profile.mode),
     members = new Map(),
     seats = new Map()
+  let clock
   let loaded = false,
     deadline = 0,
     launch = 0
@@ -46,6 +43,7 @@ export function room(Peer, code, host, profile, ui) {
     done = true
     clearTimeout(timer)
     clearInterval(heartbeat)
+    clock?.stop()
     for (const seat of seats.values()) clearTimeout(seat.expiry)
     const flush = seats.size > 0
     seats.clear()
@@ -219,6 +217,7 @@ export function room(Peer, code, host, profile, ui) {
         if (started && !game.warmup && !game.over && m.type === 'input') {
           v.motion.push(m, now)
           v.move = now
+          clock?.advance()
         }
       }
     })
@@ -264,10 +263,8 @@ export function room(Peer, code, host, profile, ui) {
     code,
     state,
     staging,
-    drain() {
-      if (!started || game.over || game.warmup) return
-      const now = performance.now()
-      for (const v of members.values()) v.motion.drain(now)
+    advance() {
+      clock?.advance()
     },
     switchTeam(index) {
       if (started || !game.relay) return
@@ -285,6 +282,7 @@ export function room(Peer, code, host, profile, ui) {
         }
         bots(game, nBots)
         started = true
+        if (ui.controls) clock = hostClock(game, members, ui.controls, state)
         state()
       }
     },

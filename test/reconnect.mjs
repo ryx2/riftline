@@ -36,6 +36,10 @@ async function client(touch) {
     deviceScaleFactor: touch ? 0.75 : 0.5,
   })
   page.setDefaultTimeout(60000)
+  page.on('request', (req) => {
+    if (req.resourceType() === 'script' && new URL(req.url()).origin !== new URL(origin).origin)
+      errors.push('Unexpected third-party script request')
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
     if (
@@ -149,6 +153,7 @@ async function client(touch) {
         } catch {
           return send.call(this, data)
         }
+        if (msg.type === 'input' && msg.fire) window.lastTrigger = msg.command
         if ((arena === 10 || arena === 21 || arena === 18) && msg.type === 'input') {
           const last = window.pose
           if (last) window.maxStep = Math.max(window.maxStep || 0, Math.hypot(msg.x - last.x, msg.z - last.z))
@@ -202,6 +207,8 @@ async function client(touch) {
               for (const item of delay.frames) send.call(this, item)
             }
           }
+          window.lastAck = msg.ack
+          window.canShoot = p[17] === 0 && p[18] === 0
           window.corrections = p[24]
           window.stats = {
             ...(arena === 10 || arena === 18 ? { under: p[31] === 1 } : {}),
@@ -504,8 +511,23 @@ try {
     })
     if (process.env.CAPTURE) await guest.screenshot({ path: resolve(process.env.CAPTURE, 'scope.jpg') })
   }
-  await guest.tap('#shoot')
-  await host.waitForFunction(() => window.stats?.shots > 0)
+  async function shootOnce(shots) {
+    const old = await guest.evaluate(() => window.lastTrigger ?? 0)
+    await guest.tap('#shoot')
+    try {
+      await guest.waitForFunction((prev) => window.lastTrigger > prev, old)
+      await host.waitForFunction((n) => window.stats?.shots > n, shots)
+    } catch (error) {
+      console.log(
+        'Trigger command',
+        await guest.evaluate(() => window.lastTrigger ?? 0),
+        'Host ack, ready, corrections',
+        await host.evaluate(() => [window.lastAck, window.canShoot, window.corrections]),
+      )
+      throw error
+    }
+  }
+  await shootOnce(0)
   if (glass) {
     for (const page of [host, guest])
       await page.waitForFunction((panes) => window.paneMask === panes && window.shatters === 1, panes)
@@ -569,8 +591,10 @@ try {
   }
   console.log('Arena loaded after refresh')
   await guest.waitForSelector('#menu', { state: 'hidden' })
-  await guest.tap('#shoot')
-  await host.waitForFunction((n) => window.stats.shots > n, before.shots)
+  // A fast refresh can finish before a slow host has simulated the
+  // Glacier's full bolt cycle. Only tap once the weapon is ready.
+  await host.waitForFunction(() => window.canShoot)
+  await shootOnce(before.shots)
   const after = await host.evaluate(() => window.stats)
   assert.equal(after.id, before.id)
   assert.equal(await guest.evaluate(() => window.readyFrames), 1, 'one ready message after reload')

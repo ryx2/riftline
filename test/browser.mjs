@@ -10,6 +10,9 @@ try {
   for (const touch of [false, true]) {
     const page = await browser.newPage({
       viewport: touch ? { width: 844, height: 390 } : { width: 1280, height: 720 },
+      // Software rendering runs on shared CPU cores in CI. Keep the full
+      // CSS viewport and render fewer physical pixels there.
+      deviceScaleFactor: process.env.CI ? 0.5 : 1,
       hasTouch: touch,
       isMobile: touch,
     })
@@ -226,17 +229,54 @@ try {
     await page.waitForSelector('#stance', { state: 'hidden' })
     assert.deepEqual(await attempts(), [])
     await page.evaluate(async () => {
-      await window.mix.context.suspend()
+      const ctx = window.mix.context
+      // A slow software-rendered frame can outlast the analyser's whole
+      // ring buffer. Measure the real post-compressor samples on the audio
+      // thread. The parallel output stays silent.
+      const source = new Blob(
+        [
+          `
+        class Meter extends AudioWorkletProcessor {
+          process(inputs) {
+            for (const channel of inputs[0]) {
+              for (const sample of channel) if (Math.abs(sample) > 0.01) {
+                this.port.postMessage(Math.abs(sample))
+                return false
+              }
+            }
+            return true
+          }
+        }
+        registerProcessor('meter',Meter)
+      `,
+        ],
+        { type: 'text/javascript' },
+      )
+      const url = URL.createObjectURL(source)
+      await ctx.audioWorklet.addModule(url)
+      URL.revokeObjectURL(url)
+      await ctx.suspend()
       window.peak = 0
-      const samples = new Float32Array(window.mix.fftSize)
-      const timer = setInterval(() => {
-        window.mix.getFloatTimeDomainData(samples)
-        for (const v of samples) window.peak = Math.max(window.peak, Math.abs(v))
-        if (window.peak > 0.01) clearInterval(timer)
-      }, 40)
+      const meter = new AudioWorkletNode(ctx, 'meter')
+      meter.port.onmessage = (e) => {
+        window.peak = e.data
+      }
+      window.mix.connect(meter).connect(ctx.destination)
     })
     await press(touch ? '#shoot' : '#world')
-    await page.waitForFunction(() => window.mix.context.state === 'running' && window.peak > 0.01)
+    await page
+      .waitForFunction(() => window.mix.context.state === 'running' && window.peak > 0.01)
+      .catch(async (error) => {
+        console.log(
+          'Audio after fire',
+          await page.evaluate(() => ({
+            state: window.mix.context.state,
+            peak: window.peak,
+            ammo: document.querySelector('#ammo b')?.textContent,
+          })),
+        )
+        throw error
+      })
     assert.equal(await page.isVisible('#audioRetry'), false)
     await page.waitForFunction(
       (before) => Number(document.querySelector('#ammo b').textContent) < before,
