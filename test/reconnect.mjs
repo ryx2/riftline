@@ -206,6 +206,7 @@ async function client(touch) {
               for (const item of delay.frames) send.call(this, item)
             }
           }
+          window.canShoot = p[17] === 0 && p[18] === 0
           window.corrections = p[24]
           window.stats = {
             ...(arena === 10 || arena === 18 ? { under: p[31] === 1 } : {}),
@@ -573,6 +574,9 @@ try {
   }
   console.log('Arena loaded after refresh')
   await guest.waitForSelector('#menu', { state: 'hidden' })
+  // A fast refresh can finish before a slow host has simulated the
+  // Glacier's full bolt cycle. Only tap once the weapon is ready.
+  await host.waitForFunction(() => window.canShoot)
   await guest.tap('#shoot')
   await host.waitForFunction((n) => window.stats.shots > n, before.shots)
   const after = await host.evaluate(() => window.stats)

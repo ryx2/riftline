@@ -23,7 +23,7 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
     pan = [],
     filters = [],
     gains = []
-  const sound = createSound({
+  const ctx = Object.assign(new EventTarget(), {
     state: 'running',
     currentTime: 0,
     createGain: () => {
@@ -60,6 +60,7 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
       },
     }),
   })
+  const sound = createSound(ctx)
   await sound.ready
   const game = { mode: 0 },
     p = { x: 0, z: 0, yaw: 0, life: 1, ammo: 0, hp: 100 }
@@ -90,6 +91,33 @@ test('mixed shots and reload sounds stay within the bank and respect mute and re
   }
   cues.length = 0
   p.id = 'self'
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const resume = () => {
+    ctx.state = 'running'
+    ctx.dispatchEvent(new Event('statechange'))
+  }
+  ctx.state = 'suspended'
+  sound.shot(p, p, 0)
+  sound.shot(p, p, 6)
+  sound.shot({ ...p, x: 1 }, p, 0)
+  assert.equal(cues.length, 0)
+  now += 40
+  resume()
+  assert.ok(cues[0] === 9.86 || cues[0] === 13.78)
+  const played = cues.length
+  resume()
+  ctx.state = 'interrupted'
+  sound.shot(p, p, 0)
+  now += 400
+  resume()
+  ctx.state = 'suspended'
+  sound.shot(p, p, 0)
+  sound.mute(true)
+  sound.mute(false)
+  resume()
+  assert.equal(cues.length, played)
+  cues.length = 0
   const e = { by: p.id, volley: 12 }
   sound.impact(e, p, p)
   assert.equal(cues.length, 0)
