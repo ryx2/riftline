@@ -5,13 +5,13 @@ import { district, layoutVersions } from '../src/maps.mjs'
 import { eye } from '../src/stance.mjs'
 import { add, tick, EYE, R, newGame, move, wall, free } from '../src/sim.mjs'
 
-test('a standing player can shoot over the conveyor and log parapet', () => {
+test('a standing player can shoot over the conveyor and clear the log parapet to hit the ramp support', () => {
   newGame(16)
   assert.ok(wall(1, 1, 2, 0, 0, -1) < 2)
   assert.ok(wall(1, EYE, 2, 0, 0, -1) > 5)
   newGame(17)
   assert.ok(wall(0, 1, 0, 1, 0, 0) < 2)
-  assert.ok(wall(0, EYE, 0, 1, 0, 0) > 5)
+  assert.equal(wall(0, EYE, 0, 1, 0, 0), 2.12)
 })
 test('fire tower, canopy bridge and cistern have open passages and solid ceilings', () => {
   for (const [i, x, z, h] of [
@@ -20,7 +20,7 @@ test('fire tower, canopy bridge and cistern have open passages and solid ceiling
     [20, -3, 1, 3.55],
   ]) {
     newGame(i)
-    const p = { x, z: z - 3, under: i === 18 }
+    const p = { x, z: z - 3, under: i === 17 || i === 18 }
     move(p, 0, 6)
     assert.equal(p.z, z + 3)
     assert.equal(wall(x, EYE, z, 0, 1, 0), h - EYE)

@@ -7,8 +7,8 @@ import { windows, pierce } from '../src/windows.mjs'
 import { glazing } from '../src/glazing.mjs'
 import { highlight } from '../src/highlight.mjs'
 
-test('the 18 windows accept shots from either side only inside the aperture', () => {
-  const expected = { 0: 2, 13: 4, 18: 6, 22: 6 }
+test('the 22 windows accept shots from either side only inside the aperture', () => {
+  const expected = { 0: 2, 13: 4, 17: 4, 18: 6, 22: 6 }
   for (let i = 0; i < 28; i++) {
     activate(i)
     const panes = windows(blocks)

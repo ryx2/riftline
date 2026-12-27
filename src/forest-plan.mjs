@@ -1,3 +1,4 @@
+import { lookoutPlan } from './lookout-plan.mjs'
 import { crossingPlan } from './trestle-plan.mjs'
 import { embankment } from './elevation.mjs'
 
@@ -28,13 +29,11 @@ export function forestPlan(index, box, blocks) {
     }
   }
   if (index === 17) {
-    overhead(0, 0, 6.23, 6.23, 4.05, 8.64, 'watch')
+    lookoutPlan(box, blocks)
     for (const s of [-1, 1]) {
-      for (const t of [-1, 1]) box(s * 1.9, t * 1.9, 0.42, 0.42, 4.05, 'timber')
-      box(s * 1.9, 0, 0.4, 3.4, 1.16, 'palisade')
       pile(5 * s, -5.35 * s)
       low(2 * s, 7 * s)
-      lodge(11.5 * s, 3.9 * s, 5.4, 5.2, true)
+      lodge(11.5 * s, 5.85 * s, 5.4, 5.2, true)
       pile(16.55 * s, -2 * s, false)
       fir(9 * s, -5.7 * s)
       fir(15 * s, 11.5 * s)

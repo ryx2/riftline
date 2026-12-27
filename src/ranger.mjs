@@ -11,7 +11,7 @@ const paints = [0xba4031, 0x387478]
 
 // The field chart, first-aid placards and enamel signs use one atlas.
 // Generate contours by tracing successive heights around each summit.
-function placards(c) {
+export function placards(c, area = 'CANOPY') {
   const rect = (x, y, w, h, color) => {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
@@ -73,7 +73,7 @@ function placards(c) {
     label(x + 13, y - 6, 12, name, '#272b24')
   }
   rect(10, 11, 234, 39, '#213e37')
-  label(22, 39, 24, 'CANOPY    /    1 : 25 000')
+  label(22, 39, 24, area + '    /    1 : 25 000')
   rect(352, 309, 145, 62, '#f1dfb5')
   for (let i = 0; i < 4; i++) rect(360, 323 + i * 11, 121 - (i % 3) * 14, 4, '#757665')
   rect(512, 0, 512, 384, '#dfd6bc')
