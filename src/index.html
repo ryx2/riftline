@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08131e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 36'%3E%3Cpath fill='%23ff6429' d='M0 35 21 0l5 9L11 35zm17 0L34 6l22 29H43L34 22l-7 13z'/%3E%3C/svg%3E">
 <title>Riftline • Arena FPS</title>
@@ -55,6 +55,11 @@ article button{width:100%}
 #code{font:900 35px monospace;letter-spacing:.14em}
 #roomInput{text-transform:uppercase;font-size:26px;letter-spacing:.23em;text-align:center}
 #toast{position:fixed;bottom:7%;left:50%;transform:translateX(-50%);padding:14px 22px;background:#0c1c2c;border-left:4px solid var(--orange);max-width:94vw;width:max-content;z-index:20;box-shadow:0 4px 20px #0005;pointer-events:none}
+/* Keep menu scrolling, but reserve multi-touch for the game at 1x.
+   If the browser magnifies the page, let a pinch anywhere undo it. */
+html{touch-action:pan-x pan-y}
+html.zoomed,html.zoomed *{touch-action:manipulation!important}
+html.zoomed :is(#world,#hud,#hud *){touch-action:pinch-zoom!important}
 #world,#hud{touch-action:none}
 #hud{pointer-events:none;font-size:14px;text-shadow:0 1px 4px #0009;font-variant-numeric:tabular-nums}
 #hud button{pointer-events:auto;touch-action:none;padding:0}
@@ -96,8 +101,8 @@ article button{width:100%}
  #intro{width:min(44vw,355px);top:50%;left:max(5%,env(safe-area-inset-left))}
  #intro .stack{gap:7px}#intro .mode{margin-bottom:12px;font-size:11px;gap:8px}
  #intro h1{margin-bottom:7px;width:85%}#intro .row{margin:0 0 4px}
- #intro button:not(.text),input,select{height:42px;font-size:14px}
- input,select{margin-top:4px;padding:0 8px}
+ #intro button:not(.text){height:42px;font-size:14px}
+ input,select{height:42px;margin-top:4px;padding:0 8px}
  article{padding:14px}h2{margin-bottom:8px;font-size:22px}
  #stick{bottom:16%}#touch #shoot{bottom:17%}
 }

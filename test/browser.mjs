@@ -1,6 +1,37 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
+// Simulate a browser restoring a magnified tab even though regular game
+// gestures should never change page scale. Test real two-finger input.
+async function checkPinch(page) {
+  const cdp = await page.context().newCDPSession(page)
+  async function pinch(from, to) {
+    const send = (type, radius) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: radius ? [1, -1].map((side, id) => ({ id, x: 490 + side * radius, y: 160 })) : [],
+      })
+    await send('touchStart', from)
+    for (let i = 1; i <= 6; i++) await send('touchMove', from + ((to - from) * i) / 6)
+    await send('touchEnd')
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+  }
+  await pinch(40, 145)
+  assert.equal(await page.evaluate(() => visualViewport.scale), 1)
+  // Chrome fixes page scale at 1 in fullscreen. Keep the match running
+  // in a normal tab for the recovery part of the test.
+  await page.evaluate(async () => {
+    if (document.fullscreenElement) await document.exitFullscreen()
+  })
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.12 })
+  await page.waitForFunction(() => visualViewport.scale > 1.1 && document.documentElement.matches('.zoomed'))
+  await pinch(145, 40)
+  await page.waitForFunction(() => visualViewport.scale === 1 && !document.documentElement.matches('.zoomed'))
+  await cdp.detach()
+}
+
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
@@ -90,6 +121,12 @@ try {
     })
     await page.goto(site)
     const press = (selector) => (touch ? page.tap(selector) : page.click(selector))
+    if (touch) {
+      await press('#name')
+      assert.ok(await page.locator('#name').evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 16))
+      await page.locator('#name').blur()
+      await checkPinch(page)
+    }
     await press('#help')
     assert.equal(await page.isVisible('#assistSettings'), touch)
     assert.equal(await page.inputValue('#replayMode'), 'on')
@@ -393,6 +430,7 @@ try {
       await page.evaluate(() => [window.rainStarts, window.rainStops]),
       touch ? [3, 3] : [0, 0],
     )
+    if (touch) await checkPinch(page)
     assert.deepEqual(errors, [])
     console.log(
       touch ? 'Touch' : 'Desktop',
