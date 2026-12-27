@@ -9,6 +9,22 @@ export function axes(sideways, x, y) {
 }
 
 export function phoneDisplay(touch) {
+  const viewport = window.visualViewport
+  if (touch && viewport) {
+    const magnified = () => viewport.scale > 1.001
+    const syncZoom = () => document.documentElement.classList.toggle('zoomed', magnified())
+    viewport.addEventListener('resize', syncZoom)
+    window.addEventListener('pageshow', syncZoom)
+    syncZoom()
+    // WebKit can deliver native pinch gestures independently of pointer events.
+    document.addEventListener(
+      'gesturestart',
+      (event) => {
+        if (!magnified()) event.preventDefault()
+      },
+      { passive: false },
+    )
+  }
   let active = false,
     requested = false,
     locked = false
