@@ -7,12 +7,11 @@ const sides = [-1, 1],
   stone = 0x83786a,
   iron = 0x383534
 const half = Math.PI / 2
-export function mill({ wood, steel, wall, log, accent, watch, yard }) {
+export function mill({ wood, steel, wall, log, accent, yard }) {
   return (o) => {
     const { type, x, z, h, w, d, base } = o
     if (type === 'deck' || type === 'bulwark')
       causeway(o, { steel: wood, wall, planks: true }, 0xe2b069, 0x896441)
-    else if (type === 'watch') watch(x, z, h, true)
     else if (type === 'timber') {
       wood(x, h / 2, z, w, h, d, bark)
       wall(x, 0.32, z, w + 0.12, 0.64, d + 0.12, stone)

@@ -500,3 +500,27 @@ test('boots and slides only spray water outside the dry floor on sheltered city 
     unload(scene)
   }
 })
+
+test('Firewatch timber clears both doorways and the trail with the sightlines above the sills', () => {
+  for (const phone of [true, false]) {
+    const root = new Group()
+    const place = () => {}
+    place.finish = () => {}
+    root.userData.lamps = []
+    woodlands(root, 17, layout(17), landscape(root, 3, phone), pack, phone, place, () => new Texture())
+    root.updateMatrixWorld(true)
+    const clear = (x, y, z, u, v, length) =>
+      new Raycaster(new Vector3(x, y, z), new Vector3(u, 0, v), 0, length).intersectObject(root).length === 0
+    for (const s of [-1, 1]) {
+      for (const h of [0.24, 1.1, 1.65, 1.9]) {
+        assert.ok(clear(0, h, s * 4, 0, -s, 8))
+        assert.ok(clear(s * 3.6, 4.32 + h, 0, -s, 0, 2.42))
+      }
+      for (const a of [-1, 1]) {
+        assert.ok(clear(1.3 * a, 5.84, 2 * s, 0, s, 2))
+        assert.ok(!clear(1.3 * a, 5.06, 2 * s, 0, s, 2))
+      }
+    }
+    unload(root)
+  }
+})

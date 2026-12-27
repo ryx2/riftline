@@ -233,7 +233,7 @@ export function createSound(ctx) {
     const index = ((takes.get(mover) ?? 0) + 1 + Math.floor(Math.random() * 3)) % 4
     takes.set(mover, index)
     const cutoff = behindCover ? 870 : 10500 / (1 + 0.12 * d)
-    const boards = inLodge(map, p.x, p.z) || (map === 18 && !!floorAt(p.x, p.z, under))
+    const boards = inLodge(map, p.x, p.z) || ((map === 17 || map === 18) && !!floorAt(p.x, p.z, under))
     const masonry = map === 10 && floorAt(p.x, p.z)?.bridge
     const surface = boards || masonry || inLab(map, p.x, p.z) ? 'stone' : floor[region]
     const pan = own ? 0 : direction(p, me, d)

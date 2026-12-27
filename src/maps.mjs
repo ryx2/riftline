@@ -1,3 +1,4 @@
+import { lookout } from './lookout-plan.mjs'
 import { trestle } from './trestle-plan.mjs'
 import { slipway } from './slipway.mjs'
 import { labs, wings, inLab, ceiling } from './summit-plan.mjs'
@@ -92,7 +93,7 @@ export const layoutVersions = {
   14: 2,
   15: 1,
   16: 1,
-  17: 1,
+  17: 2,
   18: 4,
   19: 1,
   20: 1,
@@ -350,7 +351,11 @@ export function district(index, z, x = 0, under = false) {
   if (index === 10 && Math.abs(z + 7) < 2.4 && Math.abs(x) < 13.3) return under ? 'Vaults' : 'Aqueduct'
   if (index === 12 && Math.max(Math.abs(x), Math.abs(z)) < 4.2) return 'Lantern court'
   if (index === 16 && Math.abs(x) < 7 && Math.abs(z) < 4) return 'Sawmill'
-  if (index === 17 && Math.abs(x) < 3.1 && Math.abs(z) < 3.1) return 'Fire tower'
+  if (index === 17) {
+    if (Math.max(Math.abs(x), Math.abs(z)) <= lookout.edge) return under ? 'Tower trail' : 'Fire lookout'
+    if (Math.abs(x) < lookout.edge + lookout.run && Math.abs(z) < lookout.width / 2)
+      return x < 0 ? 'West climb' : 'East climb'
+  }
   if (index === 18 && Math.abs(z) <= 3) {
     if (!under && Math.abs(x) <= trestle.end)
       return Math.abs(x) < 4.3 ? 'Trestle' : x > 0 ? 'Dispatch loft' : 'Rescue loft'

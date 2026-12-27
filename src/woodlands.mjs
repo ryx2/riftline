@@ -1,3 +1,4 @@
+import { lookoutArt } from './lookout.mjs'
 import { rangerPosts } from './ranger.mjs'
 import { logYard } from './log-yard.mjs'
 import { mill } from './mill.mjs'
@@ -205,12 +206,13 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
     wall,
     log,
     accent,
-    watch,
     yard: () => logYard(root, pack, surfaces, timber, trunk, wood, steel, log),
   })
+  const station = index === 17 && lookoutArt({ root, wood, steel, wall, log, boards: panel, texture })
   const post = index === 18 && rangerPosts({ root, wood, steel, wall, log, texture, boards: panel })
   blocks.slice(4).forEach((o, n) => {
     const { x, z, w, d, h, type } = o
+    if (station && station.piece(o)) return
     if (post && post.piece(o)) return
     if (post && post.crossing(o)) {
       if (type === 'loftRoof') cabin({ ...o, h: o.base + 0.16 }, n)
@@ -317,14 +319,13 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
         if (i % 3 === 1) place('namaqualand_cliff_01', ...at(u, -4, 11), 13, 8 + random() * 4, 9, yaw)
       }
     }
-  // The playable tower has a clear ground floor and separate solid footings.
-  function watch(x, z, rise, playable = false) {
+  // Distant silhouette behind the cistern on Lookout.
+  function watch(x, z, rise) {
     const run = 3.8
     for (const s of sides) {
       for (const t of sides) {
-        const bottom = playable ? 4.05 : 0
-        wood(x + (s * run) / 2, (rise + bottom) / 2, z + (t * run) / 2, 0.32, rise - bottom, 0.32, bark)
-        for (let level = playable ? 1 : 0; level < 2; level++) {
+        wood(x + (s * run) / 2, rise / 2, z + (t * run) / 2, 0.32, rise, 0.32, bark)
+        for (let level = 0; level < 2; level++) {
           const y = rise * (0.25 + level * 0.5)
           const diagonal = Math.hypot(run, rise / 2),
             tilt = Math.atan2(run, rise / 2)
@@ -342,13 +343,14 @@ export function woodlands(root, index, blocks, surfaces, pack, mobile, place = p
       panel(4, x + s * 2, rise + 1.36, z, 4, 2.72, s * half)
       wood(x, rise + 2.97, z + s * 1.25, 5.13, 0.19, 2.72, accent, undefined, s * 0.4)
     }
-    wood(x, playable ? 4.17 : rise * 0.5, z, 4.1, 0.24, 4.1, bark)
+    wood(x, rise * 0.5, z, 4.1, 0.24, 4.1, bark)
     wood(x, rise, z, 6.23, 0.28, 6.23, pine)
     wood(x, rise + 1.29, z, 3.96, 2.7, 3.96, iron)
     steel(x, rise + 4.25, z, 0.084, 5, 0.084, iron)
     steel(x, rise + 6.8, z, 0.17, 0.22, 0.17, 0xff5723, log, 0, 0, 0, false)
   }
   if (tower) watch(...tower)
+  if (station) station.finish()
   if (post) post.finish()
   patch.finish()
   tree.finish()
